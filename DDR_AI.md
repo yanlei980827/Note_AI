@@ -25,6 +25,7 @@
 　　[2.3 DDR训练，核心是找到可靠采样窗口](#23-ddr训练核心是找到可靠采样窗口)  
 　　[2.4 为什么换板、换颗粒可能出问题](#24-为什么换板换颗粒可能出问题)  
 　　[2.5 验证不能只看能不能读写](#25-验证不能只看能不能读写)  
+[3. LPDDR5/5X SDRAM 8.1核心解析：有效突发长度与命令时序约束（8.1-8.2）（Command Constraint and AC Timing）](#3-lpddr55x-sdram-81核心解析有效突发长度与命令时序约束81-82command-constraint-and-ac-timing)  
 
 <!-- toc-end -->
 
@@ -564,3 +565,421 @@ DDR验证要确认的不是“某个地址能不能读回来”，而是芯片�
 DMXAI芯片验证DDR不是接好线就能直接使用的普通外设，而是Controller、PHY、DRAM、PCB、电源、时钟和软件初始化共同组成的高速内存子系统。真正让DDR稳定工作的，不只是读写命令，而是上电复位、模式配置、训练校准、信号质量和系统验证共同形成闭环。
 
 我们关注芯片研发、SoC验证、FPGA原型验证和半导体人才等方向，分享技术内容与职位信息。欢迎关注我们。
+
+---
+
+# 3. LPDDR5/5X SDRAM 8.1核心解析：有效突发长度与命令时序约束（8.1-8.2）（Command Constraint and AC Timing）
+
+> 来源：https://mp.weixin.qq.com/s/AN9QNbNHjk_D70YC4WZXww
+> 作者：YouGetMore
+> update 2026/10/25 12 : 48
+
+JEDEC JESD209-5C 第8章定义了 LPDDR5 的命令约束和交流时序。本文聚焦有效突发长度（BL/n）的定义与各类命令时序约束，这些参数是控制器命令调度和时序设计的核心依据。
+
+8.1 有效突发长度（BL/n）定义
+
+表339定义了有效突发长度 BL/n 的概念。
+
+表 339 — Effective Burst Length (BL/n) Definition
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| WCK:CK Ratio | Bank ORG | Bank to Bank Constraints | WCK frequency | Burst Length (BL) | BL/n | BL/n\_min | BL/n\_max |
+| 2:1 | 16B Mode | Any Bank to Bank | 1600 Mhz ≤ | BL16 | 4tCK (BL/4) | 4tCK (BL/4) | 4tCK (BL/4) |
+| BL32 | 8tCK (BL/4) | 8tCK (BL/4) | 8tCK (BL/4) |
+| 8B Mode | Any Bank to Bank | 1600 Mhz ≤ | BL32 | 8tCK (BL/4) | 8tCK (BL/4) | 8tCK (BL/4) |
+| MRR, WFF, 8 RFF, RDC | 1600 Mhz ≤ | BL16 | 8tCK (BL/2) | 8tCK (BL/2) | 8tCK (BL/2) |
+| 4:1 | 16B Mode | Any Bank to Bank | 1600 Mhz ≤ | BL16 | 2tCK (BL/8) | 2tCK (BL/8) | 2tCK (BL/8) |
+| BL32 | 4tCK (BL/8) | 4tCK (BL/8) | 4tCK (BL/8) |
+| BG Mode | Same BG | 1600 Mhz > | BL16 | 4tCK (2BL/8) | 2tCK (BL/8) | 4tCK (2BL/8) |
+| Different BG | 2tCK (BL/8) |
+| Same BG | BL32 | 8tCK (2BL/8) | 6tCK (1.5BL/8) | 8tCK (2BL/8) |
+| Different BG | 2tCK (0.5BL/8) |
+| 8B Mode | Any Bank to Bank | Any freq | BL32 | 4tCK (BL/8) | 4tCK (BL/8) | 4tCK (BL/8) |
+| MRR, WFF, 8 RFF, RDC | Any freq | BL16 | 4tCK (BL/4) | 4tCK (BL/4) | 4tCK (BL/4) |
+
+注 1：BL/n 为列到列最小周期时间 tCCD(min)。
+
+注 2：BL/n\_min 为 DQ 总线上的最小突发数据传输时间。
+
+注 3：BL/n\_max 为允许下一次列阵列周期所需的列阵列周期时间。
+
+注 4：BL/n、BL/n\_min 与 BL/n\_max 是 CK 域中的参数。
+
+注 5：在 8B 或 16B 模式下，BL/n、BL/n\_min 与 BL/n\_max 相同。
+
+注 6：BG 模式下同一 BG 内时，BL/n = BL/n\_max > BL/n\_min。
+
+注 7：BG 模式下不同 BG 之间时，BL16 满足 BL/n=BL/n\_min < BL/n\_max；BL32 满足 BL/n < BL/n\_min < BL/n\_max。
+
+注 8：8B 模式下，对 MRR、WFF、RFF 与 RDC 命令，WCK2CK SYNC Off 及 ODT/Non-target ODT 采用常规写/读操作时序（BL32）。
+
+ 
+
+LPDDR5 支持多种突发长度配置，BL/n 表示经过 Bank/Bank Group 地址映射后的有效突发长度。实际的物理突发长度取决于 MR 寄存器中的配置和 Bank 组织模式。
+
+下图展示了 BG 模式、CKR=4:1、BL32 配置下的写时序示例，说明了 BL/n、BL/n\_min 和 BL/n\_max 的关系。
+
+![](DDR_AI_assets/image-0022.png)
+
+图 290 — Write Timing Diagram (BG Mode, CKR=4:1, BL32)
+
+从图中可以看到，在 BG 模式下，BL/n\_max 为8个 CK 周期，BL/n\_min 为6个 CK 周期，而实际的 BL/n 为2个 CK 周期。这些参数定义了写操作中数据突发的有效时间窗口。
+
+8.2 命令时序约束
+
+命令时序约束根据 Bank 组织模式（BG、16B、8B）和 Bank 关系（同 Bank、同 BG 不同 Bank、不同 BG）分为多组参数表。
+
+BG 模式
+
+表340定义了同 BG 同 Bank 的命令时序约束。
+
+表 340 — Command Timing Constraints for Same Banks in Same Bank Group
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current CMD | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | Illegal | RU(tRCD/tCK) | RU(tRCD/tCK) 2 tRTW | RU(tRCD/tCK) | RU(tRAS/tCK) |
+| READ (BL16 or BL32) | Illegal | BL/n | 2 tRTW | BL/n\_min + 1 RU(tRBTP/tCK) |
+| WRITE (BL16) | Illegal | WL + BL/n\_max + RU(tWTR\_L/tCK) | BL/n | 4BL/n\_max | WL + BL/n\_min + 1 + RU(tWR/tCK) |
+| WRITE (BL32) | 2.5BL/n\_max |
+| MASK WRITE (BL16) | Illegal | WL + BL/n\_max + RU(tWTR\_L/tCK) | BL/n | 4BL/n\_max | WL + BL/n\_min + 1 + RU(tWR/tCK) |
+| PRECHARGE | RU(tRP/t CK) | Illegal | Illegal | Illegal | 2 |
+
+注 1：参见 7.4.4。
+
+注 2：读转写时序（tRTW）随以下配置而变化：增强型 NT-ODT 控制（MR0 OP[0]）、Bank/Bank Group 组织（MR3 OP[4:3]）、WCK 与 CK 频率比（MR18 OP[7]）、DQ 总线接收端片上终结（MR11 OP[2:0]）、非目标 DQ 总线接收端片上终结（MR41 OP[7:5]）、读 DQS（MR20 OP[1:0]）、写链路 ECC 控制（MR22 OP[5:4]）、WCK-RDQS\_t/Parity 训练（MR46 OP[2]），以及基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]）。参见 8.2.2 中的读转写时序（tRTW）表。
+
+ 
+
+表341定义了同 BG 不同 Bank 的命令时序约束。
+
+表 341 — Command Timing Constraints for Different Banks in Same Bank Group
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | RU(tRRD/t CK) | 1 | 1 | 1 | 1 |
+| READ (BL16 or BL32) | 1 | BL/n | 1 tRTW | 1 tRTW | 1 |
+| WRITE (BL16) | 1 | WL + BL/n\_max + RU(tWTR\_L/tCK) | BL/n | BL/n\_max | 1 |
+| WRITE (BL32) |
+| MASK WRITE (BL16) | 1 | WL + BL/n\_max + RU(tWTR\_L/tCK) | BL/n | BL/n\_max | 1 |
+| PRECHARGE | 1 | 1 | 1 | 1 | 2 |
+
+NOTE 1 Read to Write Timing (tRTW) varies depending on an enhanced NT-ODT control (MR0 OP[0]), Bank/Bank Group Organization (MR3 OP[4:3]), WCK to CK frequency ratio (MR18: OP[7]), DQ Bus Receiver On-Die-Termination (MR11 OP[2:0]), Non-Target DQ Bus Receiver On-Die-Termination (MR41 OP[7:5]), Read DQS (MR20 OP[1:0]), Write link ECC Control (MR22 OP[5:4]), WCK-RDQS\_t/Parity Training (MR46 OP[2]), and Read/Write-based WCK-RDQS\_training mode (MR26 OP[7]). Refer to the Read to Write Timing (tRTW) tables in 8.2.2.
+
+ 
+
+表342定义了不同 BG 的命令时序约束。
+
+表 342 — Command Timing Constraints for Different Banks in Different Bank Gro
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | RU(tRRD/t CK) | 1 | 1 | 1 | 1 |
+| READ (BL16 or BL32) | 1 | BL/n | 1 tRTW | 1 tRTW | 1 |
+| WRITE (BL16) | 1 | WL + BL/n\_min + RU(tWTR\_S/tCK) | BL/n | BL/n | 1 |
+| WRITE (BL32) |
+| MASK WRITE (BL16) | 1 | WL + BL/n\_min + RU(tWTR\_S/tCK) | BL/n | BL/n | 1 |
+| PRECHARGE | 1 | 1 | 1 | 1 | 2 |
+
+注 1：读转写时序（tRTW）随以下配置而变化：增强型 NT-ODT 控制（MR0 OP[0]）、Bank/Bank Group 组织（MR3 OP[4:3]）、WCK 与 CK 频率比（MR18 OP[7]）、DQ 总线接收端片上终结（MR11 OP[2:0]）、非目标 DQ 总线接收端片上终结（MR41 OP[7:5]）、读 DQS（MR20 OP[1:0]）、写链路 ECC 控制（MR22 OP[5:4]）、WCK-RDQS\_t/Parity 训练（MR46 OP[2]），以及基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]）。参见 8.2.2 中的读转写时序（tRTW）表。
+
+ 
+
+8B 模式
+
+表343定义了8B 模式下同 Bank 的命令时序约束。
+
+表 343 — Command Timing Constraints for Same Banks in 8B Mode
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | Illegal | RU(tRCD/tCK) | RU(tRCD/tCK) | RU(tRCD/tCK) | RU(tRAS/tCK) |
+| READ (BL32) | Illegal | BL/n | 2 tRTW | 2 tRTW | BL/n + 1 RU(tRBTP/tCK) |
+| WRITE (BL32) | Illegal | WL + BL/n + RU(tWTR/tCK) | BL/n | 4BL/n | WL + BL/n + 1 + RU(tWR/tCK) |
+| MASK WRITE (BL32) | Illegal | WL + BL/n + RU(tWTR/tCK) | BL/n | 4BL/n (4:1) 2BL/n (2:1) | WL + BL/n + 1 + RU(tWR/tCK) |
+| PRECHARGE | RU(tRP/tCK) | Illegal | Illegal | Illegal | 2 |
+
+NOTE 1 Refer to 7.4.4.
+
+NOTE 2 Read to Write Timing (tRTW) varies depending on an enhanced NT-ODT control (MR0 OP[0]), Bank/Bank Group Organization (MR3 OP[4:3]), WCK to CK frequency ratio (MR18: OP[7]), DQ Bus Receiver On-Die-Termination (MR11 OP[2:0]), Non-Target DQ Bus Receiver On-Die-Termination (MR41 OP[7:5]), Read DQS (MR20 OP[1:0]), Write link ECC Control (MR22 OP[5:4]), WCK-RDQS\_t/Parity Training (MR46 OP[2]), and Read/Write-based WCK-RDQS\_training mode (MR26 OP[7]). Refer to the Read to Write Timing (tRTW) tables in 8.2.2.
+
+ 
+
+表344定义了8B 模式下不同 Bank 的命令时序约束。
+
+表 344 — Command Timing Constraints for Different Banks in 8B Mode
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | RU(tRRD/tCK) | 1 | 1 | 1 | 1 |
+| READ (BL32) | 1 | BL/n | 1 tRTW | 1 tRTW | 1 |
+| WRITE (BL32) | 1 | WL + BL/n + RU(tWTR/tCK) | BL/n | BL/n | 1 |
+| MASK WRITE (BL32) | 1 | WL + BL/n + RU(tWTR/tCK) | BL/n | BL/n | 1 |
+| PRECHARGE | 1 | 1 | 1 | 1 | 2 |
+
+注 1：读转写时序（tRTW）随以下配置而变化：增强型 NT-ODT 控制（MR0 OP[0]）、Bank/Bank Group 组织（MR3 OP[4:3]）、WCK 与 CK 频率比（MR18 OP[7]）、DQ 总线接收端片上终结（MR11 OP[2:0]）、非目标 DQ 总线接收端片上终结（MR41 OP[7:5]）、读 DQS（MR20 OP[1:0]）、写链路 ECC 控制（MR22 OP[5:4]）、WCK-RDQS\_t/Parity 训练（MR46 OP[2]），以及基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]）。参见 8.2.2 中的读转写时序（tRTW）表。
+
+ 
+
+16B 模式
+
+表345定义了16B 模式下同 Bank 的命令时序约束。
+
+表 345 — Command Timing Constraints for Same Banks in 16B Mode
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current CMD | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | Illegal | RU(tRCD/tCK) | RU(tRCD/tCK) | RU(tRCD/tCK) | RU(tRAS/tCK) |
+| READ (BL16 or BL32) | Illegal | BL/n | 2 tRTW | 2 tRTW | BL/n + 1 RU(tRBTP/tCK) |
+| WRITE (BL16) | Illegal | WL + BL/n + RU(tWTR/tCK) | BL/n | 4BL/n | WL + BL/n + 1 + RU(tWR/tCK) |
+| WRITE (BL32) | 2.5BL/n |
+| MASK WRITE (BL16) | Illegal | WL + BL/n + RU(tWTR/tCK) | BL/n | 4BL/n | WL + BL/n + 1 + RU(tWR/tCK) |
+| PRECHARGE | RU(tRP/tCK) | Illegal | Illegal | Illegal | 2 |
+
+NOTE 1 Refer to 7.4.4.
+
+NOTE 2 Read to Write Timing (tRTW) varies depending on an enhanced NT-ODT control (MR0 OP[0]), Bank/Bank Group Organization (MR3 OP[4:3]), WCK to CK frequency ratio (MR18: OP[7]), DQ Bus Receiver On-Die-Termination (MR11 OP[2:0]), Non-Target DQ Bus Receiver On-Die-Termination (MR41 OP[7:5]), Read DQS (MR20 OP[1:0]), Write link ECC Control (MR22 OP[5:4]), WCK-RDQS\_t/Parity Training (MR46 OP[2]), and Read/Write-based WCK-RDQS\_training mode (MR26 OP[7]). Refer to the Read to Write Timing (tRTW) tables in 8.2.2.
+
+ 
+
+表346定义了16B 模式下不同 Bank 的命令时序约束。
+
+表 346 — Command Timing Constraints for Different Banks in 16B Mode
+
+|  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- |
+| Next CMD Current | ACTIVE | READ | WRITE | MASK WRITE | PRECHARGE |
+| ACTIVE | RU(tRRD/tCK) | 1 | 1 | 1 | 1 |
+| READ (BL16 or BL32) | 1 | BL/n | 1 tRTW | 1 tRTW | 1 |
+| WRITE (BL16) | 1 | WL + BL/n + RU(tWTR/tCK) | BL/n | BL/n | 1 |
+| WRITE (BL32) |
+| MASK WRITE (BL16) | 1 | WL + BL/n + RU(tWTR/tCK) | BL/n | BL/n | 1 |
+| PRECHARGE | 1 | 1 | 1 | 1 | 2 |
+
+注 1：读转写时序（tRTW）随以下配置而变化：增强型 NT-ODT 控制（MR0 OP[0]）、Bank/Bank Group 组织（MR3 OP[4:3]）、WCK 与 CK 频率比（MR18 OP[7]）、DQ 总线接收端片上终结（MR11 OP[2:0]）、非目标 DQ 总线接收端片上终结（MR41 OP[7:5]）、读 DQS（MR20 OP[1:0]）、写链路 ECC 控制（MR22 OP[5:4]）、WCK-RDQS\_t/Parity 训练（MR46 OP[2]），以及基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]）。参见 8.2.2 中的读转写时序（tRTW）表。
+
+ 
+
+读到写时序（tRTW）
+
+读到写时序 tRTW 是控制器命令调度中最复杂的时序约束之一。它取决于增强 NT-ODT（Non-Target ODT）控制能力和多个 MR 寄存器设置。
+
+增强 NT-ODT 控制通过 MR0 OP[0] 选择：
+
+- MR0 OP[0]=0B：SDRAM 支持 DQ 和 RDQS 使用相同的 NT-ODT 开关延迟
+
+- MR0 OP[0]=1B：SDRAM 支持 DQ 和 RDQS 使用独立的 NT-ODT 开关延迟
+
+影响 tRTW 的 MR 设置包括：
+
+- MR3 OP[4:3]：Bank/Bank Group 组织
+
+- MR18 OP[7]：WCK 到 CK 频率比
+
+- MR11 OP[2:0]：DQ 总线接收器片上端接
+
+- MR41 OP[7:5]：非目标 DQ 总线接收器片上端接
+
+- MR20 OP[1:0]：读 DQS 配置
+
+- MR22 OP[5:4]：写链路 ECC 控制
+
+- MR46 OP[2]：WCK-RDQS\_t/Parity 训练
+
+- MR26 OP[7]：读/写基 WCK-RDQS 训练模式
+
+不支持增强 NT-ODT 控制时的时序
+
+表347至表349定义了不支持增强 NT-ODT 控制时（MR0 OP[0]=0B）的读到写时序约束。
+
+表 347 — Same/Different Banks in Same Bank Group (BG Mode)
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Enable | Disable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：BG 模式不支持禁用 RDQS。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+表 348 — Different Banks in Different Bank Group (BG Mode)
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Enable | Disable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：BG 模式不支持禁用 RDQS。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+表 349 — Same/Different Banks in 16B/8B Mode
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Disable | Disable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Disable | Disable | Disable | 4:1 |
+| Disable | Disable | Enable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Disable | Enable | Disable | 4:1 |
+| Disable | Disable | Disable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Disable | Disable | Enable | 4:1 |
+| Disable | Disable | Enable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Disable | Enable | Enable | 4:1 |
+| Disable | Enable | Disable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Disable | 4:1 |
+| Disable | Enable | Enable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 |
+| Disable | Enable | Disable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Disable | Enable | 4:1 |
+| Disable | Enable | Enable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+2 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,3,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,3,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2,3 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2,3 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：使用 RDQS\_t 作为输入 Enable 仅支持 CKR=4:1。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+支持增强 NT-ODT 控制时的时序
+
+表350至表352定义了支持增强 NT-ODT 控制时（MR0 OP[0]=1B）的读到写时序约束。
+
+表 350 — Same/Different Banks in Same Bank Group (BG Mode)
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Enable | Disable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n\_max+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：BG 模式不支持禁用 RDQS。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+表 351 — Different Banks in Different Bank Group (BG Mode)
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Enable | Disable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n\_min+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：BG 模式不支持禁用 RDQS。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+表 352 — Same/Different Banks in 16B/8B Mode
+
+|  |  |  |  |  |  |  |  |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Use RDQS\_t as Input | RDQS MR20 OP[1:0] | NT-ODT MR41 OP[7:5]: | ODT MR11 OP[2:0]: | CKR MR18: OP[7]: | tRTW | Unit | Note |
+| Disable | Disable | Disable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Disable | Disable | Disable | 4:1 |
+| Disable | Disable | Enable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Disable | Enable | Disable | 4:1 |
+| Disable | Disable | Disable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Disable | Disable | Enable | 4:1 |
+| Disable | Disable | Enable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Disable | Enable | Enable | 4:1 |
+| Disable | Enable | Disable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Disable | Disable | 4:1 |
+| Disable | Enable | Enable | Disable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL | nCK | 1,4,5 |
+| Disable | Enable | Enable | Disable | 4:1 |
+| Disable | Enable | Disable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Disable | Enable | 4:1 |
+| Disable | Enable | Enable | Enable | 2:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1 | nCK | 1 |
+| Disable | Enable | Enable | Enable | 4:1 |
+| Enable | Enable | Disable | Disable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,3,4,5 |
+| Enable | Enable | Enable | Disable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)-WL+1 | nCK | 1,2,3,4,5 |
+| Enable | Enable | Disable | Enable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2,3 |
+| Enable | Enable | Enable | Enable | 4:1 | RL+BL/n+RU(tWCK2DQO(max)/tCK)+RD(tRPST/tCK)-ODTLon- RD(tODTon(min)/tCK)+1+1 | nCK | 1,2,3 |
+
+注 1：tWCK2DQO(max) 依据 MR18 OP[3]（WCK 频率模式设置）取 tWCK2DQO\_LF(max) 或 tWCK2DQO\_HF(max)：MR18 OP[3]=0B 取 tWCK2DQO\_LF(max)，MR18 OP[3]=1B 取 tWCK2DQO\_HF(max)。
+
+注 2：使用 RDQS\_t 作为输入 Enable 的条件：写链路 ECC（MR22 OP[5:4]=01B）、或 FIFO RDQS 训练（MR46 OP[2]=1B）、或基于读/写的 WCK-RDQS 训练模式（MR26 OP[7]=1B）。
+
+注 3：使用 RDQS\_t 作为输入 Enable 仅支持 CKR=4:1。
+
+注 4：若并非“MR24 OP[2:0]=000B 且 MR24 OP[6:4]=000B”（即 DFEQL 和/或 DFEQU 使能）时，tRTW 需额外增加 1nCK。
+
+注 5：当逐引脚 DFE 控制（MR41 OP[0]=1B，即逐引脚 DFE 使能）时，tRTW 需额外增加 1nCK。
+
+ 
+
+增强 NT-ODT 控制为控制器提供了更灵活的时序调度能力，允许在读写切换时优化 ODT 切换时序，从而缩短 tRTW 延迟，提高总线利用率。

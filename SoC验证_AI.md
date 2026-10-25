@@ -369,6 +369,26 @@
 　　[48.3 取不到第一条指令，会发生什么](#483-取不到第一条指令会发生什么)  
 　　[48.4 验证时要确认CPU能取到指令](#484-验证时要确认cpu能取到指令)  
 　　[48.5 一句话总结](#485-一句话总结)  
+[49. 如何打通C与Testbench——GPIO外部输入激励的实现](#49-如何打通c与testbenchgpio外部输入激励的实现)  
+[50. 寄存器模型镜像对不上，先查这三处](#50-寄存器模型镜像对不上先查这三处)  
+[51. 浅谈芯片验证中的仿真运行之 timescale （六）作用域问题](#51-浅谈芯片验证中的仿真运行之-timescale-六作用域问题)  
+[52. 芯片各环节怎么看待 timescale](#52-芯片各环节怎么看待-timescale)  
+[53. CPU卡死后，Watchdog为什么还能触发复位？](#53-cpu卡死后watchdog为什么还能触发复位)  
+　　[53.1 Watchdog计数不依赖CPU持续执行](#531-watchdog计数不依赖cpu持续执行)  
+　　[53.2 刷新停止后的超时与复位链路](#532-刷新停止后的超时与复位链路)  
+　　[53.3 Watchdog超时的复位范围由系统设计决定](#533-watchdog超时的复位范围由系统设计决定)  
+　　[53.4 刷新发生，不代表系统整体健康](#534-刷新发生不代表系统整体健康)  
+　　[53.5 Watchdog触发复位所需的条件](#535-watchdog触发复位所需的条件)  
+　　[53.6 Watchdog验证要覆盖完整恢复链路](#536-watchdog验证要覆盖完整恢复链路)  
+[54. 仿真挂死三小时？一行代码让它喊救命](#54-仿真挂死三小时一行代码让它喊救命)  
+[55. uvm环境随机复位的方法](#55-uvm环境随机复位的方法)  
+[56. 从Spec到Signoff，芯片验证都在做什么？](#56-从spec到signoff芯片验证都在做什么)  
+　　[56.1 从Spec开始：先弄清楚芯片“应该做什么”](#561-从spec开始先弄清楚芯片应该做什么)  
+　　[56.2 Testcase负责制造场景](#562-testcase负责制造场景)  
+　　[56.3 Checker和Coverage负责形成证据](#563-checker和coverage负责形成证据)  
+　　[56.4 case跑过了，还要判断证据是否可信](#564-case跑过了还要判断证据是否可信)  
+　　[56.5 到Signoff时：验证要交付什么](#565-到signoff时验证要交付什么)  
+　　[56.6 写在最后](#566-写在最后)  
 
 <!-- toc-end -->
 
@@ -6930,3 +6950,712 @@ RTL仿真、Emulation和FPGA Prototype可以提前验证部分启动链路，确
 CPU复位释放后，会从芯片定义的复位入口开始取指，这个入口背后不是一个简单地址，而是电源、时钟、复位、地址映射、BootROM和启动策略共同配合的结果。
 
 我们持续关注芯片研发、SoC验证、FPGA原型验证、Bring-up、AI芯片与半导体人才等方向，分享技术内容与职位信息，欢迎关注我们的公众号。如有技术经验、项目复盘、岗位需求或内推职位分享，也欢迎私信联系。
+
+---
+
+# 49. 如何打通C与Testbench——GPIO外部输入激励的实现
+
+> 来源：https://mp.weixin.qq.com/s/Z0Cct5ee4oNbCGStE48sTw
+> 作者：芯想事珹
+> update 2026/10/25 11 : 27
+> **已截图**
+
+![](SoC验证_AI_assets/image-0099.png)
+
+**如何打通C与Testbench：**
+
+**GPIO外部输入激励的实现**
+
+最近在新的子系统中编写 GPIO 输入和中断激励时，我遇到了一个问题：原有 testbench 没有接入 GPIO 的外部输入驱动，相关用例缺少必要的输入条件，无法正常完成验证。
+
+当前工程要求沿用固定的 demo\_test。我最初尝试增加对应的 sequence 来提供外部输入，但在接入过程中遇到了尚未解决的问题。后来向主管请教，了解到另一种实现方式：直接在 dut\_wrapper.sv 中补充 GPIO 输入驱动逻辑，通过 C 程序调用 trigger\_sv() 通知 TB，在约定的时间改变输入。
+
+刚听到这个方法时，我还有些疑惑：CPU 执行的是 C 程序，TB 使用的是 SystemVerilog，它们怎样传递通知？TB 又怎样知道什么时候应该改变 GPIO 输入？
+
+顺着实际代码梳理后，我逐渐理清了 run、C/CPU、TB 和 DUT 之间的关系。
+
+**壹**
+
+**先明确各部分的职责**
+
+CPU 执行 C 程序，通过片上总线配置 GPIO 的方向、中断类型、极性和屏蔽等寄存器。这些配置决定 GPIO 如何处理输入，而外部输入需要由 TB 提供。
+
+在当前实现中，TB 使用模块级变量 gpio\_ext\_porta\_tb，连接 DUT 的gpio\_ext\_porta 端口。改变这个变量，就相当于外部设备改变了 GPIO 引脚电平。
+
+因此，各部分的职责可以概括为：
+
+run：选择本次运行的 C 镜像和 TB 激励分支。
+
+C/CPU：配置寄存器、发送同步通知、读取状态并自检。
+
+TB：等待通知，施加外部输入，检查必要的硬件信号。
+
+DUT：执行实际的寄存器访问、输入采样和中断等硬件行为。
+
+这里，C 是 CPU 执行的软件，CPU 本身也属于 DUT。为了说明交互过程，下面将 CPU 和目标外设分别表示。
+
+**贰**
+
+**run 将 C 镜像与 TB 激励配成一组**
+
+当前工程沿用以下仿真命令：
+
+```
+bsub -Is ./run -wav -test demo_test
+-vhx ../soft_src/tests/gpio_test/<case>/gcc/elf/axi_memory.vhx
+```
+
+其中，-test demo\_test 选择 UVM test，-vhx 指定 CPU 将执行的 C 镜像。
+
+对于需要外部输入的 GPIO case，run 还会根据所选用例映射出 +GPIO\_STIM\_CASE=<profile>。TB 读取该参数，选择对应的输入序列；GPIO 附加逻辑则放在 GPIO\_TB\_STIM 条件编译范围内。
+
+这样，在保持 demo\_test 入口不变的情况下，不同 C 用例可以匹配不同的外部输入流程。run 完成的是启动阶段的组合选择，运行过程中每一步何时发生，还需要 C 与 TB 进行同步。
+
+**叁**
+
+**tube 将软件通知转换成 TB 事件**
+
+C 与 TB 之间的同步通道是 tube。C 调用 trigger\_sv() 时，会向约定的 tube 地址写入 ENQ 控制字符。CPU 将这一操作转换成总线写事务，tube 相关逻辑识别该控制字符后，产生 trigger\_sv 脉冲。
+
+TB 使用下面的 SystemVerilog 语句等待通知：
+
+```
+@(posedge trigger_sv);
+```
+
+检测到脉冲后，TB 执行下一组 GPIO 输入操作。因此，C 并没有直接操作 SystemVerilog 变量，而是通过一次约定的总线写操作，让 TB 获得同步事件。整个关键流程如下：
+
+![](SoC验证_AI_assets/image-0100.png)
+
+**肆**
+
+**同步不仅要对上次数，还要对上含义**
+
+使用这个方法时，C 与 TB 必须预先约定每次 trigger 的含义。例如，第一次通知表示建立初始输入，第二次通知表示施加目标变化，后续通知表示恢复输入。C 调用 trigger 的次数、TB 等待事件的次数以及双方执行顺序，都必须一一对应。TB 还需要提前进入等待，避免错过脉冲。另一个容易忽略的问题是：收到 trigger，只能说明软件执行到了通知点，并不自动代表某次寄存器访问已经完成，也不代表硬件已经响应。
+
+这次调试中就曾出现过类似情况：TB 收到通知后立即检查中断，但 CPU 尚未完成后续配置，导致检查超时。后来让 TB 先等待对应的有效总线访问，再检查硬件输出，问题得到解决。
+
+这让我认识到，设计同步流程时，需要明确区分三个事件：软件发出通知、寄存器访问完成、硬件状态变化。必要时应等待真实的总线事务或状态条件，并设置超时，而不能仅凭固定延时判断操作已经完成。
+
+**伍**
+
+**用实际行为确认测试通过**
+
+这套方法是否有效，需要从完整交互过程进行确认。
+
+日志中应当出现当前 C 用例的 START、阶段自检和最终 PASS/FAIL。波形中则应看到目标寄存器访问、tube 写事务、trigger\_sv 脉冲、TB 输入变化，以及 DUT 随后的状态变化。
+
+只有这些事件的顺序和结果相互对应，才能证明当前 C 镜像确实与正确的 TB 激励配合完成了验证。全局 PASS 可以作为结果的一部分，但还需要用实际执行过程确认检查点真正发生过。
+
+这套方法的精髓，是通过一条约定的控制通道，把软件执行进度与外部环境激励联系起来：run 选定组合，C 发出通知，tube 转换事件，TB 施加输入，DUT 产生响应，再由 C 和 TB 检查结果。
+
+其中最重要的约定，是让双方明确“现在进入哪一步”，并用可观察的硬件条件确认“这一步是否完成”。理解这一点后，trigger\_sv 就不再只是一个触发函数，而是成为组织软硬件协同验证的连接点。
+
+✦
+
+✧
+
+**END**
+
+✦
+
+---
+
+# 50. 寄存器模型镜像对不上，先查这三处
+
+> 来源：https://mp.weixin.qq.com/s/vVeWO-J_FLcoLWabfGTbsg
+> 作者：芯片验证工程师
+> update 2026/10/25 11 : 38
+
+寄存器读写 case 一跑通，很多人就默认 RAL 已经拿下了。等回归里随机读写跑起来、frontdoor 和 backdoor 混着用，mirror 里的值和 RTL 里的实际值悄悄分叉，最后 `mirror(status, UVM_CHECK)` 报出一片 mismatch，第一反应是仿真器坏了，第二反应是 RTL 改坏了。两步都排完，往往还剩一大批不知道该怪谁。
+
+**十次里有九次，坏的是自己的接线。**
+
+**第一处，predictor 是怎么接的。**
+
+简单环境里 `set_auto_predict(1)` 用着舒服，写寄存器时模型自己就把值更新了，看哪都对。这份舒服只够应付单 map 的简单环境，拿它跑随机回归属于把课上 demo 当生产力。真实项目里一个寄存器块挂多个 map，同一笔写从不同路径下去，auto\_predict 分不清哪一次访问该算数。规范写法是显式例化 `uvm_reg_predictor`，把 adapter 和 monitor 的 analysis port 接好，让总线上的每一次采样都走同一条预测路径：
+
+systemverilog可横向滑动
+
+// env 里显式接 predictor
+
+uvm\_reg\_predictor#(bus\_item) reg\_predictor;
+
+reg\_adapter                  reg\_adapt;
+
+function void env::build\_phase(uvm\_phase phase);
+
+reg\_predictor = uvm\_reg\_predictor#(bus\_item)::type\_id::create(「reg\_predictor」, this);
+
+reg\_adapt     = reg\_adapter::type\_id::create(「reg\_adapt」, this);
+
+endfunction
+
+function void env::connect\_phase(uvm\_phase phase);
+
+mon.ap.connect(reg\_predictor.bus\_in);      // 总线采样进 predictor
+
+reg\_predictor.adapter = reg\_adapt;          // adapter 负责转 reg\_bus\_op
+
+reg\_predictor.map     = rgm.default\_map;    // 告诉它往哪个 map 预测
+
+endfunction
+
+接之前先回答一个问题：monitor 的 analysis port 到底连没连到 predictor 的 `bus_in`？框图画了不算数，仿真日志里看不到 predict 被调用才算数。笨办法最可靠：在 adapter 里临时打一条打印，回归跑一轮，看它出没出来。
+
+![](SoC验证_AI_assets/image-0101.jpg)
+
+两条路混用就是双重预测。一次 frontdoor 写被 auto\_predict 更新一遍，又被 predictor 更新一遍，中间再夹一次 backdoor poke，mirror 里的值就开始漂。这种 mismatch 跟 RTL 没有任何关系，调一周波形也调不出来。
+
+**第二处，字段属性配没配对。**
+
+RO 字段写完，mirror 不会自己动，除非把它声明成 volatile。不少 TB 里 RO 寄存器的期望值靠人工维护，回归跑到几百轮之后，它就是一份过期文档。硬件自清的中断状态位、随每次读翻转的计数器，都属于这类。
+
+volatile 字段是另一个坑。带硬件自清理的寄存器、中断状态位、计数器，值随时可能被硬件改掉。拿这类字段做 frontdoor 写结果的预测基准，等于默认硬件不会动，读回来的值一比对必然对不上。该声明 volatile 就声明，别为了 mirror 值好看硬压。判定标准很朴素：这个字段的值，硬件有没有机会在两次总线访问之间自己改？有机会就是 volatile，没有商量。
+
+**第三处，update 的时机。**
+
+`mirror()` 带 check 的模式，拿模型里的值跟总线读回来的值比对。mismatch 出来的时候，先分清是 desired 没更新，还是 mirrored 没更新。desired 记的是想写成什么，mirrored 记的是上次读到了什么，两者分叉的常见原因是写序列发完之后没等 `update()`，或者中间插了一次 backdoor poke，把总线整个绕过去了。排查顺序也简单：先把 check 关掉跑一轮只做 mirror，再看分叉发生在哪一笔访问之后。
+
+![](SoC验证_AI_assets/image-0102.jpg)
+
+顺带一句背景。Accellera 的 UVM 工作组正在重构寄存器抽象层，方向包括把地址映射自省和寄存器访问解耦（走向 IP-XACT 兼容的自省模型）、去掉 `uvm_reg_map::do_write/do_read` 两个虚方法、简化 predictor（常见总线配置下不再要求显式例化 `uvm_reg_predictor`）。这套改动还在工作组阶段，没有发布。RAL 相关代码约占整个 UVM 库的三分之一，26 个文件、22000 多行。UVM 标准库由 Accellera 维护，对应 IEEE 1800.2。老环境里把 predictor 接线写规范了，以后迁移才不吃亏。
+
+寄存器模型是 TB 里唯一一份关于 RTL 应该长什么样的书面记录。mirror 跟 RTL 分叉，说明这份记录没人维护。**值对不上，先查自己的接线，再怀疑别人。**
+
+---
+
+# 51. 浅谈芯片验证中的仿真运行之 timescale （六）作用域问题
+
+> 来源：https://mp.weixin.qq.com/s/JFCiNQPJIfk8ACpmZsPyEg
+> 作者：那么菜
+> update 2026/10/25 11 : 40
+
+今天，谈谈 timescale的作用域问题。
+
+> 通常来讲，定义timescale的几种种方式如下 ：
+>  （1）使用编译命令中定义默认timescale
+>
+> （2）使用module内部定义timescale
+>
+> （3）使用`timescale宏，写在module外部
+>
+> （4）使用`timescale宏，写在module内部
+
+ 先说结论：
+
+第（1）种写法定义仿真默认timescale，作用域按编译顺序，作用于所有module，直到遇见新的timescale
+
+![](SoC验证_AI_assets/image-0103.png)
+ 第（2）种写法定义的timescale  只作用于当前module，对其他module无影响；
+
+![](SoC验证_AI_assets/image-0104.png)
+ 第（3）种写法定义的timescale  作用于此语句下面的所有module，直到遇见新的timescale；
+
+![](SoC验证_AI_assets/image-0105.png)
+ 第（4）种写法定义的timescale不作用于当前module，作用于按编译顺序的下一个module以及之后的module，直到遇见新的timescale；
+
+![](SoC验证_AI_assets/image-0106.png)
+ \*其中第（4）种写法为易错点，需注意这种写法定义的timescale对当前module是不生效的，而会对下一个编译的module生效。
+
+以上方案，针对于 module 模块，对于 interface/package结构体，同样使用。请多加练习！
+
+---
+
+# 52. 芯片各环节怎么看待 timescale
+
+> 来源：https://mp.weixin.qq.com/s/7mVNoGrzHdIMFaBMkoxEjw
+> 作者：萍萍
+> update 2026/10/25 12 : 41
+
+前言
+
+仿真现象有时莫名其妙。时钟按 100 MHz 写的，波形上却快了一千倍；门级网表突然没了延时，毛刺和竞争一起冒出来。激励、RTL、SDF 来回查过，最后才发现，是文件头那一行 timescale 没写对，或者压根没写。
+
+这篇文章分析芯片各环节怎么看待 timescale。综合把 #delay 当成注释。门级仿真加上 SDF 反标最要小心，时钟、反标延时和采样会一起被带偏。形式验证只比逻辑结构，不比时间，与 timescale 无关。Lint 和 SpyGlass 多数不查它，不要指望 lint 帮你发现 timescale 问题，要靠代码规范和 review。
+
+1. 一条编译指令，两级时间约定
+
+语法只有一行。斜杠左边是时间单位，右边是时间精度。单位决定延时数字乘多少，精度决定乘完后落在多细的格子上。数字芯片里最常见的是 timescale 1ns/1ps：#5 等于 5 ns，仿真器能分辨到 1 ps。
+
+`timescale 1ns / 1ps
+ 
+module tb;
+timeunit 1ns;
+timeprecision 1ps;
+endmodule
+
+合法取值由标准限定：系数只能是 1、10 或 100，单位只能是 s、ms、us、ns、ps、fs。2ns、500ps 不能写。精度必须细于或等于时间单位。timescale 1ns/1us 不成立，1 微秒比 1 纳秒更粗。
+
+`timescale` 在编译时生效，仿真开始之后不再解释这行字。从它出现的位置起，一直作用到下一条 `timescale`、`resetall`，或这次编译结束。写在 module 前面，后面没有另行声明的模块就用这一条。被 include 的文件若在末尾又写了一条，回到上层文件后，后面没写声明的代码会改用这条新单位。
+
+SystemVerilog 可以把 timeunit 和 timeprecision 写进 module、interface、program 或 package，优先级高于编译指令，也可以写成 timeunit 1ns/1ps;。声明放在该设计单元的其他条目之前，时间刻度就跟着这个单元走，不再跟着 filelist 的编译顺序。
+
+2. 延时怎样被换算和舍入
+
+换算分两步。先用时间单位把没有单位的数字变成物理时间，再按本模块的时间精度四舍五入，然后放上事件队列。
+
+![](SoC验证_AI_assets/image-0107.png)
+
+图 2　先乘时间单位，再按本模块精度舍入
+
+timescale 1ns/1ps 下，#10.0004 等于 10000.4 ps，舍入后是 10000 ps。timescale 1ns/1ns 下，#1.4 收成 1 ns，#0.4 收成 0。比半个精度还小的延时会从仿真里消失。复位释放沿、数据和时钟之间不到半格的间隔、单元最小延时，都会被收成 0，于是落在同一个时刻。
+
+timescale 10ns/1ns 下，#1.54 先是 15.4 ns，再按 1 ns 收成 15 ns。源码里还能看到小数，调度用的已经是舍入后的格子。刚好卡在半个精度上时，舍入方向以仿真器手册为准。签核仿真不要把关键时序放在这个边界上。
+
+|  |  |  |
+| --- | --- | --- |
+| **写法** | **刻度** | **进入事件队列的时间** |
+| #5 | 1ns / 1ps | 5 ns，半周期对应 100 MHz |
+| #5 | 1ps / 1ps | 5 ps，时钟快 1000 倍 |
+| #0.4 | 1ns / 1ns | 0，延时消失 |
+| #1.54 | 10ns / 1ns | 15.4 ns 收到 15 ns |
+| #10ns | 时间字面量 | 10 ns，再按本地精度舍入 |
+
+表 1　同一数字在不同刻度下的调度时间
+
+单位写在数字后面的，例如 #10ns，以及 wait (done || ($realtime >= t0 + 5us))。它们表示 10 纳秒和 5 微秒，再按本地精度舍入。timeunit 从 1ns 改成 1ps 以后，#10 会从 10 ns 变成 10 ps，#10ns 仍然是 10 ns。##[1:3] 数的是时钟周期，不乘 timescale。只有窗口写成 $realtime 或 #10ns 这种带时间的形式，才按上面的单位和精度换算。
+
+3. 局部刻度与全局精度
+
+同一套仿真里可以并存多套 timescale。标准单元和测试平台可以用 1ns/1ps，PHY 行为模型可以用 1ps/100fs，各自的 #10 按各自的单位解释。会乱的是没写声明的文件：它继承编译顺序上最近的一条。
+
+module、interface、program、package 没有 timeunit / timeprecision 时，就沿用本编译单元里最近的一条 timescale。前面的文件都没写，才用工具缺省值。VCS、Xcelium、Questa、Vivado 的缺省并不相同。class 还可能共用另一套刻度。UVM 的 driver 和 monitor 写在 class 里，里面的 #10 不一定等于接口里的 #10。
+
+![](SoC验证_AI_assets/image-0108.png)
+
+图 3　未声明的文件，单位由编译顺序决定
+
+所以 filelist 的顺序会改变时间含义。tb.v 里同一行 forever #5 clk = ~clk，排在自带 1ps/1ps 的库后面、自己又没声明时，周期是 10 ps。文件自己写了 1ns/1ps，周期仍是 10 ns，库继续用自己的皮秒单位。
+
+![](SoC验证_AI_assets/image-0109.png)
+
+图 4　全局精度取全设计最细的一档
+
+本地精度只负责本模块延时的舍入。全设计另有一个全局精度，取所有 timescale、timeunit、timeprecision 里最细的一档。仿真器的时间网格取这一档，1step 也等于这一档。任何一个写成 1fs 的 VIP 或 Verilog-AMS 模块，都会把整个 SoC 收到飞秒，哪怕其余模块都是 1ns/1ps。
+
+本地精度不能把全局网格改粗。全设计最细只有 1ns 时，1step 就是 1 ns。clocking block 里的 default input #1step，是为了在时钟沿前一个最小步长取样，避开测试平台和 DUT 抢同一沿。全局精度是 1 ns 时，这个步长就是 1 ns。时钟周期若是 10 ns，采样点就偏了十分之一周期。
+
+仿真器有两类开关。缺省类，例如 VCS 的 -timescale，只补给源码里没有声明的模块。覆盖类，例如 -override\_timescale，会改写全部声明，工艺库和 IP 也在内，specify 里的单元延时会整体乘错。覆盖类只适合临时对照，不要写进回归脚本。集成后用 $printtimescale，把顶层、总线接口、一颗标准单元和 UVM 所在的编译单元各打一条。
+
+4. 各环节怎么看 timescale
+
+各环节的态度并不一样。仿真会按 timescale 解释时间；综合、形式验证和 Lint 基本不读它。下面先看仿真里它怎么起作用，再看另外几条环节为什么可以不管。
+
+![](SoC验证_AI_assets/image-0110.png)
+
+图 5　timescale 在芯片流程里碰到的环节
+
+4.1 功能仿真里的时钟、超时和带宽
+
+RTL 功能仿真里，时间几乎都由测试平台产生。时钟、复位释放、看门狗和轮询间隔，都乘在 timeunit 上。单位一旦差一千倍，用例可能在第一个时钟之前就 $finish，也可能把 1 微秒的超时跑成 1 毫秒，回归先被拖死。
+
+计分板更容易打出看起来很像样的错数。$realtime 按本模块的时间单位计数。公式若把这个数当成纳秒，而 class 实际继承了 1ps，同一次传输的耗时和带宽都会差 1000 倍。板上 0.8 GB/s，日志写成 800 GB/s，先核对单位和公式是不是同一套。
+
+UART、I²C 这类慢速外设，可以用微秒级时间量写时序，但 timeunit 要写在自己的模块里。为了让 UART 跑得快去改全局 timescale，SoC 的时钟会一起被改掉。
+
+4.2 标准单元、specify 与 SDF
+
+门级时间来自两条路径。specify 里的数字没有单位，要乘本模块的时间单位。SDF 自带时间头，反标的是绝对时间，再落到仿真精度的格子上。
+
+![](SoC验证_AI_assets/image-0111.png)
+
+图 6　specify 乘单位，SDF 用绝对时间
+
+`timescale 1ns / 1ps
+specify
+(I => ZN) = (0.015:0.022:0.040);
+endspecify
+// 0.022 × 1 ns = 22 ps
+
+0.022 × 1 ns = 22 ps。精度是 1 ps 时，这个延时还在。覆盖成 1ns/1ns，0.022 被收成 0。覆盖成 1ps/1ps，0.022 × 1 ps 不足 1 ps，同样变成 0。两种做法都会把门级仿真打回零延时：该有的脉冲消失，没有延时挡着的毛刺留了下来。
+
+SDF 写 (TIMESCALE 1ps) 时，文件里的 22 就是绝对的 22 ps。旁边 Verilog 用纳秒作单位，也不会把这 22 ps 读成 22 ns。精度格子比这个延时更粗时，22 ps 仍会被收成 0 或 1 ns，建立时间和保持时间检查跟着失真。SDF 没有 TIMESCALE 时，各工具缺省不一样，文件头要写上。
+
+门级仿真要同时满足三件事：库文件保持交付时的 timescale，SDF 写明 TIMESCALE，全局精度细于要留下的最小延时。用覆盖开关把全设计收成同一个单位，看着整齐，单元延时已经整体错了。
+
+4.3 时序检查、断言和 UVM 采样
+
+$setup、$hold、$width 以及 specify 里的时序检查，阈值按本模块的时间单位解释。30 ps 的 hold 被收成 0 以后，检查语句还在，时间窗口已经没了。
+
+UVM 接口上，clocking block 常用 input #1step 在沿前采样，output #1ns 在沿后驱动。1step 等于全局精度，不等于这个接口自己的 timeprecision。接口写的是 1ps，另一个模型把全设计收到 1fs 时，采样点更贴着时钟沿，一般仍能避开同沿竞争。全设计最细只有 1ns 时，1step 变成 1 ns，沿前采样被拉宽，用例可能采到上一拍的数据。
+
+driver 写在 class 里时，# 延时和 $realtime 用的是编译单元的刻度。接口是 1ns/1ps，class 继承了库的 1ps/1ps，接口上的 #1ns 和 class 里的 #1 就相差一千倍。事务什么时候发、引脚什么时候翻，会对不齐。
+
+4.4 高速接口与数模混合
+
+精度细到能看见想分辨的最小时间差即可。数字 ASIC 和 FPGA 的功能仿真，以及看单元典型延时的门级仿真，用 1ns/1ps 就够。DDR、PCIe、SerDes 的控制器仿真通常也停在这一档。32 GT/s 的单位间隔是 31.25 ps，64 GT/s 是 15.625 ps，1 ps 的格子盖得住这个量级。
+
+抖动、锁相环、均衡器阶跃和模拟事件，则需要 1ps/100fs 或 1ps/1fs。这种声明一旦进了同一套仿真，就变成全局精度。一个 Verilog-AMS 模块就能把全芯片收到飞秒。数字回归保持皮秒；要看飞秒的模型单独仿真，不要和整芯片功能回归打进同一个可执行文件。
+
+4.5 综合与静态时序分析用的是另一套时间
+
+综合把 #delay 当成注释，不会把 #5 做成一条 5 纳秒的延时线。可综合 RTL 里的延时大多被忽略。芯片上的延迟来自单元和走线，由库表征和版图提取给出。
+
+PrimeTime、Tempus 读 .lib 的时间单位、SPEF 或 SDF 里的寄生，以及约束里的时钟，不读 Verilog 的 timescale。门级仿真是拿同一份 SDF，按事件再跑一遍。仿真的时间格子如果比 SDF 里的最小延时还粗，STA 已经分开的几皮秒会被收进同一格。仿真通过，说明不了时序已经签核；时序签核通过，也说明不了测试平台的时钟单位写对了。
+
+4.6 形式验证与 Lint
+
+形式验证比对的是逻辑结构，不比对时间，和 timescale 无关。Lint、SpyGlass 一类检查多数也不看时间刻度，漏写或继承错单位通常不会报出来。这两处不能代替仿真里的核对。timescale 要靠代码规范、文件头声明和 review 守住。
+
+5. 常见的错法
+
+|  |  |  |
+| --- | --- | --- |
+| **现象** | **时间上发生了什么** | **处理** |
+| 时钟快 1000 倍 | tb 继承了库的 1ps/1ps，#5 变成 5 ps | 在 tb 和接口上写死 timeunit |
+| 门级变成零延时 | override 改了 specify 的单位，或 0.022 被收成 0 | 库保持原声明，去掉覆盖开关 |
+| hold 仿真不报 | 精度是 1 ns，SDF 里的皮秒被收进同一精度 | 精度至少到 1 ps，并核对 TIMESCALE |
+| 带宽差 1000 倍 | $realtime 按皮秒计数，公式按纳秒去除 | 用时间字面量做差 |
+| 回归突然变慢 | 新 VIP 或 AMS 把全局精度收到 fs | 该模型单独仿真 |
+| 采样到旧数据 | 全设计最细精度是 1 ns，1step 等于 1 ns | 主回归精度保持 1 ps |
+| class 与接口不一致 | 编译单元刻度和接口刻度不是一套 | class 侧也写 #10ns |
+
+表 2　现场现象与时间刻度
+
+还有一种错误发生在文件中间。include 进来的模型在文件结尾改了 timescale，回到上层之后，后面的模块全部换成新单位。resetall 会把 timescale 和其他编译指令一起恢复成缺省。自研代码如果在中途调用它，后面的模块又变成没有声明，跟着工具缺省走。
+
+6. 总结
+
+timescale 是仿真器的时间合同。时间单位把源码里的数字换成物理时间，时间精度规定换算之后怎样舍入。全设计里最细的那一档，就是内部时间网格，也是 1step 的长度。
+
+各环节看待它的方式不一样。仿真会按它解释时钟、延时和采样；综合把 #delay 当成注释；形式验证只比逻辑，不比时间；Lint 和 SpyGlass 多数查不到，要靠规范和 review。
+
+自研代码固定用 1ns/1ps，单位写在模块里，不寄托在编译顺序上。第三方库保持原样。延时尽量写成带单位的时间字面量。全局精度跟要留下的最小延时走：数字芯片的主回归停在皮秒；飞秒只留给确实要看抖动和模拟行为的那一套仿真。
+
+---
+
+# 53. CPU卡死后，Watchdog为什么还能触发复位？
+
+> 来源：https://mp.weixin.qq.com/s/hlLVywlseWxG_tjbFJVdvg
+> 作者：芯片验证
+> update 2026/10/25 12 : 42
+
+系统运行一段时间后，串口不再输出，任务也没有响应。假设确认CPU已经不再正常执行，就不能再依赖它运行复位代码。Watchdog同样由CPU配置，还要靠软件定期“喂狗”，也就是刷新Watchdog。为什么CPU停止正常执行后，Watchdog仍能触发复位？
+
+软件负责定期刷新Watchdog，计数和超时判断由硬件完成。只要Watchdog所在的电源域和计数时钟仍然有效、Watchdog保持使能，承担刷新任务的软件停止运行后，它仍会继续计数，直到达到超时条件。DMXAI芯片验证
+
+## 53.1 Watchdog计数不依赖CPU持续执行
+
+“CPU卡死”可能是程序陷入死循环、任务之间发生死锁，也可能是CPU一直等待某个永远不会到来的条件。这些情况的共同结果是，软件没有继续完成预期工作。
+
+CPU核、Watchdog、复位控制器和其他外设，是同时工作的硬件模块。CPU停止正常推进，不代表所有硬件都会一起停下。
+
+Watchdog通常包含计数器、控制寄存器以及超时输出逻辑。CPU可以通过寄存器配置超时时间、启动计数，并定期执行规定的刷新操作；计数器本身则在Watchdog时钟驱动下运行，不需要CPU每一拍发出指令。以Arm SP805为例，它的计数器和中断、复位逻辑由Watchdog时钟驱动，访问控制寄存器所用的总线时钟与计数时钟承担不同作用。
+
+CPU停止执行不会自动停止Watchdog计数；超时以后能否完成预期复位，还取决于后面的复位链路。
+
+## 53.2 刷新停止后的超时与复位链路
+
+系统正常运行时，软件会在超时之前周期性刷新Watchdog。一次有效刷新通常会重装计数值或重新开始一段计时，于是超时点被向后推迟。
+
+如果软件不再刷新，计数器就会走到预定条件。之后具体发生什么，由Watchdog类型和SoC集成方式决定：有的直接产生复位请求；有的先产生一次预警中断，给软件留下记录现场或尝试恢复的机会，如果软件没有在规定时间内完成相应操作，再发出复位请求。
+
+Watchdog的超时输出会接入芯片的复位控制链路，再作用到目标范围。完整过程可以概括为：
+
+1. 软件定期刷新Watchdog，表示受监控的软件路径仍在运行。
+2. 承担刷新的软件路径不再推进，刷新操作停止。
+3. Watchdog继续计数并发生超时。
+4. 超时逻辑产生中断、复位请求或其他预先配置的输出。
+5. 复位控制逻辑对CPU核、子系统或更大范围执行相应复位。
+
+## 53.3 Watchdog超时的复位范围由系统设计决定
+
+Watchdog超时产生的是复位请求，实际复位范围取决于芯片的实现和配置，并不必然等同于让整颗芯片重新上电启动。
+
+同一颗SoC里可能同时存在面向单个CPU核、处理器子系统或整个系统的Watchdog。以Zynq-7000为例，系统级Watchdog超时可以复位整个系统，而CPU私有Watchdog可以配置为只复位对应CPU核，也可以触发系统复位。其他芯片还可能把超时先交给电源管理单元或系统控制器，由它执行预定的恢复流程。
+
+因此，确认Watchdog发生超时以后，还需检查超时输出的接入位置和实际覆盖范围。如果只复位CPU，而导致卡死的外设或互连状态被保留，CPU重新启动后仍可能再次遇到同一个问题。
+
+## 53.4 刷新发生，不代表系统整体健康
+
+Watchdog直接观察的只是规定时间内是否发生了一次符合要求的刷新。刷新能否代表系统整体健康，取决于软件怎样设计刷新机制。DMXAI芯片验证
+
+假设刷新Watchdog的操作只放在一个高优先级定时中断里。即使某个关键任务已经死锁，只要这个中断仍能运行，Watchdog就会不断被刷新，也就不会超时。相反，如果所有关键任务都已完成本周期的检查，再由一个统一路径刷新Watchdog，那么刷新动作才更能代表系统整体仍在推进。
+
+刷新机制需要结合系统的调度方式和恢复目标设计：确定需要监控哪些任务、怎样汇总任务状态，以及超时时间能否覆盖正常情况下的最长执行时间。Watchdog不能直接判断软件是否健康，它只能检查设计者规定的刷新条件是否按时满足。
+
+## 53.5 Watchdog触发复位所需的条件
+
+Watchdog要完成预期复位，需要满足以下条件：
+
+- **启用状态：**
+
+  确认Watchdog已经启用，并且没有在后续初始化中被关闭或重新配置。
+- **时钟与电源：**
+
+  确认Watchdog的计数时钟和所在电源域在目标故障场景下仍然有效，不会因低功耗或时钟门控停止计数。
+- **调试行为：**
+
+  确认调试模式是否会暂停计数。用JTAG停住CPU进行测试时，观察到的行为可能与脱离调试器运行不同。
+- **刷新逻辑：**
+
+  确认刷新条件能够反映受监控任务的状态，避免关键任务停止后刷新路径仍继续运行。
+- **复位链路：**
+
+  确认超时输出已经接入预期的复位路径，并且复位范围和复位控制配置正确。
+
+这些条件也说明，Watchdog并不能覆盖所有故障。如果故障同时让它的计数时钟停止，或者破坏了超时到复位控制器之间的路径，它也可能无法完成恢复。对可靠性要求更高的系统，还会让Watchdog使用不受被监控CPU随意关闭的时钟，或者采用外部Watchdog、分级恢复等机制，减少单一故障同时影响CPU和监控路径的可能性。
+
+## 53.6 Watchdog验证要覆盖完整恢复链路
+
+只确认驱动完成初始化、刷新函数周期执行，还不能证明超时恢复链路有效。验证时应在可控条件下停止刷新，确认Watchdog按预期时间超时，复位请求到达正确的控制逻辑，并且实际复位范围与设计一致。
+
+系统重新启动后，还应读取并保存芯片提供的复位原因，区分Watchdog复位、上电复位和软件主动复位。否则只能观察到系统重新启动，无法确认复位来源。
+
+还可以分别阻塞普通任务、停止调度或制造受控的死循环，检查当前刷新方案能否发现希望覆盖的故障。测试时要留意调试器是否会暂停Watchdog，否则“停住CPU却没有超时”可能只是调试配置的结果。
+
+CPU卡死后，Watchdog仍能触发复位，是因为软件刷新、硬件计数和复位控制属于不同环节。承担刷新的软件不再推进后，Watchdog继续计数，并在超时后把请求交给复位链路。只有把计数所需条件、刷新所代表的健康范围和最终复位范围都设计、验证清楚，这条恢复路径才真正可靠。
+
+请告诉我们您感兴趣的话题。大家关心比较多的话题，我们会优先安排后续选题。
+
+---
+
+# 54. 仿真挂死三小时？一行代码让它喊救命
+
+> 来源：https://mp.weixin.qq.com/s/pSCTL7Yt3-Qch608vq2DUw
+> 作者：make ic
+> update 2026/10/25 12 : 42
+
+![](SoC验证_AI_assets/image-0112.png)
+
+凌晨两点，回归邮件里飘来一条 `RUNNING`，第二天早上九点再看还是 `RUNNING`。登上服务器一查，仿真卡在某个时刻纹丝不动。**这种挂死是回归里最贵的 debug 成本**——不报错、不崩溃、就是不动，机器空转一整夜，timeline 往后推一天。
+
+更让人头疼的是，挂死现场往往没有明确的错误信息。可能是某个 driver 在等一个永远不会来的 ready 信号，也可能只是 DUT 进了某个非预期状态、仿真时间卡住了。传统做法是设置全局 timeout，但又容易误杀正常的长测试。
+
+心跳机制：让验证环境自己报警
+
+**既然挂死的本质是"没有进展"，那就让环境定期证明自己还活着。** UVM heartbeat 的思路很简单：在关键 component（monitor、driver、scoreboard）里周期性发送心跳信号，再由一个 watchdog 线程监控这些心跳。如果某段时间内没收到心跳，watchdog 主动报警并打印现场信息——哪个 component 最后活动、当前仿真时间、objection 状态。
+
+这个机制的核心在于**进度信号的选择**。不能只看仿真时间推进（可能 DUT 在跑、但验证环境已经死锁），也不能只看事务计数（可能测试本身就是低流量场景）。工业界常用的做法是组合判断：
+
+- monitor 每收到一笔事务就拍一次心跳
+
+- driver 每发出一笔 item 也拍一次
+
+- objection 的 raise/drop 事件触发心跳更新
+
+- watchdog 超时阈值设为测试最长空窗期的 1.5~2 倍
+
+![](SoC验证_AI_assets/image-0113.jpg)
+
+UVM 心跳机制的监控逻辑与超时处理流程
+
+一段真实的实现代码
+
+在团队的基类 monitor 里加一个简单的心跳任务：
+
+systemverilog
+
+```
+class base_monitor extends uvm_monitor;
+```
+
+```
+local time last_activity_time;
+```
+
+```
+local int  heartbeat_timeout_ns = 50_000; // 50us 无活动即报警
+```
+
+```
+virtual task run_phase(uvm_phase phase);
+```
+
+```
+fork
+```
+
+```
+collect_transactions();
+```
+
+```
+heartbeat_watchdog();
+```
+
+```
+join_none
+```
+
+```
+endtask
+```
+
+```
+task heartbeat_watchdog();
+```
+
+```
+last_activity_time = $time;
+```
+
+```
+forever begin
+```
+
+```
+#(heartbeat_timeout_ns * 1ns);
+```
+
+```
+if ($time - last_activity_time > heartbeat_timeout_ns * 1ns) begin         `uvm_error(get_name(),            $sformatf("Heartbeat timeout! Last activity at %0t, current %0t",                      last_activity_time, $time))         // 可选：打印 objection 状态、调用栈         phase.get_objection().display();
+```
+
+```
+end
+```
+
+```
+end
+```
+
+```
+endtask
+```
+
+```
+function void beat();
+```
+
+```
+last_activity_time = $time;
+```
+
+```
+endfunction endclass
+```
+
+每次 monitor 解析到一笔事务，就调用 `beat()` 更新时间戳。如果 watchdog 线程发现超时，立刻报错并暴露现场。这段代码的好处是**零侵入**：测试用例不需要改动，只要继承了基类就自动获得挂死检测能力。
+
+配合 UVM 原生机制形成双保险
+
+Heartbeat 解决的是"环境内部活动停滞"的问题，但还有两个场景需要 UVM 原生机制兜底：
+
+**一是 phase 级别的全局超时。** 如果整个 main\_phase 预期只跑 10ms，可以在 test 里设置 `phase.phase_done.set_drain_time(this, 5us)` 和 `uvm_top.set_timeout(15ms)`。前者保证 objection drop 后还能再跑一小段时间（让最后几笔事务收尾），后者是硬超时上限。
+
+**二是 objection 的死锁检测。** UVM 1.2 之后，如果某个 component raise 了 objection 但一直不 drop，可以通过 `+UVM_OBJECTION_TRACE` 选项在仿真器里追踪 objection 的来源。配合 heartbeat 的报警信息，基本能快速定位是哪个 sequence 或 agent 出了问题。
+
+**立场必须明确：把 heartbeat 做进团队基类库、默认开启。** 有人担心这会增加仿真开销，但实际测下来，每隔几十微秒更新一次时间戳的代价几乎可以忽略（纳秒级别）。相比挂死一次浪费的机时和人力，这点开销完全值得。
+
+写在最后
+
+挂死问题的根源往往在于验证环境和 DUT 之间的某种"沉默的僵局"：环境在等 DUT 的响应，DUT 在等环境的激励，两边都没错但就是转不起来。Heartbeat 机制的价值不在于预防挂死，而在于**让挂死尽早暴露、快速定位**。
+
+现在的 AI 辅助工具可以帮忙生成 heartbeat 模板代码，但真正要把这套机制用好，还得工程师自己去调超时阈值、选心跳触发点、设计报警信息的格式。毕竟机器能写代码，但判断"这个测试的正常空窗期是 10us 还是 100us"，还得靠对项目的深入理解。
+
+把工具和经验结合起来，才能让回归真正跑得稳、查得快。
+
+---
+
+# 55. uvm环境随机复位的方法
+
+> 来源：https://mp.weixin.qq.com/s/O5O6PibVA3rXvKFlY-GbSA
+> 作者：追乐人
+> update 2026/10/25 12 : 45
+
+在UVM验证环境中，实现随机二次复位（动态复位）是一项极具挑战性的任务。如果处理不当，极易导致仿真挂死（TB hang）、Scoreboard误报或Driver报错。一个健壮的二次复位环境通常需要从**复位信号生成**、**激励与序列控制**、**组件状态清理**以及**断言管理**四个维度进行系统性实现。
+
+通常有2种方式来实现二次复位，第一种是通过phase的jump到reset phase。另一种是reset agent的形式在main\_phase控制复位信号。
+
+对比：
+
+![](SoC验证_AI_assets/image-0114.png)
+
+1、phase 跳转
+
+**Phase跳转机制**：在 `main_phase` 中监测复位信号，通过 `phase.jump(uvm_reset_phase::get())` 强制整个测试平台回退到复位阶段。在scoreboard、rfm、monitor、drv的reset-phase里复位静态变量或全局变量。在sequencer里面排空seq。
+
+场景一：vseq 如果是使用 cfg：：db 机制中的defualt\_phase 启动的话， 会自动把phase变量传递给到vseq.starting\_phase;
+
+那这个事情就很简单直接调用即可：
+
+如图所示：
+
+![](SoC验证_AI_assets/image-0115.png)
+
+而跳到reset\_phase 之后，又会跳到main\_phase ，main-phase 再次启动body 就会造成死循环 ； 这里可以使用一个count 作为复位的计数器， 而count需要使用静态变量， 因为在main-phase 中vseq会被重新实例化， 导致count一直是0  ；
+
+场景二：
+
+如果是使用vseq.start(xxxx\_sevqr) 的方式启动的话， 那uvm就不会默认的给你配置starting\_phase , 这时候你就需要自己在tc中传递该参数；
+
+如图：
+
+![](SoC验证_AI_assets/image-0116.png)
+
+后续就如场景1 中可以在vseq 调用staring\_phase 了；
+
+2、agent形式+UVM事件
+
+    在 `run_phase`（或 `main_phase`）中通过 Reset Agent 驱动复位信号，这属于**动态复位**。由于此时整个测试平台已经越过了 `reset_phase`，UVM 的默认调度器**不会**自动再带大家走一遍复位流程。因此，Scoreboard、Monitor 等组件的“复位”不能依赖 UVM 的阶段跳转，而是必须通过**软件层面的状态感知与主动清理**来实现。当 Reset Agent 在 `run_phase` 中拉低复位信号时，应该立即触发一个全局的 UVM 事件（例如 `global_reset_ev`）。其他所有组件通过 `wait_ptrigger()` 来监听这个事件，从而同步执行清理动作。这种方式比直接监听硬件信号更解耦，且能避免时序竞态。Reset Agent 在 `run_phase` 触发复位时，**必须同时调用业务 Sequencer 的 `stop_sequences()`**杀掉正在发送数据的 Sequence。
+
+```
+task my_scoreboard::run_phase(uvm_phase phase);
+  forever begin    fork      // 分支1：正常的比对任务      begin        compare_data();       end      // 分支2：监听复位事件      begin        global_reset_ev.wait_ptrigger(); // 等待复位事件        reset_action();                  // 执行清理      end    join_any    disable fork; // 任何一个分支执行（如发生复位），立即杀掉另一个分支，重新进入循环  endendtasktask my_scoreboard::reset_action();  `uvm_info("SCB", "Dynamic Reset: Clearing queues...", UVM_MEDIUM)  expected_queue.delete();  actual_queue.delete();  // 可选：等待复位释放后再恢复比对  // wait(vif.rst_n === 1'b1); endtask
+```
+
+---
+
+# 56. 从Spec到Signoff，芯片验证都在做什么？
+
+> 来源：https://mp.weixin.qq.com/s/0S2IfpsJcMFgdllLyyzktg
+> 作者：芯片验证
+> update 2026/10/25 12 : 55
+
+从Spec到Signoff，芯片验证会经历很多具体工作：读文档、写testcase、搭testbench、加checker、看coverage、跑regression、关bug。但如果把这些动作串起来，它真正做的是一件事：把芯片应该满足的设计意图，变成Tapeout前可以被检查、追踪和讨论的工程证据。
+
+很多人会把验证简单理解成“跑仿真”。仿真当然重要，但仿真只是执行手段之一。真实项目里，验证团队更关心的是：Spec里的要求有没有被拆清楚？关键场景有没有被激励？结果有没有被自动检查？覆盖证据是否足够？发现的bug有没有结论？剩下的风险能不能解释？
+
+芯片验证不是把testcase跑完，而是把Spec中的设计意图，转化成可执行的场景、可自动检查的规则、可追踪的覆盖证据，以及Tapeout前可以讨论的剩余风险。DMXAI芯片验证
+
+## 56.1 从Spec开始：先弄清楚芯片“应该做什么”
+
+Spec是验证工作的起点，但它不能直接变成仿真结果。很多Spec是自然语言写出来的，里面包含功能、协议、寄存器、异常、性能约束和系统行为。验证团队首先要做的，不只是“读懂文档”，而是把这些描述拆成可以验证的问题。
+
+比如Spec里写“DMA支持burst传输和非对齐地址访问”，这句话本身还不够具体。验证团队需要继续追问：支持哪些burst长度？地址跨边界时怎么处理？非对齐访问是否允许？如果总线返回错误，DMA应该停止、重试还是上报异常？软件应该从哪个状态寄存器看到结果？中断什么时候产生，又应该怎么清除？
+
+很多验证工作的第一步，其实是把Spec拆成Testplan：哪些功能要验证，哪些场景是重点，哪些风险需要优先覆盖。这个过程决定了后面的testcase、checker和coverage是不是围绕真正重要的问题展开。
+
+这些问题被拆清楚之后，才会变成verification item，并进一步落实到Testplan、checker、coverage point或对应的testcase。也就是说，从Spec到验证执行，中间真正关键的是把设计意图变成可检查的验证目标。
+
+如果这一层没有做清楚，后面case跑得再多，也可能只是“跑了很多东西”，但不知道到底证明了什么。
+
+## 56.2 Testcase负责制造场景
+
+Testcase的作用，是让DUT进入验证目标关心的场景。它可能制造一次正常传输，也可能制造一个错误响应、一个边界条件、一个低功耗切换，或者一个软件和硬件同时参与的系统场景。
+
+但testcase本身只是输入和场景。case跑过，不等于结果一定正确；case数量多，也不等于关键风险一定被覆盖。验证真正要关心的是：这个case为什么存在，它对应哪个requirement，触发了什么场景，又靠什么机制判断结果。
+
+## 56.3 Checker和Coverage负责形成证据
+
+如果说testcase负责把场景跑出来，checker、assertion、scoreboard和reference model负责判断设计有没有做对。Coverage则负责提供哪些功能、状态、分支、cross和corner case被激励、命中或观察到的证据；regression让这些验证在持续变化的RTL上反复执行。
+
+这些东西合在一起，才构成验证证据。只有testcase，没有checker，可能只是把场景跑了一遍，却没有可靠判断结果是否正确。只有checker，没有足够场景，也可能一直没有被真正触发。Coverage数字很高，也不一定说明风险已经很低，因为剩下的coverage hole如果落在reset recovery、error handling、coherency corner或安全访问路径上，仍然可能阻塞Signoff。
+
+所以验证不是单纯追求“case数量”或“coverage百分比”。更重要的是，每一个重要requirement是否有对应的验证方法，每一个关键风险是否有观察和判断手段，每一个执行结果是否能够回到Spec里的设计意图。
+
+## 56.4 case跑过了，还要判断证据是否可信
+
+验证最难的地方往往不是把case跑起来，而是判断这些结果是否可信。一个testcase通过了，可能说明设计行为正确，也可能只是没有触发真正的corner case。一个assertion没有报错，可能说明规则没有被违反，也可能是触发条件根本没有发生。一个bug被修掉了，也不代表相关风险自然消失，还要看修复是否引入新问题，相关regression是否重新跑过，coverage和验证证据是否仍然有效。
+
+这也是为什么验证团队会关注closure。Requirement要能追踪到验证项，coverage gap要能解释，bug状态要明确，waiver要有理由，late change要重新评估影响范围。验证不是只看当前这一次仿真绿不绿，而是要确认已有证据能不能支撑当前版本继续向前走。
+
+DMXAI芯片验证这里说的Signoff主要是验证视角。完整Tapeout Signoff还包括时序、功耗、DFT、物理验证、可靠性等多条线共同收敛。
+
+## 56.5 到Signoff时：验证要交付什么
+
+到Signoff阶段，验证团队真正要交付的不是一句“没有bug”，而是一组能支撑决策的结论。哪些requirement已经关闭？哪些场景被覆盖？哪些bug已经修复并验证？哪些问题被defer或waive？还有哪些风险没有完全关闭？这些风险为什么可以接受？如果回片后暴露出来，有没有debug手段或workaround路径？
+
+剩余风险不能只停留在表格里，还要明确影响范围、接受理由和后续owner。这些问题听起来不像传统意义上的“跑仿真”，但它们正是验证走到最后必须回答的内容。Signoff不是零风险证明，而是基于验证证据和剩余风险评估做出的工程决策。项目团队不是在确认芯片一定没有问题，而是在确认主要问题已经被看见，剩余风险已经被评估，并且有足够依据继续推进。
+
+从这个角度看，芯片验证的价值不只是发现bug。它更重要的价值，是让芯片团队知道：我们验证了什么，怎么判断的，还有什么没有关。
+
+## 56.6 写在最后
+
+从Spec到Signoff，芯片验证真正做的不是简单跑仿真，而是把设计意图变成可以执行、可以检查、可以追踪、可以解释的工程证据。Testcase制造场景，checker和scoreboard判断结果，coverage提供覆盖证据，bug closure说明已知问题是否有结论。最终Signoff不是证明芯片没有风险，而是确认主要风险已经被看见，剩余风险有依据、有解释、有owner，并且项目团队愿意基于这些证据继续向前走。
+
+交流微信，请备注单位和职务。
+
+![微信二维码](SoC验证_AI_assets/image-0117.png)

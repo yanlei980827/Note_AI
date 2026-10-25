@@ -206,6 +206,92 @@
 　　[23.3 时序库的选择策略](#233-时序库的选择策略)  
 　　[23.4 UPF与STA的协同工作](#234-upf与sta的协同工作)  
 　　[23.5 实战中的常见问题](#235-实战中的常见问题)  
+[24. UPF与形式验证](#24-upf与形式验证)  
+　　[24.1 低功耗等价性检查](#241-低功耗等价性检查)  
+　　[24.2 电源域边界验证](#242-电源域边界验证)  
+　　[24.3 隔离使能验证](#243-隔离使能验证)  
+　　[24.4 实战中的避坑指南](#244-实战中的避坑指南)  
+[25. 低功耗仿真调试：常见仿真错误与波形分析方法](#25-低功耗仿真调试常见仿真错误与波形分析方法)  
+　　[25.1 最常见的仿真错误：X态传播](#251-最常见的仿真错误x态传播)  
+　　　　[25.1.1 X态是怎么来的？](#2511-x态是怎么来的)  
+　　　　[25.1.2 如何定位X态源头？](#2512-如何定位x态源头)  
+　　[25.2 隔离冲突：一个容易被忽视的坑](#252-隔离冲突一个容易被忽视的坑)  
+　　　　[25.2.1 隔离冲突的典型场景](#2521-隔离冲突的典型场景)  
+　　　　[25.2.2 如何解决隔离冲突？](#2522-如何解决隔离冲突)  
+　　[25.3 波形分析方法：从入门到精通](#253-波形分析方法从入门到精通)  
+　　　　[25.3.1 波形里要看什么？](#2531-波形里要看什么)  
+　　　　[25.3.2 实战波形分析步骤](#2532-实战波形分析步骤)  
+　　[25.4 常见调试工具与技巧](#254-常见调试工具与技巧)  
+[26. UPF实战案例一](#26-upf实战案例一)  
+　　[26.1 设计概览](#261-设计概览)  
+　　[26.2 功耗域划分](#262-功耗域划分)  
+　　[26.3 UPF脚本实战](#263-upf脚本实战)  
+　　　　[26.3.1 定义电源网络](#2631-定义电源网络)  
+　　　　[26.3.2 创建功耗域并分配模块](#2632-创建功耗域并分配模块)  
+　　[26.4 电源状态表](#264-电源状态表)  
+　　[26.5 隔离与保持](#265-隔离与保持)  
+　　　　[26.5.1 隔离单元](#2651-隔离单元)  
+　　　　[26.5.2 保持寄存器](#2652-保持寄存器)  
+　　[26.6 电平转换](#266-电平转换)  
+　　[26.7 验证流程](#267-验证流程)  
+　　[26.8 总结](#268-总结)  
+　　　　[26.8.1 SRAM可以使用 set\_retention 吗？](#2681-sram可以使用-set_retention-吗)  
+　　　　[26.8.2 使用了 set\_retention 的 SRAM 会例化成什么样子？](#2682-使用了-set_retention-的-sram-会例化成什么样子)  
+　　　　[26.8.3 一般芯片的 SRAM 供应商是什么？](#2683-一般芯片的-sram-供应商是什么)  
+　　　　[26.8.4 💎 总结与建议](#2684-总结与建议)  
+[27. UPF实战案例二](#27-upf实战案例二)  
+　　[27.1 设计场景：AIoT芯片](#271-设计场景aiot芯片)  
+　　[27.2 策略制定](#272-策略制定)  
+　　[27.3 UPF代码实战](#273-upf代码实战)  
+　　　　[27.3.1 定义电源域与网络](#2731-定义电源域与网络)  
+　　　　[27.3.2 电源状态表](#2732-电源状态表)  
+　　[27.4 隔离策略](#274-隔离策略)  
+　　[27.5 电平转换策略](#275-电平转换策略)  
+　　[27.6 状态保持策略](#276-状态保持策略)  
+　　[27.7 上电时序控制](#277-上电时序控制)  
+　　[27.8 验证要点](#278-验证要点)  
+　　　　[27.8.1 🔌 核心方法：在 Testbench 中使用 UPF 标准库函数](#2781-核心方法在-testbench-中使用-upf-标准库函数)  
+　　　　[27.8.2 ⚙️ VCS 编译与仿真选项](#2782-vcs-编译与仿真选项)  
+　　　　[27.8.3 🐞 调试与波形观察](#2783-调试与波形观察)  
+　　　　[27.8.4 ⚠️ 注意事项](#2784-注意事项)  
+[28. UPF实战案例三](#28-upf实战案例三)  
+　　[28.1 DVFS基本概念](#281-dvfs基本概念)  
+　　[28.2 UPF建模三步法](#282-upf建模三步法)  
+　　[28.3 实战案例：双DVFS域SoC](#283-实战案例双dvfs域soc)  
+　　　　[28.3.1 定义电源域](#2831-定义电源域)  
+　　　　[28.3.2 定义电源状态表（PST）](#2832-定义电源状态表pst)  
+　　　　[28.3.3 定义电压切换路径](#2833-定义电压切换路径)  
+　　[28.4 DVFS验证挑战](#284-dvfs验证挑战)  
+　　[28.5 避坑指南](#285-避坑指南)  
+[29. 低功耗设计检查清单](#29-低功耗设计检查清单)  
+　　[29.1 设计阶段检查项](#291-设计阶段检查项)  
+　　　　[29.1.1 架构级检查](#2911-架构级检查)  
+　　　　[29.1.2 RTL级检查](#2912-rtl级检查)  
+　　[29.2 验证阶段检查项](#292-验证阶段检查项)  
+　　　　[29.2.1 功能验证检查](#2921-功能验证检查)  
+　　　　[29.2.2 功耗验证检查](#2922-功耗验证检查)  
+　　[29.3 实现阶段检查项](#293-实现阶段检查项)  
+　　　　[29.3.1 综合阶段检查](#2931-综合阶段检查)  
+　　　　[29.3.2 布局布线阶段检查](#2932-布局布线阶段检查)  
+　　　　[29.3.3 签核阶段检查](#2933-签核阶段检查)  
+　　[29.4 核心原则](#294-核心原则)  
+[30. 低功耗设计常见陷阱](#30-低功耗设计常见陷阱)  
+　　[30.1 电平转换器遗漏](#301-电平转换器遗漏)  
+　　　　[30.1.1 典型案例](#3011-典型案例)  
+　　　　[30.1.2 正确做法](#3012-正确做法)  
+　　[30.2 隔离信号错误](#302-隔离信号错误)  
+　　　　[30.2.1 两种隔离类型](#3021-两种隔离类型)  
+　　　　[30.2.2 控制逻辑错误](#3022-控制逻辑错误)  
+　　　　[30.2.3 正确做法](#3023-正确做法)  
+　　[30.3 保持时间不足](#303-保持时间不足)  
+　　　　[30.3.1 什么是保持时间](#3031-什么是保持时间)  
+　　　　[30.3.2 两种解决办法](#3032-两种解决办法)  
+　　[30.4 三个陷阱的联动效应](#304-三个陷阱的联动效应)  
+　　　　[30.4.1 三件必做事](#3041-三件必做事)  
+[31. 一文看懂SoC低功耗UPF仿真](#31-一文看懂soc低功耗upf仿真)  
+　　[31.1 仿真器自己"脑补"了一个供电网络](#311-仿真器自己脑补了一个供电网络)  
+　　[31.2 "读进去了"不等于"在仿真"](#312-读进去了不等于在仿真)  
+　　[31.3 corruption 生效、isolation 却不出力，按这个顺序查](#313-corruption-生效isolation-却不出力按这个顺序查)  
 
 <!-- toc-end -->
 
@@ -3633,3 +3719,1170 @@ report_timing -from [all_registers] -to [all_registers]
 4. **不同工具STA结果不一致**
 
    ：确认所有工具用的UPF和.lib版本相同
+
+---
+
+# 24. UPF与形式验证
+
+> 来源：https://mp.weixin.qq.com/s/YgmaE2LlVy3MEpIM1EF7uw
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 19
+> **已截图**
+
+最近自己写了一个VScode的插件，该插件有很多功能：1）通过excel例化模块；2）自动化生成Testbench测试模版；3）自动生成模块级验证测试环境；4）自动TOP连线等等；具体功能如下：
+
+![](low_power_AI_assets/image-20260915215738615.png)
+
+现在该插件已经登录VScode插件商城，欢迎大家免费下载体验：
+
+https://marketplace.visualstudio.com/items?itemName=frankxie.verilog-rtl-connector&ssr=false#overview
+
+![](low_power_AI_assets/image-20260915215738616.png)
+
+有任何bug和需求都可以联系我修改和添加，期望各位朋友能给个5星好评，感谢。
+
+正文：
+
+---
+
+> UPF与形式验证：低功耗等价性检查、电源域边界验证、隔离使能验证
+
+形式验证，说白了就是用数学方法证明你的设计是对的。跟仿真不同，仿真只能证明"有bug"，形式验证能证明"没bug"。在低功耗设计里，这玩意儿特别重要——因为你不能靠跑几万个仿真用例来验证电源关断对不对，那太慢了。
+
+我个人习惯，在UPF写完、综合做完之后，第一件事就是跑形式验证。不是等后端做完再跑，而是尽早跑。为什么？因为电源域边界一旦错了，后面改起来成本太高。 
+
+## 24.1 低功耗等价性检查
+
+等价性检查，就是对比两个设计在功能上是否一致。在低功耗场景下，我们要对比的是：
+
+- RTL vs 综合后网表
+- 综合后网表 vs 布局布线后网表
+- 带UPF的设计 vs 不带UPF的设计
+
+嗯，这里要注意：带UPF的设计和不带UPF的设计，在功能上应该是等价的——前提是电源管理逻辑没改功能。但实际项目中，我遇到过好几次因为隔离单元插错了位置，导致等价性检查失败的情况。
+
+> **核心检查点**：
+>
+> - **电源关断后的输出值**
+>
+>   ：隔离单元输出的值是否与RTL行为一致
+> - **电源切换时的行为**
+>
+>   ：always-on buffer是否被正确插入
+> - **电平转换器**
+>
+>   ：跨电压域的信号是否经过了电平转换
+
+举个例子，假设你有一个模块在PD1域，输出到PD2域。PD1关断时，输出应该被隔离成0或者1。如果你在UPF里写了`set_isolation PD1_output -clamp_value 0`，那么形式验证工具会检查：当PD1关断时，PD1\_output是否确实被钳位到0。
+
+```
+# 等价性检查的典型命令（Formality）
+set_verification_effort high
+set_verification_mode lec
+read_design -r -golden -format verilog rtl.v
+read_design -i -implementation -format verilog netlist.v
+read_upf -golden golden.upf
+read_upf -implementation impl.upf
+verify
+```
+
+我曾经在一个项目里，因为UPF里忘了写`-clamp_value`，结果形式验证报了上千个fail。查了半天才发现，工具默认的隔离值是X，而RTL里期望的是0。嗯，从那以后我每次写UPF都会在隔离语句里显式指定钳位值。
+
+![](low_power_AI_assets/image-20260915215738617.png)
+
+## 24.2 电源域边界验证
+
+电源域边界，说白了就是两个不同电源域之间的信号通路。这里最容易出问题的地方有三个：
+
+1. **漏插隔离单元**
+
+   ：信号从可关断域到常开域，没加隔离
+2. **漏插电平转换器**
+
+   ：信号从0.8V域到1.2V域，没加电平转换
+3. **隔离和电平转换的顺序搞反**
+
+   ：应该先隔离再电平转换，还是先电平转换再隔离？
+
+> ⚠️ **注意**：隔离和电平转换的顺序是有讲究的。一般来说：
+>
+> - **低电压→高电压**
+>
+>   ：先隔离再电平转换（隔离值更稳定）
+> - **高电压→低电压**
+>
+>   ：先电平转换再隔离（更安全）
+
+形式验证工具怎么检查电源域边界？它会读你的UPF，知道每个电源域的范围，然后自动检查：
+
+- 跨域信号是否都有对应的隔离/电平转换策略
+- 隔离使能信号是否正确连接到电源状态表
+- always-on buffer是否插在了正确的位置
+
+我记得有一次，一个同事在UPF里写了`set_isolation PD1_output -domain PD1`，但没写`-applies_to`。结果工具默认把隔离单元插在了PD1内部，而不是边界上。形式验证一跑，发现PD2域收到了X值。这就是典型的"隔离单元位置错了"的问题。
+
+## 24.3 隔离使能验证
+
+隔离使能，就是控制隔离单元什么时候生效的信号。这个信号通常来自电源管理单元（PMU），或者来自电源状态表（PST）。
+
+形式验证要检查的是：隔离使能信号的行为是否与UPF描述一致。
+
+| 检查项 | 描述 | 常见问题 |
+| --- | --- | --- |
+| 使能信号时序 | 隔离使能必须在电源关断之前生效 | 使能信号来得太晚，导致输出出现毛刺 |
+| 使能信号覆盖范围 | 所有需要隔离的输出都被使能信号覆盖 | 漏掉了某个输出端口 |
+| 使能信号极性 | 高有效还是低有效，与UPF一致 | UPF写的是高有效，但实际电路是低有效 |
+
+你想想看，如果隔离使能信号在电源关断之后才生效，那会怎样？在使能信号到来之前，输出端口上会出现不确定的值——这在形式验证里会被标记为X态传播问题。
+
+> 💡 **我的建议**：在写UPF时，尽量使用`-isolation_supply`来指定隔离单元的供电。这样形式验证工具可以自动检查隔离单元是否在正确的电压下工作。
+
+还有一个容易忽略的点：隔离使能信号本身必须是always-on的。如果使能信号来自一个可关断域，那它自己都断电了，还怎么控制别人？
+
+## 24.4 实战中的避坑指南
+
+做低功耗形式验证，有几个坑我踩过，分享给你：
+
+- **不要相信默认值**
+
+  ：工具的默认行为不一定符合你的设计意图。隔离值、电平转换方向、使能极性，都显式指定。
+- **先跑小模块再跑全芯片**
+
+  ：全芯片形式验证很慢，先跑几个关键模块，确认UPF没问题再跑全芯片。
+- **检查电源状态表**
+
+  ：形式验证工具会基于PST来推导电源域的行为。如果PST写错了，验证结果全是错的。
+- **注意always-on buffer**
+
+  ：有些信号需要跨域但不需要隔离（比如时钟、复位），这些信号需要always-on buffer。形式验证会检查这些buffer是否被正确插入。
+
+嗯，最后说一句：形式验证不是万能的。它只能证明功能等价，不能证明时序正确。低功耗设计的时序验证，还得靠STA。但形式验证能帮你把电源管理逻辑的bug提前暴露出来——这已经省了很多事了。
+
+---
+
+# 25. 低功耗仿真调试：常见仿真错误与波形分析方法
+
+> 来源：https://mp.weixin.qq.com/s/keHNZv10VcCTvr4U7rwL5w
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 21
+> **已截图**
+
+> 低功耗仿真调试：X态传播、隔离冲突、波形分析四看原则、调试工具技巧
+
+各位同学，今天我们来聊聊低功耗仿真调试。说实话，这部分内容在书本上往往被一笔带过，但实际项目中，你花在调试上的时间可能比写代码还多。我自己带过的项目里，至少有三分之一的时间都耗在跟仿真错误死磕上。
+
+低功耗仿真跟普通功能仿真最大的区别在哪？嗯，就是多了电源域、隔离、电平转换这些"新朋友"。它们带来的问题，往往让你摸不着头脑。
+
+## 25.1 最常见的仿真错误：X态传播
+
+X态，说白了就是仿真器不知道信号是0还是1。在低功耗场景下，X态传播简直就是噩梦。
+
+### 25.1.1 X态是怎么来的？
+
+低功耗设计里，X态主要来自三个地方：
+
+- **电源关断**
+
+  ：某个域断电后，输出信号变成X
+- **隔离单元未使能**
+
+  ：断电域的信号还没被隔离就往外传
+- **电平转换器不匹配**
+
+  ：电压域之间信号转换失败
+
+举个例子，域A断电，域B还在工作。域A的输出信号 data\_a 直接连到域B的输入，仿真时 data\_a 变成 X，域B的逻辑全乱了。
+
+> ⚠️ **重要提醒**：X态传播就像病毒，一个X能感染整条路径。曾经就因为一个隔离单元没加，导致整个芯片的仿真结果全是X，浪费了整整一周的调试时间。
+
+### 25.1.2 如何定位X态源头？
+
+三步法：
+
+1. **看波形**
+
+   ：找到第一个出现X的时间点
+2. **反向追踪**
+
+   ：从X信号往前推，看它的驱动源是谁
+3. **检查电源状态**
+
+   ：确认这个驱动源所在的域是否上电
+
+小技巧：VCS的`+vcs+initreg+random`选项、`+xprop`选项，可以让X态传播更明显，方便定位。
+
+> 💡 **实战技巧**：仿真脚本里加上 `-xprop`选项，X态传播更明显，建议必开。
+
+## 25.2 隔离冲突：一个容易被忽视的坑
+
+隔离冲突，说白了就是隔离单元的控制信号打架了。
+
+### 25.2.1 隔离冲突的典型场景
+
+- **多个电源管理单元同时控制同一个隔离单元**
+- **隔离使能信号和旁路信号同时有效**
+- **隔离单元的输出同时被多个域使用，但控制逻辑不一致**
+
+### 25.2.2 如何解决隔离冲突？
+
+1. **检查UPF中的隔离策略**
+
+   ：确认每个隔离单元只有一个控制源
+2. **仿真时监控隔离控制信号**
+
+   ：用断言检查是否有冲突
+3. **加仿真断言**
+
+   ：比如 `assert property (@(posedge clk) disable iff (!rst) iso_enable !== iso_bypass);`
+
+> **核心原则**：隔离单元的控制信号必须互斥。一个隔离单元，同一时刻只能有一个控制源说了算。
+
+## 25.3 波形分析方法：从入门到精通
+
+### 25.3.1 波形里要看什么？
+
+"四看"原则：
+
+| 看什么 | 具体内容 | 常见问题 |
+| --- | --- | --- |
+| 看电源状态 | 每个域的电压是否稳定 | 电源切换时出现毛刺 |
+| 看隔离信号 | 隔离使能是否在正确的时间生效 | 隔离信号来得太晚或太早 |
+| 看数据路径 | 跨域信号是否被正确隔离或转换 | X态传播、数据丢失 |
+| 看时序关系 | 电源状态变化与数据路径的时序 | 隔离信号在数据变化后才生效 |
+
+### 25.3.2 实战波形分析步骤
+
+1. **先看整体**
+
+   ：打开波形，先看电源域的状态信号。确认每个域的上电、断电时序是否正确。
+2. **再看关键点**
+
+   ：找到跨域接口的信号，看隔离单元的输出是否正确。
+3. **最后看细节**
+
+   ：放大波形，检查每个信号的跳变沿是否干净。
+
+举例：
+
+```
+时间点 0ns:  域A上电，域B断电
+时间点 10ns: 域A输出数据 data_a = 1
+时间点 20ns: 域B上电，隔离单元开始工作
+时间点 30ns: data_a 变成 X
+```
+
+问题：隔离单元在20ns才生效，但域A在10ns就输出了数据——隔离使能信号来得太晚了。
+
+> 💡 **调试技巧**：波形里加上电源状态信号和隔离控制信号，用不同颜色标记。电源信号标绿色，隔离信号标红色，数据信号标蓝色。
+
+## 25.4 常见调试工具与技巧
+
+- **VCS的X态追踪**
+
+  ：`+vcs+initreg+random`和 `+xprop`选项
+- **Questa的波形分析**
+
+  ：`add wave -r *`递归添加所有信号
+- **自定义断言**
+
+  ：写 SystemVerilog 断言，监控关键信号
+
+> ⚠️ **避坑指南**：千万不要等到仿真跑完了再去看波形。建议在仿真过程中就实时监控关键信号，发现问题立即停下来分析。
+
+---
+
+# 26. UPF实战案例一
+
+> 来源：https://mp.weixin.qq.com/s/v1nkIWIzu-O2kqZjuFNHow
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 21
+> **已截图**
+
+> 基于ARM Cortex-M0的简单低功耗SoC设计：功耗域划分、UPF脚本编写、PST定义、隔离与保持
+
+好，各位同学，我们终于来到了实战环节。前面的案例是基于ARM Cortex-M0的一个简单SoC，够简单，功耗域划分清晰，非常适合做UPF入门实战。
+
+## 26.1 设计概览
+
+包含模块：
+
+| 模块 | 供电特点 |
+| --- | --- |
+| Cortex-M0处理器 | 核心，独立供电 |
+| SRAM存储器 | 数据存储，需保持供电 |
+| GPIO外设 | 简单IO，可随时断电 |
+| 时钟与复位模块 | 全局控制，永不断电 |
+| 电源管理单元（PMU） | 控制整个芯片的电源状态 |
+
+> **注意**：PMU本身也是一个模块，但它不归UPF管。UPF只管"怎么供电"，"什么时候供电"是PMU的活儿。
+
+## 26.2 功耗域划分
+
+| 功耗域名称 | 包含模块 | 供电特点 |
+| --- | --- | --- |
+| PD\_TOP | 时钟复位、PMU | 永远上电 |
+| PD\_CORE | Cortex-M0、SRAM | 可关断，但SRAM需保持 |
+| PD\_IO | GPIO | 可关断，无需保持 |
+
+**经验**：为什么SRAM和M0放在同一个域？分开做的话，M0访问SRAM需要跨域做电平转换，不仅面积大，时序也紧张。合并到一个域，只要保证SRAM有retention电源就行。功耗域不是越细越好，要综合考虑面积、时序和设计复杂度。
+
+## 26.3 UPF脚本实战
+
+### 26.3.1 定义电源网络
+
+```
+create_supply_net VDD_TOP
+create_supply_net VDD_CORE
+create_supply_net VDD_IO
+create_supply_net VSS
+
+create_supply_port VDD_TOP -domain PD_TOP
+create_supply_port VDD_CORE -domain PD_CORE
+create_supply_port VDD_IO -domain PD_IO
+create_supply_port VSS
+```
+
+> **注意**：VSS是全局共用的，不需要指定domain。记住，地永远是共用的。
+
+### 26.3.2 创建功耗域并分配模块
+
+```
+create_power_domain PD_TOP -include_scope
+create_power_domain PD_CORE -include_scope
+create_power_domain PD_IO -include_scope
+
+set_scope /top/u_clk_rst
+set_domain PD_TOP
+
+set_scope /top/u_cortex_m0
+set_domain PD_CORE
+
+set_scope /top/u_sram
+set_domain PD_CORE
+
+set_scope /top/u_gpio
+set_domain PD_IO
+```
+
+## 26.4 电源状态表
+
+三种模式：
+
+| 模式 | VDD\_TOP | VDD\_CORE | VDD\_IO |
+| --- | --- | --- | --- |
+| NORMAL | 1.2V | 1.2V | 1.2V |
+| SLEEP | 1.2V | 0.9V | off |
+| DEEPSLEEP | 1.2V | off | off |
+
+```
+create_pst PD_STATE -supply {VDD_TOP VDD_CORE VDD_IO}
+add_pst_state NORMAL -pst PD_STATE -state {1.21.21.2}
+add_pst_state SLEEP -pst PD_STATE -state {1.20.9 off}
+add_pst_state DEEPSLEEP -pst PD_STATE -state {1.2 off off}
+```
+
+> ⚠️ **避坑**：SLEEP模式下，VDD\_CORE写成0.0V会报错，应写`off`——off表示电源关断，0.0V表示电源还在但电压为0，是两个完全不同的概念。
+
+## 26.5 隔离与保持
+
+### 26.5.1 隔离单元
+
+```
+set_isolation ISO_CORE_OUT -domain PD_CORE -applies_to outputs
+set_isolation_control ISO_CORE_OUT -isolation_signal {top/u_pmu/iso_core_n} -isolation_sense high
+```
+
+`iso_core_n`是PMU输出的隔离使能信号，低电平有效。
+
+### 26.5.2 保持寄存器
+
+```
+set_retention RET_SRAM -domain PD_CORE -retention_power_net VDD_CORE
+set_retention_control RET_SRAM -save_signal {top/u_pmu/ret_save} -restore_signal {top/u_pmu/ret_restore}
+```
+
+> **注意**：retention的save和restore信号必须由永远上电的域（PD\_TOP）来提供，否则控制信号本身都丢了。
+
+## 26.6 电平转换
+
+```
+set_level_shifter LS_CORE2TOP -domain PD_CORE -applies_to outputs -threshold 0.95
+set_level_shifter LS_TOP2CORE -domain PD_TOP -applies_to outputs -threshold 0.95
+```
+
+threshold表示电压差超过0.95V时才插入电平转换器。0.9V和1.2V差值0.3V，实际项目通常不需要电平转换。
+
+## 26.7 验证流程
+
+1. **先做静态检查**
+
+   ：工具检查UPF语法、功耗域定义、电源连接是否正确
+2. **再做动态仿真**
+
+   ：跑典型场景，正常→睡眠→唤醒→深度睡眠→唤醒
+3. **检查隔离行为**
+
+   ：关断域输出端口，确认隔离单元正确钳位到0
+4. **检查保持行为**
+
+   ：唤醒后，确认SRAM中数据没被破坏
+
+> ⚠️ **避坑**：隔离单元本身也需要供电，而且必须由永远上电的域供电。否则被关断域的隔离单元跟着断电，隔离毫无意义。
+
+## 26.8 总结
+
+本案例涵盖UPF核心要素：功耗域定义、电源网络、电源状态表、隔离、保持、电平转换。吃透这个案例，80%的UPF场景都能应付。
+
+> **个人建议**：初学者先从单电压域开始，逐步增加复杂度。UPF这东西，欲速则不达。
+
+针对上面内容的一些问题：
+
+---
+
+### 26.8.1 SRAM可以使用 set\_retention 吗？
+
+**可以，但通常不推荐这样做。**
+
+`set_retention`命令的核心作用，是指导EDA工具在综合时，将特定的**标准寄存器（Flip-flop）**替换为**带保持功能的特殊寄存器单元（Retention Register / Retention FF）**。这类寄存器拥有独立的常开保持电源，在所在功耗域断电时能维持状态。
+
+然而，**SRAM是高度定制化的存储阵列（Memory Array），而非由标准寄存器堆叠而成**。它有着完全不同的物理结构、供电方式和控制逻辑。因此，UPF工具无法（也不会）通过 `set_retention`命令，将你RTL代码中的一个SRAM模块（instance）替换成一个“带保持功能的SRAM”。
+
+---
+
+### 26.8.2 使用了 set\_retention 的 SRAM 会例化成什么样子？
+
+对于SRAM这类硬宏（Hard Macro），`set_retention`命令**几乎不会产生任何作用**。工具会直接忽略这条命令，SRAM在网表中依然是原来的模块。如果想实现SRAM的数据保持，正确的做法是在**RTL或系统级**进行控制，通常会采用以下两种方式：
+
+- **方式一：使用“带保持功能的SRAM”（Retention SRAM）**
+  部分工艺库或IP供应商会提供专门的“Retention SRAM”宏。这种SRAM内部有独立的常开电源轨，在芯片进入低功耗模式时，通过特定的控制信号（如 `sram_ret_en`）让其进入保持状态，仅消耗极低的漏电功耗来维持数据。
+- **方式二：使用“双电源SRAM”（Dual-rail SRAM）**
+  将SRAM的**阵列电源（Array Power）**和**外围逻辑电源（Periphery Power）**分开供电。在低功耗模式下，关闭外围逻辑电源以节省功耗，但保持阵列电源开启，从而维持存储的数据。
+
+> **需要特别指出的是**，你在UPF脚本中写的 `set_retention`是针对 `PD_CORE`域内的 `/top/u_sram`这个实例。这在UPF语法上是**合法的**（工具不会报错），但在物理实现上**无效**。工具会默默忽略这条针对SRAM的保持策略，综合后的网表中，SRAM依旧是普通的SRAM。
+
+---
+
+### 26.8.3 一般芯片的 SRAM 供应商是什么？
+
+芯片中的SRAM来源主要有两类，取决于你的设计是“使用标准单元库”还是“使用第三方IP”：
+
+- **来自Memory Compiler（内存编译器）**：这是**最主流**的方式。芯片设计公司通过晶圆厂（Foundry）或第三方IP公司提供的Memory Compiler工具，根据容量、位宽、速度等参数，自动生成对应的SRAM硬宏（GDSII + 行为模型）。这类SRAM通常随工艺库一起提供。
+- **来自独立的SRAM IP/芯片供应商**：如果需要特殊规格的SRAM（如超低功耗、极高可靠性），则会向专业的IP或芯片公司采购。主要供应商包括：
+
+- **国际厂商**：**ISSI（芯成半导体）**、**Renesas（瑞萨）**、**Infineon（英飞凌）**等，在汽车、工业等市场占据重要地位。
+- **中国台湾厂商**：**力积电（PSMC）**、**华邦（Winbond）**、**爱普（AP Memory）**、**钰创（Etron）**等。
+- **中国大陆厂商**：**腾芯微电子（IPSOAR）**、**北京矽成（ISSI的母公司）**等，提供国产化存储IP。
+
+此外，像**台积电（TSMC）**、**中芯国际（SMIC）**这样的晶圆代工厂，也会为客户提供经过其工艺验证的SRAM编译器或IP库。
+
+---
+
+### 26.8.4 💎 总结与建议
+
+针对你的UPF脚本，建议做如下调整：
+
+1. **删除或保留针对SRAM的 `set_retention`命令**：
+
+- 如果SRAM本身不支持保持功能，这条命令无效，可以**删除**以避免误导。
+- 如果只是想表达设计意图，可以**保留**作为文档说明，但需清楚它对SRAM本身无实际作用。
+
+2. **正确的SRAM数据保持做法**：
+
+- 在**RTL代码**中，为SRAM模块添加一个独立的**保持电源端口**（如 `VDD_RET`）和**保持控制信号**（如 `sram_ret_en`）。
+- 在**UPF脚本**中，为这个保持电源端口定义独立的常开供电网络（`create_supply_net VDD_SRAM_RET`），并确保它在所有低功耗模式下都保持供电。
+- 在**PMU（电源管理单元）**的RTL逻辑中，控制 `sram_ret_en`信号，在进入低功耗模式前将SRAM置于保持状态。
+
+3. **总结核心要点**：
+
+- `set_retention`针对的是**标准单元寄存器（Flip-flops）**。
+- SRAM的数据保持需要**专门的硬件设计**（Retention SRAM或双电源SRAM）和**RTL/系统级控制**。
+- 在UPF脚本中对SRAM实例使用 `set_retention`，在工程上**几乎无效**，建议采用上述更直接的方式实现SRAM的数据保持。
+
+---
+
+```
+# ============================================================================
+# 版权声明：本UPF脚本适用于基于ARM Cortex-M0的简单低功耗SoC设计# 功能描述：包含 PD_TOP（常开）、PD_CORE（可关断）、PD_IO（可关断）# 修正记录：使用 add_power_state 替代 PST，符合现代 UPF 流程# ============================================================================
+# 声明UPF版本（可选）upf_version 3.1
+# ============================================================================# 第一部分：声明电源/地网络（物理连线，Net）# ============================================================================create_supply_net VDD_TOPcreate_supply_net VDD_COREcreate_supply_net VDD_IOcreate_supply_net VSS
+# ============================================================================# 第二部分：声明芯片顶层电源/地引脚（物理端口，Port）# ============================================================================create_supply_port VDD_TOPcreate_supply_port VDD_COREcreate_supply_port VDD_IOcreate_supply_port VSS
+# ============================================================================# 第三部分：物理连接——将芯片引脚（Port）连接到内部网络（Net）# ============================================================================connect_supply_net VDD_TOP -ports VDD_TOPconnect_supply_net VDD_CORE -ports VDD_COREconnect_supply_net VDD_IO -ports VDD_IOconnect_supply_net VSS -ports VSS
+# ============================================================================# 第四部分：创建供电集合（Supply Set），将电源和地配对成逻辑组# ============================================================================create_supply_set SS_TOPadd_supply_net VDD_TOP -supply_set SS_TOP -poweradd_supply_net VSS    -supply_set SS_TOP -ground
+create_supply_set SS_COREadd_supply_net VDD_CORE -supply_set SS_CORE -poweradd_supply_net VSS      -supply_set SS_CORE -ground
+create_supply_set SS_IOadd_supply_net VDD_IO -supply_set SS_IO -poweradd_supply_net VSS    -supply_set SS_IO -ground
+# ============================================================================# 第五部分：定义功耗域（Power Domain）并关联供电集（Supply Set）# ============================================================================create_power_domain PD_ROOT -include_scope -scope /top
+create_power_domain PD_TOP -elements {/top/u_clk_rst /top/u_pmu}create_power_domain PD_CORE -elements {/top/u_cortex_m0 /top/u_sram}create_power_domain PD_IO -elements {/top/u_gpio}
+associate_supply_set SS_TOP -handle PD_ROOT.primaryassociate_supply_set SS_TOP -handle PD_TOP.primaryassociate_supply_set SS_CORE -handle PD_CORE.primaryassociate_supply_set SS_IO -handle PD_IO.primary
+# ============================================================================# 第六部分：使用 add_power_state 定义每个供电集的电源状态（替代 PST）# ============================================================================
+# SS_TOP 的状态：始终开启add_power_state -supply SS_TOP \    -state {ON -supply_expr {power == {FULL_ON 1.2} && ground == {FULL_ON 0}}} \    -state {OFF -supply_expr {power == OFF}}
+# SS_CORE 的状态：正常、保持、关闭add_power_state -supply SS_CORE \    -state {ON -supply_expr {power == {FULL_ON 1.2} && ground == {FULL_ON 0}}} \    -state {RET -supply_expr {power == {PARTIAL_ON 0.9} && ground == {FULL_ON 0}}} \    -state {OFF -supply_expr {power == OFF}}
+# SS_IO 的状态：开启、关闭add_power_state -supply SS_IO \    -state {ON -supply_expr {power == {FULL_ON 1.2} && ground == {FULL_ON 0}}} \    -state {OFF -supply_expr {power == OFF}}
+# ============================================================================# 第七部分：创建电源开关# ============================================================================create_power_switch SW_CORE \    -domain PD_CORE \    -input_supply_port {VIN VDD_TOP} \    -output_supply_port {VOUT VDD_CORE} \    -control_port {EN top/u_pmu/pwr_core_en} \    -on_state {STATE_ON {top/u_pmu/pwr_core_en}} \    -off_state {STATE_OFF {!top/u_pmu/pwr_core_en}}
+create_power_switch SW_IO \    -domain PD_IO \    -input_supply_port {VIN VDD_TOP} \    -output_supply_port {VOUT VDD_IO} \    -control_port {EN top/u_pmu/pwr_io_en} \    -on_state {STATE_ON {top/u_pmu/pwr_io_en}} \    -off_state {STATE_OFF {!top/u_pmu/pwr_io_en}}
+# ============================================================================# 第八部分：隔离单元# ============================================================================set_isolation ISO_CORE_OUT \    -domain PD_CORE \    -applies_to outputs \    -pins { /top/u_cortex_m0/hready_out \            /top/u_cortex_m0/hresp_out \            /top/u_sram/q_out } \    -location fanout
+set_isolation_control ISO_CORE_OUT \    -isolation_signal {top/u_pmu/iso_core_n} \    -isolation_sense low \    -isolation_power_net VDD_TOP \    -isolation_ground_net VSS
+# ============================================================================# 第九部分：保持寄存器（仅针对 SRAM 实例，实际对 SRAM 宏无效，保留表达意图）# ============================================================================set_retention RET_SRAM \    -domain PD_CORE \    -elements {/top/u_sram} \    -retention_power_net VDD_CORE
+set_retention_control RET_SRAM \    -save_signal {top/u_pmu/ret_save} \    -restore_signal {top/u_pmu/ret_restore}
+# ============================================================================# 第十部分：电平转换器# ============================================================================set_level_shifter LS_CORE2TOP \    -domain PD_CORE \    -applies_to outputs \    -threshold 0.25 \    -location fanout \    -level_shifter_power_net VDD_TOP \    -level_shifter_ground_net VSS
+set_level_shifter LS_TOP2CORE \    -domain PD_TOP \    -applies_to outputs \    -threshold 0.25 \    -location self \    -level_shifter_power_net VDD_TOP \    -level_shifter_ground_net VSS
+```
+
+![](low_power_AI_assets/image-20260915215738618.png)
+
+---
+
+# 27. UPF实战案例二
+
+> 来源：https://mp.weixin.qq.com/s/Q180YHS76HXI-BaTE916Qw
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 22
+> **已截图**
+
+> 多电源域（Always-on、PD1、PD2）复杂设计：隔离策略、电平转换、状态保持、上电时序
+
+好，咱们继续。上一讲是单电源域隔离和电平转换热身。这一讲直接上硬菜——多电源域的复杂设计。
+
+> **核心知识点**：多电源域设计的关键在于——**隔离策略、电平转换策略、以及状态保持策略**。这三板斧缺一不可。
+
+## 27.1 设计场景：AIoT芯片
+
+三个电源域：
+
+| 电源域 | 负责模块 | 特点 |
+| --- | --- | --- |
+| Always-on（AON） | 唤醒管理、实时时钟、看门狗 | 永远不掉电 |
+| PD1 | 主处理器核 | 大部分时间休眠，需要时被AON唤醒 |
+| PD2 | AI加速器 | 只在跑模型时上电，跑完立刻断电 |
+
+> **教训**：曾有一颗芯片，PD2断电后AON域莫名其妙死机。查了三天，是一根跨域信号没做隔离，漏电把AON域电源拉垮了。
+
+## 27.2 策略制定
+
+| 域 | 隔离 | 电平转换 | 状态保持 |
+| --- | --- | --- | --- |
+| PD1 → AON | ✅ 隔离值0（唤醒信号上升沿触发） | ⚪ 电压相同，无需 | ✅ 需要（CPU寄存器状态需恢复） |
+| PD2 → AON | ✅ 隔离值0 | ✅ 0.8V→1.0V，需要 | ❌ 不需要（AI状态可软件重载） |
+| PD1 ↔ PD2 | ✅ 加隔离保安全 | ✅ 1.0V ↔ 0.8V，双向需要 | ⚪ PD1需要，PD2不需要 |
+
+> **原则**：能省则省。Retention cell面积大、漏电也大，如果软件恢复成本不高，就别用。
+
+## 27.3 UPF代码实战
+
+### 27.3.1 定义电源域与网络
+
+```
+create_power_domain AON -include_scope {.*}
+create_power_domain PD1 -include_scope {u_cpu}
+create_power_domain PD2 -include_scope {u_ai_accel}
+
+create_supply_net VDD_AON -domain AON
+create_supply_net VDD_PD1 -domain PD1
+create_supply_net VDD_PD2 -domain PD2
+create_supply_net VSS -domain AON
+
+create_supply_port VDD_AON -domain AON
+create_supply_port VDD_PD1 -domain PD1
+create_supply_port VDD_PD2 -domain PD2
+create_supply_port VSS -domain AON
+
+connect_supply_net VDD_AON -ports VDD_AON
+connect_supply_net VDD_PD1 -ports VDD_PD1
+connect_supply_net VDD_PD2 -ports VDD_PD2
+connect_supply_net VSS -ports VSS
+```
+
+### 27.3.2 电源状态表
+
+```
+add_port_state VDD_AON -state {ON 1.0}
+add_port_state VDD_PD1 -state {ON 1.0} -state {OFF 0.0}
+add_port_state VDD_PD2 -state {ON 0.8} -state {OFF 0.0}
+
+create_pst AON_PST -supplies {VDD_AON VDD_PD1 VDD_PD2}
+add_pst_state AON_FULL    -pst AON_PST -state {ON ON ON}
+add_pst_state CPU_SLEEP    -pst AON_PST -state {ON OFF ON}
+add_pst_state AI_SLEEP    -pst AON_PST -state {ON ON OFF}
+add_pst_state DEEP_SLEEP  -pst AON_PST -state {ON OFF OFF}
+```
+
+> 💡 **个人经验**：定义PST时把所有合法组合都列出来，工具会基于这个表做静态检查。漏掉一个组合，后期仿真可能漏掉一个bug。
+
+## 27.4 隔离策略
+
+```
+# PD1输出到AON的隔离
+set_isolation PD1_TO_AON -domain PD1 -isolation_net VDD_PD1:OFF -clamp_value 0
+set_isolation_control PD1_TO_AON -domain PD1 -isolation_signal u_psw/iso_en_pd1 -sense high
+
+# PD2输出到AON的隔离
+set_isolation PD2_TO_AON -domain PD2 -isolation_net VDD_PD2:OFF -clamp_value 0
+set_isolation_control PD2_TO_AON -domain PD2 -isolation_signal u_psw/iso_en_pd2 -sense high
+
+# PD1与PD2之间的隔离
+set_isolation PD1_PD2_ISO -domain PD1 -isolation_net VDD_PD1:OFF -clamp_value 0
+set_isolation_control PD1_PD2_ISO -domain PD1 -isolation_signal u_psw/iso_en_pd1_pd2 -sense high
+```
+
+> ⚠️ **避坑**：隔离控制信号本身必须是Always-on域的。用PD1域的信号控制PD1的隔离，PD1断电后控制信号也没了，隔离逻辑失效。
+
+## 27.5 电平转换策略
+
+电压关系：
+
+| 路径 | 电压差 | 是否需要 |
+| --- | --- | --- |
+| AON ↔ PD1 | 1.0V ↔ 1.0V | ❌ 不需要电平转换 |
+| AON → PD2 | 1.0V → 0.8V | ✅ 高到低，需要 |
+| PD2 → AON | 0.8V → 1.0V | ✅ 低到高，需要 |
+| PD1 ↔ PD2 | 1.0V ↔ 0.8V | ✅ 双向需要 |
+
+```
+set_level_shifter AON2PD2_LS -domain AON -applies_to inputs -location self
+set_level_shifter_control AON2PD2_LS -domain AON -level_shifter_control_signal u_psw/ls_en_aon2pd2 -sense high
+
+set_level_shifter PD22AON_LS -domain PD2 -applies_to outputs -location self
+set_level_shifter_control PD22AON_LS -domain PD2 -level_shifter_control_signal u_psw/ls_en_pd22aon -sense high
+
+set_level_shifter PD12PD2_LS -domain PD1 -applies_to outputs -location self
+set_level_shifter_control PD12PD2_LS -domain PD1 -level_shifter_control_signal u_psw/ls_en_pd12pd2 -sense high
+
+set_level_shifter PD22PD1_LS -domain PD2 -applies_to outputs -location self
+set_level_shifter_control PD22PD1_LS -domain PD2 -level_shifter_control_signal u_psw/ls_en_pd22pd1 -sense high
+```
+
+> 💡 **小技巧**：电平转换器放在电压较高的域这一侧。高电压域驱动能力更强，电平转换器工作更稳定。
+
+## 27.6 状态保持策略
+
+```
+set_retention PD1_RET -domain PD1 -retention_net VDD_AON
+set_retention_control PD1_RET -domain PD1 -save_signal u_psw/ret_save_pd1 -restore_signal u_psw/ret_restore_pd1
+set_retention_elements PD1_RET -elements [get_cells -hier -filter "is_retention==true"]
+```
+
+> **原则**：不是所有cell都需要做retention。只对关键寄存器（PC、状态寄存器、控制寄存器）做retention。数据通路里的临时寄存器丢了就丢了，上电后重新计算。这样能省不少面积。
+
+## 27.7 上电时序控制
+
+PD1和PD2不能同时上电，否则瞬间电流太大拉垮电源网络。
+
+时序要求：
+
+1. AON域永远在线
+2. 唤醒PD1：先上电 → 等电压稳定 → 再释放隔离信号
+3. 唤醒PD2：先上电 → 等电压稳定 → 再释放隔离信号
+4. PD1和PD2上电间隔至少 **10微秒**
+
+时序控制由PMU实现，UPF层面只需定义好电源状态和隔离控制信号的时序关系。
+
+## 27.8 验证要点
+
+- **检查隔离完整性**
+
+  ：所有从可关断域输出的信号，都必须经过隔离单元
+- **检查电平转换完整性**
+
+  ：所有跨电压域的信号，都必须经过电平转换
+- **检查retention控制信号**
+
+  ：save/restore信号必须来自Always-on域，时序正确（先save再断电，先上电再restore）
+- **仿真验证**
+
+  ：跑完整的电源状态切换序列，每一步检查信号是否正确
+
+---
+
+VCS+UPF仿真，如何控制电源什么时候开什么时候关？
+
+在 VCS 中进行 UPF 仿真时，控制电源的开关主要依赖 **UPF 标准库函数**和 **VCS 的编译选项**。其核心思路是：**在测试平台（Testbench）中，通过调用特定的系统函数来模拟电源管理单元（PMU）的行为，从而控制 UPF 文件中定义的电源域。**
+
+### 27.8.1 🔌 核心方法：在 Testbench 中使用 UPF 标准库函数
+
+这是最直接、最常用的方法。你需要在 Testbench 中导入 UPF 标准库，然后调用其提供的函数来直接控制电源端口（Supply Port）的开关。
+
+#### 27.8.1.1 在 Testbench 中导入 UPF 库
+
+在你的 Testbench 文件（通常是 `.sv`文件）中，首先需要导入 UPF 库。
+
+```
+`ifdef POWER_AWARE
+import UPF::*;`endif
+```
+
+`POWER_AWARE`宏可以帮助你控制是否启用低功耗仿真的相关代码。
+
+#### 27.8.1.2 使用 `supply_on`和 `supply_off`函数
+
+这是控制电源开关最常用的两个函数。
+
+- **`supply_on(string supply_name, real voltage)`**：用于打开一个电源域。
+
+- `supply_name`：**必须**是 UPF 文件中定义的**供电端口（Supply Port）**的完整层次化路径。例如，如果顶层模块是 `TOP`，端口名为 `VDD`，则应写为 `"/TOP/VDD"`。
+- `voltage`：为该电源设置的电压值（单位为伏特 V）。
+
+- **`supply_off(string supply_name)`**：用于关闭一个电源域。
+
+- `supply_name`：同样是 UPF 文件中定义的供电端口的完整路径。
+
+以下是一个典型的 Testbench 初始化示例：
+
+```
+initial begin
+    // 开启主电源 VDD，电压 1.1V    supply_on("/TOP/VDD", 1.1);    // 开启另一个电源域 u_A 的电源 VDD2，电压 0.864V    supply_on("/TOP/u_A/VDD2", 0.864);    // 开启地 VSS，电压 0V    supply_on("/TOP/VSS", 0);    // ... 执行复位等操作    // 在仿真过程中的某个时刻，关闭 VDD    // #100 supply_off("/TOP/VDD");end
+```
+
+**注意事项**：
+
+- **电源网络自动衍生**：通常只需对设计中的**主要电源网络**（如顶层电源端口）进行供电，其他通过 UPF 连接的衍生网络会自动获得相应的电压值。
+- **Initial 块执行**：`initial`块默认只在仿真开始时执行一次。如果你的测试场景需要在电源恢复时重新执行 `initial`块中的初始化逻辑，可以在 UPF 文件中添加如下命令：
+
+  tcl
+
+  ```
+  set_design_attributes -attribute SNPS_reinit TRUE
+  ```
+
+### 27.8.2 ⚙️ VCS 编译与仿真选项
+
+为了让 VCS 识别并进行低功耗仿真，需要在编译和仿真阶段添加特定的选项。
+
+- **`-upf <upf_file_name>`**：**必须**。指定 UPF 文件。
+- **`-power_top <module_name>`**：**强烈建议**。指定功耗设计的顶层模块，通常是你的 DUT 顶层。
+- **`-power=<power_options>`**：可以指定其他低功耗相关的编译选项。
+- **`-lca`**：启用 VCS 的 Limited Customer Availability 功能，某些 UPF 特性可能需要此选项。
+
+**示例命令**：
+
+bash
+
+```
+vcs -sverilog -debug_access+all -upf sim.upf -power_top TOP -lca-R<other_files>
+```
+
+### 27.8.3 🐞 调试与波形观察
+
+为了在波形中观察电源状态，需要进行一些设置。
+
+- **声明电源状态变量**：在 Testbench 中声明一个 `power_state_simstate`类型的变量，可以用于监视 DUT 的电源仿真状态。
+
+  systemverilog
+
+  ```
+  power_state_simstate upf_simstate;
+  ```
+
+- **Dump 电源信息**：在使用 `$fsdbDumpvars`时，加上 `+power`选项，才能在波形中看到和电源相关的信息。
+
+  systemverilog
+
+  ```
+  $fsdbDumpvars("+power");
+  ```
+
+- **Verdi 调试**：在 Verdi 中可以通过 `Import CPF/UPF`导入 UPF 文件，之后便可以在 Hierarchy 窗口中看到不同颜色的电源域，并观察其开关状态。
+
+### 27.8.4 ⚠️ 注意事项
+
+- **信号腐败（Corrupt）**：当一个电源域掉电时，其输出的逻辑信号会变为 **`X`**态（对于四值逻辑）或 **`0`**态（对于二值逻辑）。同时，该电源域内的所有 `always`块将停止执行。
+- **电源开关（Power Switch）的控制**：UPF 中的 `create_power_switch`定义的电源开关，其行为由 PMU 的控制信号（如 `pwr_core_en`）决定。这些控制信号通常由 Testbench 驱动，以配合 `supply_on/off`完成完整的电源域上下电序列。
+
+---
+
+# 28. UPF实战案例三
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNDEzNTEzNg==&mid=2247485506&idx=1&sn=71780a1cf110b5cd2ddfd3b67f167683&chksm=f0a23f4dc7d5b65b95ea170ebe9da6035bed1e414e56f5f391bcd46e4f731f779d67edff7124&scene=178&cur_album_id=4593598138716045316&search_click_id=#rd
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 22
+> **已截图**
+
+> DVFS场景下的UPF建模：双DVFS域PST定义、电压切换行为、验证挑战
+
+DVFS，动态电压频率调整。让芯片干活少的时候省电，干活多的时候多给电。核心是电压和频率联动：**先升压后升频，先降频后降压**。
+
+## 28.1 DVFS基本概念
+
+DVFS的核心思想：根据工作负载动态调整供电电压和时钟频率。电压降了，频率必须跟着降，否则时序会崩。
+
+在UPF里，用\*\*电源状态表（PST）\*\*描述这种动态变化——PST定义了不同工作模式下各个电源域的电压值。
+
+## 28.2 UPF建模三步法
+
+1. **定义电源域和供电网络**
+
+   ：哪些模块属于DVFS域，哪些是常开域，先把边界划清楚
+2. **定义电源状态**
+
+   ：列出所有可能的电压档位和对应模式
+3. **定义电压切换行为**
+
+   ：告诉工具什么时候切换、怎么切换
+
+> **注意**：DVFS域通常不止一个，比如CPU核和GPU各自独立，有独立的电压调节器。
+
+## 28.3 实战案例：双DVFS域SoC
+
+三个电源域：CPU域（DVFS）、GPU域（DVFS）、常开域（PMU，永远不掉电）
+
+### 28.3.1 定义电源域
+
+```
+create_power_domain PD_CPU -elements {cpu_cluster} -supply {primary VDD_CPU}
+create_power_domain PD_GPU -elements {gpu_cluster} -supply {primary VDD_GPU}
+create_power_domain PD_ALWAYS_ON -elements {pmu} -supply {primary VDD_ALWAYS_ON}
+```
+
+### 28.3.2 定义电源状态表（PST）
+
+CPU三个电压档位：0.7V（低功耗）/ 0.9V（平衡）/ 1.1V（高性能） GPU两个档位：0.8V / 1.0V
+
+tcl复制
+
+```
+add_power_state PS_CPU_LP  -supply VDD_CPU -state {voltage 0.7}
+add_power_state PS_CPU_BAL -supply VDD_CPU -state {voltage 0.9}
+add_power_state PS_CPU_HP  -supply VDD_CPU -state {voltage 1.1}
+add_power_state PS_GPU_LP  -supply VDD_GPU -state {voltage 0.8}
+add_power_state PS_GPU_HP  -supply VDD_GPU -state {voltage 1.0}
+
+create_pst PST_SOC -supplies {VDD_CPU VDD_GPU VDD_ALWAYS_ON}
+
+add_pst_state PST_SOC_IDLE     -pst PST_SOC -state {VDD_CPU 0.7 VDD_GPU 0.8 VDD_ALWAYS_ON 1.8}
+add_pst_state PST_SOC_BALANCED -pst PST_SOC -state {VDD_CPU 0.9 VDD_GPU 0.8 VDD_ALWAYS_ON 1.8}
+add_pst_state PST_SOC_PERF     -pst PST_SOC -state {VDD_CPU 1.1 VDD_GPU 1.0 VDD_ALWAYS_ON 1.8}
+```
+
+> 💡 **经验**：PST状态不要太多，一般3-5个足够。曾经见过一个项目搞了十几个状态，仿真跑一天都跑不完，最后砍掉一半。
+
+### 28.3.3 定义电压切换路径
+
+```
+set_power_state_transition -pst PST_SOC -from {PST_SOC_IDLE} -to {PST_SOC_BALANCED PST_SOC_PERF} -type functional
+set_power_state_transition -pst PST_SOC -from {PST_SOC_BALANCED} -to {PST_SOC_IDLE PST_SOC_PERF} -type functional
+```
+
+从IDLE可以直接跳到PERF吗？理论上可以，但实际中很少这么干——电压跳变太大容易出问题，一般一级一级调。
+
+> ⚠️ **注意**：电压切换不是瞬间完成的。实际芯片里，电压调节器需要**几十微秒**才能稳定，这段时间内时钟必须停掉，否则时序会乱。UPF里通常配合时钟门控一起使用。
+
+## 28.4 DVFS验证挑战
+
+| 验证项 | 描述 |
+| --- | --- |
+| 电压切换正确性 | 有无过冲或欠冲 |
+| 时序收敛 | 每个电压档位下时序都能满足 |
+| 电源域隔离 | 切换一个域时不影响其他域 |
+| 状态机一致性 | RTL状态机和PST定义是否匹配 |
+
+> **教训**：CPU从高性能切到低功耗时，GPU莫名其妙报错。查了半天是电源域隔离没做好，CPU电压波动串到GPU供电网络上。加了隔离单元才解决。
+
+## 28.5 避坑指南
+
+- **不要忘记常开域**
+
+  ：所有DVFS域都需要常开域管理状态切换，常开域必须独立供电
+- **电压切换顺序要明确**
+
+  ：先升压后升频，先降频后降压——UPF里不强制，但RTL里必须保证
+- **PST要跟RTL状态机对齐**
+
+  ：RTL里5个模式，PST里只写了3个，漏掉两个模式的验证，流片回来功耗超标
+- **仿真时加上电压波动**
+
+  ：理想电压是平的，实际有纹波，仿真时加噪声看时序能否扛住
+
+---
+
+# 29. 低功耗设计检查清单
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNDEzNTEzNg==&mid=2247485514&idx=1&sn=fc83847283979ab9420a6a835c5ffbf6&chksm=f0a23f45c7d5b653455682f902222334e7158856fa22fb537c1328cd3e2fe702050ddf751d4d&cur_album_id=4593598138716045316&scene=189#wechat_redirect
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 23
+> **已截图**
+
+> 设计阶段、验证阶段、实现阶段的全流程检查项，涵盖架构/RTL/综合/布局/签核
+
+把检查清单打印出来贴在工位上，每个阶段对着过一遍，能省掉不少麻烦。
+
+## 29.1 设计阶段检查项
+
+### 29.1.1 架构级检查
+
+- **电源域划分是否合理？**
+
+  把CPU和GPU放同一域，CPU休眠GPU还得供电，这是架构师偷懒
+- **是否有多电压域策略？**
+
+  核心逻辑0.8V、I/O 1.8V是基本操作
+- **时钟门控覆盖率是否达标？**
+
+  要求90%以上寄存器都有时钟门控，低于这个数功耗肯定压不住
+- **电源开关策略是否明确？**
+
+  哪些模块可完全断电，哪些只能降频，设计阶段定下来
+
+> **重点**：电源域划分一旦定下来，后面改起来伤筋动骨。建议架构评审时专门花半天讨论。
+
+### 29.1.2 RTL级检查
+
+- **状态机是否有idle状态？**
+
+  很多设计只关注功能正确，忘了加idle，模块没事干还全速跑
+- **数据通路是否有门控？**
+
+  乘法器输入没变化时输出不需要更新，加个使能信号功耗能降不少
+- **Memory是否使用保留模式？**
+
+  SRAM的retention模式不用白不用
+- **异步处理是否考虑功耗？**
+
+  跨时钟域同步器设计不当会产生大量毛刺，白白浪费功耗
+
+> 💡 **小技巧**：RTL里加功耗监控信号（模块活动计数器），验证阶段直接看波形，哪个模块功耗异常一目了然。
+
+## 29.2 验证阶段检查项
+
+### 29.2.1 功能验证检查
+
+- **所有电源状态组合是否都测了？**
+
+  A开B关 / A关B开 / 两个都开 / 两个都关，四种组合一个不能少
+- **电源切换序列是否验证？**
+
+  上电顺序、下电顺序错了就是芯片冒烟
+- **隔离单元是否正常工作？**
+
+  一个模块断电，输出不能影响其他模块
+- **保留寄存器是否真的保留了？**
+
+  断电后数据全丢的坑踩过
+
+### 29.2.2 功耗验证检查
+
+| 检查项 | 说明 | 工具 |
+| --- | --- | --- |
+| 动态功耗分析 | 典型场景平均功耗和峰值功耗 | PrimePower, PTPX |
+| 静态功耗分析 | 漏电流检查，特别是关断模块 | PrimePower, SPICE |
+| 电源噪声分析 | IR drop是否在容忍范围内 | RedHawk, Voltus |
+| 功耗场景覆盖率 | 确保所有功耗模式都被覆盖 | 自定义脚本 |
+
+> ⚠️ **注意**：功耗验证不能只看平均值。峰值功耗超标电源网络设计白做。至少跑三个极端场景：最高性能模式 / 最低功耗模式 / 唤醒瞬间。
+
+## 29.3 实现阶段检查项
+
+### 29.3.1 综合阶段检查
+
+- **时钟门控是否被工具优化掉了？**
+
+  约束里告诉工具：这个门控不能动
+- **电源门控单元是否正确插入？**
+
+  电源开关、隔离单元、保留寄存器综合后要确认都在
+- **多阈值库是否合理使用？**
+
+  高频路径用低阈值（快但漏电大），低频路径用高阈值（慢但漏电小）
+- **功耗约束是否传递正确？**
+
+  跑完综合后手动检查功耗报告
+
+### 29.3.2 布局布线阶段检查
+
+- **电源网络是否满足电流需求？**
+
+  大功耗模块电源线宽度够不够？via数量够不够？
+- **电源域边界是否清晰？**
+
+  不同电压域物理隔离要做好，不能有短路风险
+- **时钟树综合是否考虑功耗？**
+
+  时钟树是功耗大户，用有用时钟树综合（useful skew）
+- **IR drop是否在预算内？**
+
+  动态IR drop不超过5%，静态不超过3%
+
+> **教训**：布局布线后功耗比预期高30%，查了半天是时钟树综合时工具为了满足时序把时钟buffer放得到处都是。加了时钟树功耗约束重新跑才降下来。
+
+### 29.3.3 签核阶段检查
+
+- **功耗签核是否通过？**
+
+  动态功耗、静态功耗、峰值功耗三个指标都要达标
+- **电源完整性是否满足？**
+
+  IR drop、电迁移（EM）都要检查
+- **时序是否在所有电压条件下都满足？**
+
+  别忘了电压降低时时序会变差
+- **UPF一致性检查是否通过？**
+
+  从RTL到GDSII，UPF一致性不能丢
+
+> 💡 **习惯**：签核前把所有检查报告打印出来，一项一项打勾。这步省了，流片回来哭都来不及。
+
+## 29.4 核心原则
+
+**早检查、勤检查、全面检查**
+
+---
+
+# 30. 低功耗设计常见陷阱
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNDEzNTEzNg==&mid=2247485525&idx=1&sn=5dce9ea3110f42bc6275a5350d2e3d22&chksm=f0a23f5ac7d5b64cfd9c161d6a0ababc989e934b455af32e893adde55b278a1e27c3f09a13ac&cur_album_id=4593598138716045316&scene=189#wechat_redirect
+> 作者：扬帆远航0727
+> update 2026/10/25 11 : 23
+> **已截图**
+
+> 电平转换器遗漏、隔离信号错误、保持时间不足，三大陷阱详解与联动效应
+
+低功耗设计理论讲得再好，一上项目就露馅。三个最常见的坑。
+
+## 30.1 电平转换器遗漏
+
+电平转换器就是电压翻译官。1.2V核心域和1.8V IO域之间要通信，电平不匹配直接连上去，轻则逻辑错误，重则烧管子。
+
+### 30.1.1 典型案例
+
+最离谱的一次：UPF里power domain边界定义错了，工具压根没识别出跨域路径，1.2V域输出直接连到1.8V域输入。
+
+> ⚠️ **避坑**：UPF里定义电压域时漏掉一个子模块，那个模块所有跨域信号都没有电平转换器。流片回来特定工况下随机死机，查了两个月才发现是电平转换器缺失导致的信号毛刺。
+
+### 30.1.2 正确做法
+
+1. UPF里写完所有power domain后，手动跑一遍跨域路径检查
+2. 逐条确认每个路径都有对应的电平转换器实例
+3. 注意电平转换器方向：
+
+- **低压→高压**
+
+  ：需要，把低压信号抬到高压
+- **高压→低压**
+
+  ：一般不需要，但要注意高压对低压域的过压损伤风险
+
+## 30.2 隔离信号错误
+
+### 30.2.1 两种隔离类型
+
+| 类型 | 关电时输出 | 适用场景 |
+| --- | --- | --- |
+| AND型隔离 | 0 | 下游是使能信号 |
+| OR型隔离 | 1 | 下游是复位信号 |
+
+选错了？关电域一断电，下游域收到一堆错误值，状态机直接搞乱。
+
+> ⚠️ **仿真模型≠实际行为**：仿真模型默认隔离信号是X态，但实际芯片隔离成0了。仿真阶段没发现，芯片回来才发现。
+
+### 30.2.2 控制逻辑错误
+
+**隔离使能信号本身不能来自被隔离的域。** 关电后隔离使能也丢了，隔离失效。
+
+### 30.2.3 正确做法
+
+- UPF里**明确指定**隔离类型，不依赖工具默认行为
+- 加断言检查隔离行为：`assert property (@(posedge clk) disable iff (!rst) iso_enable !== iso_bypass);`
+- 隔离使能信号必须来自**常开域**
+
+## 30.3 保持时间不足
+
+### 30.3.1 什么是保持时间
+
+关电后寄存器数据还在吗？再上电时寄存器稳定了吗？高频设计中这个问题很致命。
+
+典型案例：AI加速器低功耗模式，每次唤醒某些寄存器值就错。查了半天是**关电域内寄存器断电前没有足够时间把数据保存到非易失存储器**。
+
+### 30.3.2 两种解决办法
+
+1. **增加关电前的保持时间**
+
+   ：让寄存器有足够时间把数据保存出去
+2. **使用保持寄存器（retention register）**
+
+   ：关电时自动保存状态，上电后自动恢复
+
+| 问题类型 | 典型表现 | 根因 | 解决方案 |
+| --- | --- | --- | --- |
+| 电平转换器遗漏 | 跨域信号毛刺、逻辑错误 | UPF域定义不完整 | 手动检查跨域路径 |
+| 隔离信号错误 | 关电后下游收到错误值 | 隔离类型选错或控制逻辑错误 | 加断言检查 |
+| 保持时间不足 | 唤醒后寄存器值错误 | 关电/上电时序不满足 | 增加保持时间或retention寄存器 |
+
+> **平衡原则**：保持时间不是越长越好。太长会增加关电延迟，影响低功耗模式响应速度。先做最坏情况分析，再根据仿真结果调整。
+
+## 30.4 三个陷阱的联动效应
+
+这三个陷阱有时候会一起出现，形成连锁反应：
+
+**电平转换器遗漏 → 信号毛刺 → 隔离信号误触发 → 保持时间不足**
+
+一个bug引发一连串问题，排查起来非常痛苦。
+
+### 30.4.1 三件必做事
+
+1. **UPF完整性检查**
+
+   ：确保所有power domain、电平转换器、隔离信号定义正确
+2. **跨域路径仿真**
+
+   ：用带UPF信息的仿真模型跑一遍，检查所有跨域信号行为
+3. **时序分析**
+
+   ：对关电和上电时序做最坏情况分析，确保保持时间满足要求
+
+这三件事做完了，低功耗设计的坑基本能避开80%。
+
+---
+
+# 31. 一文看懂SoC低功耗UPF仿真
+
+> 来源：https://mp.weixin.qq.com/s/hB0NxfbT0ukTgUu-OvhZ8w
+> 作者：景老师
+> update 2026/10/25 11 : 36
+> **已截图**
+
+——记一次 景芯训练营UPF 低功耗仿真中 isolation 不钳位的排查
+
+景芯SoC训练营
+
+训练营里最近讨论得很热闹的一个话题：有同学在做 UPF 低功耗仿真，策略写了、UPF 也读进去了，可仿真跑到下电那一刻人傻了——domain 里的信号不变 X，isolation 也没把输出钳住，跟没下电一样。这个问题问的人特别多，索性写一篇文章把两件事一次讲透：RTL 里没有低功耗单元，仿真器靠什么模拟掉电；以及 isolation 不钳位时，该按什么顺序排查。
+
+## 31.1 仿真器自己"脑补"了一个供电网络
+
+很多人第一次接触 UPF 仿真都会犯嘀咕：ISO、LS、PSW 这些 cell 一个都没例化进 RTL，掉电、钳位这些行为从哪来？答案很简单——这些都是仿真器给的。。
+
+![](low_power_AI_assets/image-20260915215738619.jpg)
+
+VCS、Xcelium 在 elaboration 阶段读入 UPF 文件（IEEE 1801），照着里面的命令在仿真进程里凭空搭出一套供电网络的行为模型。`create_power_domain`、`create_supply_net`建的是 supply net 和 domain 的对应关系，每条 supply net 在仿真里都有一个状态机：FULL\_ON、PARTIAL\_ON、OFF。`create_power_switch`声明的 control 信号会被仿真器死死盯着，testbench 把 control 拉成关断电平，对应的 switched net 状态翻成 OFF，挂在它上面的整个 power domain，信号当场全部污染成 X。这就是 IEEE 1801 里说的 corruption semantics：下电的域，逻辑值不作任何保证。
+
+isolation 的建模方式同理。`set_isolation`写明了哪些跨域信号、什么条件下、钳到什么值。当上游域下电、且 iso\_en 有效时，仿真器直接在边界上把信号驱动成 clamp 值——不需要真的有一个 ISO cell 站在那里。反过来讲，如果哪个该隔离的信号忘了写策略，X 就会顺着它流进正常域，仿真直接翻车，这恰恰是低功耗仿真最大的价值。level shifter 在纯功能仿真里基本不改变逻辑值，数字仿真不关心摆幅，它更多是靠综合和 lint 阶段 `set_level_shifter`策略兜住。retention 稍微绕一点：仿真器给被 `set_retention`点名的寄存器配一个"影子寄存器"，save 有效时把数据拷过去，domain 下电后 RTL 寄存器变 X、影子不动，restore 时再写回来。
+
+所以这套仿真的本质是：仿真器用行为模型，替那些还没出生的低功耗单元先上班，把掉电时机、隔离值、状态保存这些设计意图提前验证掉。真正的 cell 是后端实现阶段才出场的——DC、ICC2 拿着同一份 UPF 去插 isolation、插 level shifter、插 power switch，两边的一致性由 Conformal LP、VC LP 这类低功耗等价性检查兜底。UPF 既是仿真器的输入，也是实现的输入，一份意图，两处落地。
+
+![](low_power_AI_assets/image-20260915215738620.jpg)
+
+## 31.2 "读进去了"不等于"在仿真"
+
+回到那位同学的现象。先把一个误区排除掉：UPF 文件在脚本里 read 到了、策略也指定了，不代表仿真带着 UPF 语义在跑。判断方法很粗暴——去 elaboration log 里搜 "UPF" 或者 "Low Power"，正常会打印 UPF 解析报告：supply net 列表、每个 isolation / level shifter 策略应用到了多少条 net。一个 UPF 字眼都没有，就是没生效。VCS 编译要显式加 `-upf`，Xcelium 是 `xrun -upf`。少了这个选项，整个设计就是个"永远上电"的普通 RTL 在跑。
+
+就算 `-upf`加了，还有第二个坑：仿真器推断不出哪些逻辑由哪条 supply net 供电。没有 `set_related_supply_net`、自动推断又失败的时候，switch 关断后没有任何元素会被污染，isolation 的"源域下电"触发条件永远不成立——表现出来的现象一模一样：电"下了"，什么都不 X，isolation 也永远不钳。这是下电仿真里最容易踩的坑，尤其 supply net 没在端口上显式连接、domain 边界推断混乱的时候。
+
+怎么确认？在波形里挑一条确定挂在被关断域里的内部信号。下电之后它变 X，说明供电模型建了、corruption 生效；它照旧保持原值甚至还在跳，说明仿真器根本没建供电模型，回去查 `-upf`和相关供电关联。这一条信号，就能把问题一分为二。
+
+## 31.3 corruption 生效、isolation 却不出力，按这个顺序查
+
+如果确认 corruption 是生效的（内部信号下电变 X），那 isolation 不钳就只剩几个嫌疑，按命中率排队。
+
+头号嫌疑：iso\_en 本身来自被下电的域。仿真器对 isolation 的建模语义是：源域下电并且iso\_en 有效，才把输出钳到 clamp 值。iso\_en 要是正好由被关断域里的 power controller 产生，下电那一刻它自己先变 X，enable 是 X 就永远触发不了钳位。正确做法是 iso\_en 由 always-on 域产生，并且在关断电源之前就拉高。这个错误仿真里暴露得特别好——真实的 ISO cell 用常开电供电可能还能凑合，仿真语义是严格的，一点不含糊。
+
+第二嫌疑：isolation 行为模型的供电挂错了。`set_isolation`里指定的 `-isolation_supply_set`，隔离模型需要电才能驱动 clamp 值。挂到被关断的 net 上，等于隔离单元自己也没电，输出自然还是 X。一般应该挂目的域、也就是常开域的电。
+
+第三：策略根本没匹配到信号。`-elements`路径写错、层次不对，elab 只悄悄给个 warning，仿真照常跑，但什么都没隔离。log 里每个 strategy 应用了多少 element，数字是 0 就是没匹配上。另外 `set_isolation`和 `set_isolation_control`分开写的时候，control 关联了没有、信号名和极性（sense）对不对，也值得扫一眼。
+
+第四：看早了。control 切完到 supply 状态传播、再到钳位生效，中间隔着 delta cycle。下电后同一时刻去采样，看到的还是旧值。把 iso\_en、domain 供电、边界信号一起拉进波形，对一下时间轴，基本一眼就能定位断在哪一环。
+
+![](low_power_AI_assets/image-20260915215738621.jpg)
+
+低功耗仿真本质是"意图的预演"。仿真器用一套行为语义替还没落地的低功耗单元值班，把设计意图提前验证掉；
+
+— END —
+
+![](low_power_AI_assets/image-20260915215738622.jpg)
+
+景芯SoC训练营，专注芯片设计实战培训

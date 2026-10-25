@@ -94,6 +94,21 @@
 　　　　[3.19.3 同步按钮](#3193-同步按钮)  
 [4. fsdb波形分析接口 -- NPI介绍](#4-fsdb波形分析接口-npi介绍)  
 [5. 【仿真技巧】如何在后仿波形中查看状态机定义](#5-仿真技巧如何在后仿波形中查看状态机定义)  
+[6. Verdi 设置改一次就丢？三步让它全项目通用](#6-verdi-设置改一次就丢三步让它全项目通用)  
+　　[6.1 先搞清楚：Verdi 把你的设置存哪了](#61-先搞清楚verdi-把你的设置存哪了)  
+　　[6.2 Verdi 是怎么找配置文件的](#62-verdi-是怎么找配置文件的)  
+　　　　[6.2.1 ⚠️ 这里有个坑，90% 的人踩过](#621-这里有个坑90-的人踩过)  
+　　[6.3 三步搞定（推荐方案）](#63-三步搞定推荐方案)  
+　　　　[6.3.1 第 1 步：生成一份满意的配置文件](#631-第-1-步生成一份满意的配置文件)  
+　　　　[6.3.2 第 2 步：搬到 home 目录](#632-第-2-步搬到-home-目录)  
+　　　　[6.3.3 第 3 步：让环境变量指向它](#633-第-3-步让环境变量指向它)  
+　　[6.4 进阶玩法：用 manage.rc 彻底隔离](#64-进阶玩法用-managerc-彻底隔离)  
+　　[6.5 只想复用信号列表 / 窗口布局？](#65-只想复用信号列表-窗口布局)  
+　　[6.6 配置没生效？这样排查](#66-配置没生效这样排查)  
+　　[6.7 小结](#67-小结)  
+[7. 【老刘炼芯】十款Synopsys芯片设计软件的部署](#7-老刘炼芯十款synopsys芯片设计软件的部署)  
+[8. Verdi 查看 task 内部变量](#8-verdi-查看-task-内部变量)  
+[9. VCS+Verdi 环境搭建](#9-vcsverdi-环境搭建)  
 
 <!-- toc-end -->
 
@@ -1015,3 +1030,1391 @@ Verdi中nWave窗口选中信号，点击Waveform -> Signal Value Radix -> Edit A
 关注本公众号👇，获取更多芯片知识
 
 欲渡关山，何惧狂澜，风生水起，正好扬帆
+
+---
+
+# 6. Verdi 设置改一次就丢？三步让它全项目通用
+
+> 来源：https://mp.weixin.qq.com/s/ffUuDBfkzE1nWFtt_YgVqg
+> 作者：芯片设计验证
+> update 2026/10/25 11 : 43
+> **已截图**
+
+> 在项目 A 里好不容易把字体、配色、Tab 宽度都调舒服了，切到项目 B 打开 Verdi——一夜回到解放前。
+>
+> 如果你也被这件事折磨过，那今天这篇五分钟就能一劳永逸。
+
+---
+
+## 6.1 先搞清楚：Verdi 把你的设置存哪了
+
+答案可能出乎意料——就存在你运行verdi命令时的那个当前目录里。
+
+而且它不是一个大杂烩文件，而是分成两个：
+
+| 文件 | 存的内容 |
+| --- | --- |
+| `novas.rc` | Preferences 里的设置：字体、颜色、Tab 宽度、各类显示选项 |
+| `novas.conf` | 窗口布局：dock / undock、最大化 / 还原、显示 / 隐藏 |
+
+也就是说，你在哪个目录下敲的 verdi，退出时设置就往哪个目录写一份。项目一换，目录一换，自然就"失忆"了。
+
+---
+
+## 6.2 Verdi 是怎么找配置文件的
+
+Verdi 启动时会按固定顺序去找配置，找到第一个就不再往下找：
+
+```
+                                                     1. 命令行参数   -rcFile       / -guiConf      2. 环境变量     $NOVAS_RC           / $NOVAS_GUICONF      3. 当前目录     ./novas.rc          / ./novas.conf      4. HOME 目录    ~/novas.rc          / ~/novas.conf      5. 安装目录     /etc/novas.rc      
+```
+
+### 6.2.1 ⚠️ 这里有个坑，90% 的人踩过
+
+很多人第一反应是"那我把 novas.rc 拷到 home 目录不就行了？"
+
+不行。
+
+注意看第 3 条和第 4 条的顺序——当前工作目录的优先级高于$HOME。你只要在某个项目目录里跑过一次 Verdi，那个目录就会自动生成一份 novas.rc。于是你精心放在 home 下的那份配置，永远轮不到被读取，形同虚设。
+
+结论：想让配置跨项目通用，必须靠NOVAS\_RC环境变量。它的优先级在当前目录之上，才能压制住每个项目里自动生成的那份。
+
+---
+
+## 6.3 三步搞定（推荐方案）
+
+### 6.3.1 第 1 步：生成一份满意的配置文件
+
+打开 Verdi，Tools → Preferences，把字体、颜色、Tab 宽度、波形显示选项等全部调到你顺手的状态。
+
+然后关闭 Verdi——这时设置才会落盘到当前目录的 novas.rc 和 novas.conf。
+
+### 6.3.2 第 2 步：搬到 home 目录
+
+```
+   
+      
+      
+    
+          cp ./novas.rc   ~/novas.rc      cp ./novas.conf ~/novas.conf   
+  
+```
+
+### 6.3.3 第 3 步：让环境变量指向它
+
+csh / tcsh（写在 ~/.cshrc）：
+
+```
+                           setenv NOVAS_RC      /home/yourname/novas.rc      setenv NOVAS_GUICONF /home/yourname/novas.conf      
+```
+
+bash / zsh（写在 ~/.bashrc）：
+
+```
+                                export NOVAS_RC=”$HOME/novas.rc”      export NOVAS_GUICONF=”$HOME/novas.conf”      
+```
+
+> ⚠️ 建议写绝对路径，别偷懒用 `~` 或 `$HOME`——部分 shell 和工具组合下可能展开不到，导致配置静默失效。
+
+改完 source 一下配置文件，重新打开 Verdi，从此无论你在哪个项目目录下启动，吃到的都是同一套设置。
+
+---
+
+## 6.4 进阶玩法：用 manage.rc 彻底隔离
+
+上面的方案还有一个小瑕疵：你在某个项目里临时改的设置，退出时还是会写回当前目录的 novas.rc。下次进这个项目，就变成"上次的临时样子"，而不是你的标准预设了。
+
+想要"基础预设只读 + 临时改动隔离"，用 -managercFile 参数。
+
+manage.rc 内容示例：
+
+```
+                                                                          @Manage rc file Version 1.0      [File]      default_file = /home/yourname/verdi_default.rc      working_file = ./novas.rc      [Load]      default_file      [Save]      working_file = MODIFIED_KEY      
+```
+
+- `default_file`
+
+  ：只读，每次启动都加载，放你的标准设置
+- `working_file`
+
+  ：本次会话的改动存这里，不会污染 `default_file`
+
+启动时加参数，建议直接做成 alias 一劳永逸：
+
+```
+                         alias verdi='verdi -managercFile /home/yourname/manage.rc'      
+```
+
+哪天觉得某个临时改动挺好用、想升级成长期预设，就把 working\_file 里对应的行拷到 default\_file 里。这样既稳定又能迭代，体验非常干净。
+
+---
+
+## 6.5 只想复用信号列表 / 窗口布局？
+
+这两个是单独存的，不属于 novas.rc，别搞混：
+
+- 信号列表：波形窗口 `File → Save Signal`（快捷键 `Shift+S`）存成 `.rc` 文件；下次通过 `File → Restore Signal`（快捷键 `R`）加载，或者命令行直接 `verdi -ssf xxx.fsdb -ssr signal.rc`
+- 整个会话（含窗口布局、缩放、marker）：`File → Save Session As...`，下次 `Load Session` 或用 `-ssr` 参数加载
+
+> 小技巧：可以为不同调试场景各存一份 `.rc`——比如"看数据通路"一份、"调状态机"一份，需要时一键切换视图，省掉反复拖信号、分组的时间。
+
+---
+
+## 6.6 配置没生效？这样排查
+
+不确定 Verdi 到底加载了哪份配置，加个参数让它在启动时把检索过程打印出来：
+
+```
+                         verdi -rcdebug ...      
+```
+
+另外优先检查两点：
+
+1. 项目目录里是不是残留了 `novas.rc`——它是抢在你 home 配置前面的头号嫌疑犯
+2. `NOVAS_RC`
+
+   到底有没有生效——`echo $NOVAS_RC` 看一眼，别只顾着改 `.cshrc` 忘了 `source`
+
+---
+
+## 6.7 小结
+
+| 需求 | 做法 |
+| --- | --- |
+| 基础设置全项目通用 | 拷 `novas.rc` / `novas.conf` 到 home + 设 `NOVAS_RC` / `NOVAS_GUICONF` |
+| 预设不被临时改动污染 | 用 `-managercFile` + manage.rc |
+| 复用信号列表 | `Save Signal` / `Restore Signal`（`Shift+S` / `R`） |
+| 复用完整布局 | `Save Session As...` / `-ssr` |
+| 排查加载了哪份 | `verdi -rcdebug` |
+
+五分钟配置一次，之后每个项目打开就是熟悉的样子。这种"一次投入、长期复利"的小事，其实最值得花时间做。
+
+---
+
+你还有哪些私藏的 Verdi 效率技巧？欢迎在评论区交流。
+
+---
+
+# 7. 【老刘炼芯】十款Synopsys芯片设计软件的部署
+
+> 来源：https://mp.weixin.qq.com/s/0T_R-qI2XYkfhUN_p5D5EQ
+> 作者：老刘记事儿
+> update 2026/10/25 11 : 44
+
+【摘要】
+
+- 示例了十款Synopsys芯片设计软件（VCS、Verdi、Spyglass、DC、Formality、FC、ICC2、PrimeTime、LC、Hspice）在AlmaLinux中的详细安装配置过程。
+
+- 展示了Synopsys License认证与开机自启动服务在AlmaLinux中的配置方法，包含对 SELinux 导致 systemd 服务 203/EXEC 报错的完整排查过程。
+- 演示了十款Synopsys软件的启动验证方式，可确认软件配置与License状态。
+- 利用AI根据本文说明生成了十款Synopsys软件的自动化部署Bash（Shell）脚本，可快速实现批量软件安装、配置与卸载，支持AlmaLinux、CentOS 7和Ubuntu系统（已在 CentOS 7.9 中实测确认）。
+
+【引言】
+
+本篇是老刘从零开始自建ASIC芯片开发服务器学习全栈芯片开发流程的首篇自学笔记，第一用途是供老刘自己存档经验教训，第二用途是公开出来供有缘人部署参考。因此老刘个人专用的用户名路径等信息文中不作提示请自行甄别替换，背景原因叙述尽量简要直接给结论，读者不明白的可自行搜索确认，也欢迎高手路过批评指教。
+
+老刘已安装配备的是AlmaLinux 8.10系统，根据AI提示，对于Synopsys套件版本，在AlmaLinux 8中最推荐2023年的版本。这是对Synopsys套件版本稳定性、AlmaLinux系统兼容性、未来AI ASIC全自动开发脚本部署的接口成熟性等因素综合考量后的结论。因此老刘决定尽量统一选用2023.12作为安装版本。
+
+全栈芯片开发流程先从数字前端设计学起，老刘这里决定先安装下表所列的十款Synopsys软件及其安装引导与License许可工具，其中除SCL选择2025.03版本以外，Installer版本选择为5.9，其余软件包版本均为2023.12。
+
+![](VCS_VERDI_AI_assets/image-0041.png)
+
+对于芯片设计小白，也可阅览上表简单了解各个软件的分工用途。
+
+其中，DC（Design Compiler）的安装包名称为《syn\_vV-2023.12-SP3》。
+
+应优先安装使用ICC2，如无旧工艺设计需求不必装ICC；ICC/ICC2 和 DC 的版本年份尽可能对齐以确保数据流兼容。
+
+Fusion Compiler与DC和ICC2的功能存在重叠，这是由于Fusion Compiler是新一代从RTL到物理版图的全能型工具，尤其对7nm以下的先进工艺的PPA优化具有显著优势，而DC+ICC2流程在传统工艺节点上经历过长期验证更为成熟稳定。
+
+如果设计或验证代码中包含VHDL，就必须得用VCS-MX。老刘这里暂时先只装VCS，可支持Verilog和System Verilog。
+
+Synopsys软件包为商业软件，其最终用户许可协议（EULA）明确规定，客户不得复制、转让或分发其许可产品。这也是数字芯片设计入门门槛高的一大因素，如果不依赖单位平台付费，连完整的软件安装包都不易获取，更不要说授权认证了。老刘对Synopsys软件的安装使用没有商业目的，纯属学习研究。文中涉及的商业软件请通过官方正规渠道购买或申请正版授权。
+
+本文中棕色字体为在AlmaLinux系统命令终端中敲入的指令，蓝色字体为对文件的编辑内容。
+
+（一）安装Synopsys 软件
+
+1.1 Synopsys Installer
+
+下载好安装包软件后，现在开始安装，把所有软件安装包拷贝至AlmaLinux中的《/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/》目录下，而后先装《installer\_v5.9》：
+
+cd /home/liumin/下载/AlmaLinux\_ASIC/Synopsys/installer\_v5.9
+
+chmod +x SynopsysInstaller\_v5.9.run
+
+./SynopsysInstaller\_v5.9.run
+
+输入installer目标安装位置完成安装：
+
+/mnt/asic/Software/Synopsys/installer
+
+![](VCS_VERDI_AI_assets/image-0042.png)
+
+1.2 Synopsys 软件通用安装流程
+
+Synopsys 各软件均可通过 Synopsys Installer 安装，流程高度一致：
+
+（1）在《~/.bashrc》中预先设定环境变量“\*\*\*\_HOME”和“PATH”，并重加载使之生效：
+
+vim ~/.bashrc
+
+```
+export ***_HOME=******
+export PATH=${***_HOME}/bin:$PATH……
+```
+
+source ~/.bashrc
+
+（2）切换到installer目录下，运行installer：
+
+cd /mnt/asic/Software/Synopsys/installer
+
+./installer
+
+（3）输入各软件安装包所在目录地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/\*\*\*\*
+
+（4）输入目标安装路径，首次填入后即可记忆为默认地址，此后安装其他软件时可直接回车确认：/mnt/asic/Software/Synopsys
+
+（5）填写Site ID number [000]，老刘这里是用默认值，可直接回车确认：000
+
+（6）输入 yes 确认，完成该软件安装。
+
+1.3 设定bashrc
+
+为省去通用安装流程中的第（1）步，即每次重复打开《~/.bashrc》文件添加设定并重新source加载的麻烦，我们可以一次性预填写好该文件中所需的环境变量声明内容。
+
+老刘这里的样例如下：
+
+vim ~/.bashrc
+
+```
+# AlmaLinux
+export TERM=xterm# Synopsys License Environmentexport Synopsys_DIR=/mnt/asic/Software/Synopsysexport SCL_VERSION=2025.03export LM_LICENSE_FILE=$Synopsys_DIR/scl/$SCL_VERSION/admin/license/Synopsys.datexport SNPSLMD_LICENSE_FILE=30000@liuminexport SCL_HOME=$Synopsys_DIR/scl/$SCL_VERSION/linux64export PATH=$SCL_HOME:$PATHexport FLEXLM_DIAGNOSTICS_PATH=$Synopsys_DIR/scl/$SCL_VERSION/admin/logs/# Report Missing Featuresexport FLEXLM_DIAGNOSTICS=3# 添加别名方便管理alias snps-license='$Synopsys_DIR/scl/${SCL_VERSION}/admin/license/start_license.sh'# Synopsys VCSexport VCS_HOME=$Synopsys_DIR/vcs/V-2023.12-SP1export PATH=$VCS_HOME/bin:$VCS_HOME/amd64/bin:$PATH# Synopsys Verdiexport VERDI_HOME=$Synopsys_DIR/verdi/V-2023.12-SP2export PATH=$VERDI_HOME/bin:$PATH# Synopsys Spyglassexport SPYGLASS_HOME=$Synopsys_DIR/spyglass/V-2023.12-SP1/SPYGLASS_HOMEexport PATH=$SPYGLASS_HOME/bin:$PATH# Synopsys DCexport DC_HOME=$Synopsys_DIR/syn/V-2023.12-SP3export PATH=$DC_HOME/bin:$PATH# Synopsys Formalityexport FM_HOME=$Synopsys_DIR/fm/V-2023.12-SP3export PATH=$FM_HOME/bin:$PATH# Synopsys Fusion Compilerexport FC_HOME=$Synopsys_DIR/fusioncompiler/V-2023.12export PATH=$FC_HOME/bin:$PATH# Synopsys ICC2export ICC2_HOME=$Synopsys_DIR/icc2/V-2023.12-SP3export PATH=$ICC2_HOME/bin:$PATHalias icc2='icc2_shell -gui'# Synopsys PrimeTimeexport SYNOPSYS_DGCOM_ROOT=$SCL_HOMEexport PT_HOME=$Synopsys_DIR/prime/V-2023.12-SP5-1export PATH=$PT_HOME/bin:$PATH# Synopsys Library Compilerexport LC_HOME=$Synopsys_DIR/lc/V-2023.12-SP3export PATH=$LC_HOME/bin:$PATH# Synopsys Hspiceexport HSPICE_HOME=$Synopsys_DIR/hspice/V-2023.12-SP2/hspiceexport PATH=$HSPICE_HOME/bin:$PATH# Synopsys VIPexport DESIGNWARE_HOME=$Synopsys_DIR/vip/V-2023.12export PATH=$DESIGNWARE_HOME/bin:$PATH
+```
+
+其中：
+
+（1）“30000@liumin”是 License 服务端口@主机名，主机名须与本机实际 hostname 及 License 文件中登记的取值一致（见2.1节）。
+
+（2）SCL的 PATH 声明不带“/bin” 。
+
+（3）SPYGLASS\_HOME文件路径与其他软件存在差异，须留意。
+
+（4）对于PrimeTime，须在《~/.bashrc》文件中添加SYNOPSYS\_DGCOM\_ROOT、PT\_HOME 和 PATH 声明。
+
+（5）须留意 HSPICE\_HOME 的路径结构与其他软件工具略有不同。
+
+（6）关于 Synopsys VIP 的环境变量声明，此处为预填，后续会对Synopsys VIP 进行专题介绍。
+
+重新加载生效：source ~/.bashrc
+
+1.4 SCL的安装配置
+
+这里首先以SCL许可工具的安装作为完整示例，其余软件安装流程与之类似，将只提示安装差异点，不再赘述通用流程部分。
+
+（1）因已预设定《~/.bashrc》，此步骤跳过。
+
+（2）切换到installer目录下，安装SCL：
+
+cd /mnt/asic/Software/Synopsys/installer
+
+./installer
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/scl\_v2025.03
+
+（4）输入目标安装路径：/mnt/asic/Software/Synopsys
+
+（5）填写Site ID number [000]：000
+
+（6）输入 yes 确认，完成SCL安装。
+
+完成SCL安装后，建议在安装其他软件之前，先行完成License认证（详见2.1章节）。以避免在长耗时的软件安装过程完毕后，才发现License认证存在异常。
+
+1.5 VCS的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址为：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/vcs\_vV-2023.12-SP1
+
+输入 which vcs 可确认生效：
+
+![](VCS_VERDI_AI_assets/image-0043.png)
+
+1.6 Verdi的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/verdi\_vV-2023.12-SP2
+
+（6）安装向导会询问是否创建 Verdi 附加组件符号链接，输入 yes，回车，yes 确认，完成 Verdi 安装。
+
+![](VCS_VERDI_AI_assets/image-0044.png)
+
+![](VCS_VERDI_AI_assets/image-0045.png)
+
+可输入 which verdi 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0046.png)
+
+1.7 Spyglass的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/spyglass\_vV-2023.12-SP1
+
+需输入Spyglass Docs文档包即《spyglass\_vV-2023.12-SP1\_docs.tar.gz》所在目录位置：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/spyglass\_vV-2023.12-SP1/
+
+可输入 which spyglass 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0047.png)
+
+安装完毕后，在《/mnt/asic/Software/Synopsys/》目录下会出现两个安装目录：《spyglass》和《ufe\_optional\_spyglass-vcs》。
+
+其中 ufe\_optional\_spyglass-vcs 是 SpyGlass 工具的一个可选功能组件包，它的核心作用是让 SpyGlass 能够调用 VCS 的编译器来处理加密的 RTL 代码。
+
+1.8 DC的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/syn\_vV-2023.12-SP3
+
+可输入 which dc\_shell 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0048.png)
+
+1.9 Formality的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/fm\_vV-2023.12-SP3
+
+可输入 which formality 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0049.png)
+
+1.10 Fusion Compiler的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/fusioncompiler\_vV-2023.12
+
+可输入 which fc\_shell 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0050.png)
+
+1.11 ICC2的安装配置
+
+只提示差异项：
+
+须先确认ICC2的环境依赖库是否齐全，如无则自动补充安装：
+
+sudo dnf install libnsl libXScrnSaver libXtst libXrender fontconfig expat -y
+
+（1）在1.3节中已预填的.bashrc声明中，需要注意如下情况：
+
+对于AlmaLinux 8.10系统，由于其内部xterm-256color terminfo数据库与Synopsys软件的终端初始化库不完全兼容，为避免 ICC2 的 GUI 界面启动时出现“Information: Term was not able to be set up using xterm-256color . Using "xterm" by default instead. (CLE-10)”警告信息，需向《~/.bashrc》文件中添加设定：export TERM=xterm。
+
+此外，如果不声明alias icc2='icc2\_shell -gui'，则启动ICC2的图形界面须分为两步，先输入“icc2\_shell”启动 ICC2 后，再输入“gui\_start”命令。而声明之后，只需要输入“icc2”命令即可启动 ICC2 图形界面。
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/icc2\_vV-2023.12-SP3
+
+可输入 which icc2\_shell 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0051.png)
+
+1.12 PrimeTime的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/Prime\_vV-2023.12-SP5-1
+
+（5）需根据安装提示，提供 SYNOPSYS\_DGCOM\_ROOT 路径：
+
+/mnt/asic/Software/Synopsys/scl/2025.03/linux64
+
+可输入 which primetime 或 which pt\_shell 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0052.png)
+
+1.13 LC的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/lib\_compiler\_vV-2023.12-SP3
+
+（6）安装向导会询问是否工具启动时就检查License，这里选 Yes。
+
+再次输入 yes 确认，完成Library Compiler安装。
+
+![](VCS_VERDI_AI_assets/image-0053.png)
+
+可输入 which lc\_shell 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0054.png)
+
+1.14 Hspice的安装配置
+
+只提示差异项：
+
+（3）输入安装包存放地址：
+
+/home/liumin/下载/AlmaLinux\_ASIC/Synopsys/hspice\_vV-2023.12-SP2
+
+可输入 which hspice 确认生效：
+
+![](VCS_VERDI_AI_assets/image-0055.png)
+
+（二）License认证与配置
+
+2.1 License认证
+
+命名hostname并确认：
+
+sudo hostnamectl set-hostname liumin
+
+hostname
+
+![](VCS_VERDI_AI_assets/image-0056.png)
+
+查看hostid：ip addr
+
+![](VCS_VERDI_AI_assets/image-0057.png)
+
+如以上两图所示，需将hostname（liumin）和hostid值（00\*\*\*\*\*\*\*\*d0）记录下来，用于申请License文件授权。
+
+License 文件请通过官方正规渠道或公司授权获得。
+
+老刘的Synopsys License 文件命名为《Synopsys.dat》。
+
+将《Synopsys.dat》拷贝至AlmaLinux环境中的 “/mnt/asic/Software/Synopsys/scl/2025.03/admin/license”目录下。
+
+而后回到AlmaLinux环境中，先安装LSB（Linux Standard Base）兼容层，以避免运行lmgrd时出现“bash: ./lmgrd: 没有那个文件或目录”的报错：
+
+sudo dnf install redhat-lsb-core -y
+
+明确下License文件和Log文件的目录结构，要有层次规矩，不要乱放：
+
+![](VCS_VERDI_AI_assets/image-0058.png)
+
+启用License服务：
+
+cd /mnt/asic/Software/Synopsys/scl/2025.03/linux64/bin
+
+./lmgrd -c /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.dat -l /mnt/asic/Software/Synopsys/scl/2025.03/admin/logs/snps\_license.log
+
+效果如下，SCL License认证成功。
+
+![](VCS_VERDI_AI_assets/image-0059.png)
+
+中间日志有很多内容……
+
+![](VCS_VERDI_AI_assets/image-0060.png)
+
+![](VCS_VERDI_AI_assets/image-0061.png)
+
+检查确认License状态：
+
+./lmstat -a -c /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.dat
+
+以下响应状态为正常，可打开《snps\_license.log》文件进一步检查确认：
+
+![](VCS_VERDI_AI_assets/image-0062.png)
+
+![](VCS_VERDI_AI_assets/image-0063.png)
+
+2.2 License服务开机自启动
+
+2.2.1 编写SCL License命令脚本
+
+为了使用方便，得搞个SCL License服务的开机自启动脚本。
+
+这分为两步，第一步先编写《start\_license.sh》命令脚本：
+
+vim /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start\_license.sh
+
+粘贴以下内容并保存文件：
+
+```
+#!/bin/bash
+# Synopsys License Server Startup Script
+SCL_BIN=/mnt/asic/Software/Synopsys/scl/2025.03/linux64/binLICENSE_FILE=/mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.datLOG_FILE=/mnt/asic/Software/Synopsys/scl/2025.03/admin/logs/snps_license.log
+mkdir -p $(dirname ${LOG_FILE})
+start() {    echo "Starting Synopsys License Server..."    echo "License file: ${LICENSE_FILE}"    echo "Log file: ${LOG_FILE}"    ${SCL_BIN}/lmgrd -c ${LICENSE_FILE} -l ${LOG_FILE}    sleep 2    ${SCL_BIN}/lmstat -a -c ${LICENSE_FILE}}
+stop() {    echo "Stopping Synopsys License Server..."    ${SCL_BIN}/lmdown -c ${LICENSE_FILE} -q    echo "License server stopped."}
+status() {    ${SCL_BIN}/lmstat -a -c ${LICENSE_FILE}}
+restart() {    stop    sleep 2    start}
+case "$1" in    start) start ;;    stop) stop ;;    restart) restart ;;    status) status ;;    *) echo "Usage: $0 {start|stop|restart|status}"; exit 1 ;;esac
+```
+
+为脚本添加可执行权限：
+
+chmod +x /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start\_license.sh
+
+测试确认《start\_license.sh》脚本运行没问题：
+
+./lmdown -c /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.dat -q
+
+cd /mnt/asic/Software/Synopsys/scl/2025.03/admin/license
+
+./start\_license.sh start
+
+./start\_license.sh status
+
+![](VCS_VERDI_AI_assets/image-0064.png)
+
+2.2.2 创建systemd服务实现开机自启动
+
+第二步创建systemd服务《snps-license.service》实现开机自启动：
+
+sudo vim /etc/systemd/system/snps-license.service
+
+粘贴以下内容并保存文件：
+
+```
+[Unit]
+Description=Synopsys License ServerAfter=network-online.targetWants=network-online.target
+[Service]Type=forkingUser=liuminGroup=liumin
+#增加10秒网络依赖启动延时ExecStartPre=/bin/sleep 10
+ExecStart=/mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start_license.sh startExecStop=/mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start_license.sh stopRestart=on-failureRestartSec=30
+[Install]WantedBy=multi-user.target
+```
+
+该服务脚本里老刘根据自身应用条件情况，设置了开机10秒后的网络依赖启动延时和30秒的systemd服务重启延时，这是可以根据应用条件变化修订的参数。
+
+而后输入以下指令，分别为：
+
+sudo systemctl daemon-reload
+
+sudo systemctl enable snps-license.service
+
+sudo systemctl start snps-license.service
+
+执行snps-license.service服务状态确认：
+
+sudo systemctl status snps-license.service
+
+snps-license.service服务正常运行的状态效果：
+
+![](VCS_VERDI_AI_assets/image-0065.png)
+
+2.2.3 解除systemd服务的SELinux运行限制
+
+执行snps-license.service服务状态确认时，有可能会发现“status=203/EXEC”报错。这可能是由于AlmaLinux 默认启用了 SELinux，会严格执行安全策略，使任何未被明确允许的操作都会被阻止，从而导致此类出错。
+
+![](VCS_VERDI_AI_assets/image-0066.png)
+
+查看 SELinux 状态：getenforce
+
+确认返回值为 Enforcing：
+
+![](VCS_VERDI_AI_assets/image-0067.png)
+
+分析审查日志，如果 audit2why 显示 Missing type enforcement (TE) allow rule，则确认是 SELinux 策略问题：
+
+sudo ausearch -m avc -ts recent | audit2why
+
+如以下指令测试确认能使snps-license.service生效，不再出现“status=203/EXEC”报错，也可确定是因SELinux因素导致。
+
+sudo setenforce 0
+
+sudo systemctl restart snps-license.service
+
+sudo systemctl status snps-license.service
+
+确认是SELinux因素引起，则可为整个 scl/2025.03 目录树添加规则为“usr\_t”，并标记核心二进制文件和启动脚本为“bin\_t”，即“可执行文件”类型：
+
+sudo semanage fcontext -a -t usr\_t "/mnt/asic/Software/Synopsys/scl/2025.03(/.\*)?" 2>/dev/null || \
+
+sudo semanage fcontext -m -t usr\_t "/mnt/asic/Software/Synopsys/scl/2025.03(/.\*)?"
+
+sudo semanage fcontext -a -t bin\_t "/mnt/asic/Software/Synopsys/scl/2025.03/linux64/bin/(.\*)?" 2>/dev/null || \
+
+sudo semanage fcontext -m -t bin\_t "/mnt/asic/Software/Synopsys/scl/2025.03/linux64/bin/(.\*)?"
+
+sudo semanage fcontext -a -t bin\_t "/mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start\_license.sh" 2>/dev/null || \
+
+sudo semanage fcontext -m -t bin\_t "/mnt/asic/Software/Synopsys/scl/2025.03/admin/license/start\_license.sh"
+
+重新递归应用新的 SELinux 上下文规则：
+
+sudo restorecon -Rv /mnt/asic/Software/Synopsys/scl/2025.03/
+
+![](VCS_VERDI_AI_assets/image-0068.png)
+
+检查关键文件《lmgrd》的上下文是否正确（应显示 bin\_t）：
+
+ls -lZ /mnt/asic/Software/Synopsys/scl/2025.03/linux64/bin/lmgrd
+
+返回 Enforcing 状态，重新验证确认snps-license.service服务使能正常：
+
+sudo setenforce 1
+
+sudo systemctl restart snps-license.service
+
+sudo systemctl status snps-license.service
+
+这样Synopsys 软件的License认证服务开机自启动设定就完成了，接下来可以逐个测试确认已安装软件的启动运行状态。
+
+（三）Synopsys软件启动验证
+
+本节任务为测试验证在AlmaLinux中各个Synopsys软件是否可正常启动，确认有无License授权或环境依赖异常。
+
+3.1 VCS启动验证
+
+验证VCS是否安装成功，通常可以采取跑通一个简单仿真示例的方式。VCS流程输出波形文件还可以传递用于后一道工序 Verdi 的部署验证。
+
+为此，老刘创建了一个《vcs\_smoke》测试用例，其结构如下图所示：
+
+![](VCS_VERDI_AI_assets/image-0069.png)
+
+《vcs\_smoke》测试用例虽小，却也五脏俱全。
+
+《run\_smoke.sh》是VCS编译运行指令脚本，可以 echo 打印出运行状态信息。
+
+![](VCS_VERDI_AI_assets/image-0070.png)
+
+《smoke.f》是filelist文件列表。作为极简测试用例，只包含二选一选择器逻辑《nf6\_mux2.v》用于VCS启动验证，并为其配套简单的测试激励模块《tb\_nf6\_mux2.v》。
+
+![](VCS_VERDI_AI_assets/image-0071.png)
+
+![](VCS_VERDI_AI_assets/image-0072.png)
+
+![](VCS_VERDI_AI_assets/image-0073.png)
+
+脚本已设置构建好，只需要输入两条指令即可完成VCS编译：
+
+cd /home/liumin/Workspace/LM\_Synopsys\_Scripts/install/verify/vcs\_smoke
+
+bash run\_smoke.sh
+
+![](VCS_VERDI_AI_assets/image-0074.png)
+
+![](VCS_VERDI_AI_assets/image-0075.png)
+
+如以上附图所示，可确认VCS正常启动运行，且顺利完成编译生成了《nf6\_mux2.fsdb》波形文件可用于Verdi仿真。
+
+这里的截图报错是老刘特意选取用作说明示例的。从打印Log可以看出，截图中License缺乏 “VCS-BASE-COMPILE” 和 “VCS-BASE-RUNTIME” 特性，编译运行时会出现Error报错，最终是利用 “VCSCompiler\_Net” 和 “VCSRuntime\_Net” 特性完成编译运行流程的。这是由于VCS V-2023.12支持新旧两种命名体系，会优先尝试签出新命名体系 “VCS-BASE-COMPILE” 和 “VCS-BASE-RUNTIME”，未成功时才会切换并签出旧式FlexNet命名体系下的 “VCSCompiler\_Net” 和 “VCSRuntime\_Net” 特性。两套命名体系的编译运行特性本质上并无不同，因此用户对于此类Error报错不必担忧。
+
+![](VCS_VERDI_AI_assets/image-0076.png)
+
+3.2 Verdi启动验证
+
+有了VCS编译运行生成的《nf6\_mux2.fsdb》波形文件，可以直接运行以下指令启动 Verdi 仿真界面，确认 Verdi 功能正常可用。
+
+verdi -ssf ./result/nf6\_mux2.fsdb -dbdir ./work/simv\_smoke.daidir -top tb\_nf6\_mux2
+
+![](VCS_VERDI_AI_assets/image-0077.png)
+
+在没有前置VCS编译运行结果可用的情况下，也可在License Debug模式下确认 Verdi 已完成认证可正常启动：
+
+verdi -licdebug 2>&1 | head -n80
+
+日常使用时也可直接输入 verdi 启动软件界面。
+
+![](VCS_VERDI_AI_assets/image-0078.png)
+
+3.3 Spyglass启动验证
+
+完成认证处理后，输入 spyglass 即可启动 Spyglass软件界面。
+
+![](VCS_VERDI_AI_assets/image-0079.png)
+
+3.4 Design Compiler启动验证
+
+输入 design\_vision 即可启动 Design Compiler软件界面。
+
+![](VCS_VERDI_AI_assets/image-0080.png)
+
+![](VCS_VERDI_AI_assets/image-0081.png)
+
+从Design Compiler启动信息来看，老刘的这台ASIC开发电脑的8GB内存太少了，看起来很容易撑爆。
+
+于是老刘一发狠心从闲鱼花了730大洋淘了个长城32GB DDR4 3200内存条。
+
+—— 但是后续跑《a9soc》工程的实践证明，32GB这点内存空间远远不够。
+
+这里可以提前剧透一下，老刘的后续实测表明，在《a9soc》大型SOC芯片工程中跑《ddr3\_fast\_test》仿真，所需占用的内存空间甚至会超出293GB，这不是普通台式机能承受得了的。
+
+![](VCS_VERDI_AI_assets/image-0082.png)
+
+没办法，在这内存价格上天的时代，想继续玩下去，老刘只能大出血买ASIC专用服务器了。具体详情此处不表，看官可有待来篇。
+
+3.5 Formality启动验证
+
+AlmaLinux 8.10系统默认缺乏C Shell，要使用Formality先得安装csh，否则启动Formality时会出现类似“/bin/csh: 解释器错误: 没有那个文件或目录ERROR: Unknown or unsupported platform ''”的报错：
+
+sudo dnf install tcsh
+
+而后输入 formality 启动软件界面：
+
+![](VCS_VERDI_AI_assets/image-0083.png)
+
+License中缺乏 Formality-NewTech2 特性出现报错：
+
+检查了下，确实 License 中缺乏这项特性：
+
+grep -i "Formality-NewTech2" /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.dat
+
+grep -i "Formality" /mnt/asic/Software/Synopsys/scl/2025.03/admin/license/Synopsys.dat
+
+![](VCS_VERDI_AI_assets/image-0084.png)
+
+问了下AI，原来 Formality-NewTech2 特性是Formality 工具用来支持较新工艺节点（如 7nm、5nm 及以下）先进优化技术的特定License Feature。
+
+太高端了，老刘当前阶段顶多玩到22nm，先不装不要紧。
+
+3.6 Fusion Compiler启动验证
+
+输入 fc\_shell -gui 即可启动 Fusion Compiler软件界面。
+
+![](VCS_VERDI_AI_assets/image-0085.png)
+
+3.7 ICC2启动验证
+
+由于已在《~/.bashrc》中自定义声明，输入 icc2 即可启动软件界面：
+
+![](VCS_VERDI_AI_assets/image-0086.png)
+
+3.8 PrimeTime启动验证
+
+输入 pt\_shell -gui 或 primetime 即可启动 PrimeTime 软件界面。
+
+![](VCS_VERDI_AI_assets/image-0087.png)
+
+3.9 LC启动验证
+
+输入 lc\_shell -gui 即可启动 Library Compiler 软件界面。
+
+![](VCS_VERDI_AI_assets/image-0088.png)
+
+3.10 Hspice启动验证
+
+输入 hspice -I 即可确认软件安装与License配置正常。
+
+![](VCS_VERDI_AI_assets/image-0089.png)
+
+（四）AI生成自动化部署脚本
+
+其实这类软件安装部署的活儿非常适合AI同学来干，而非人工处理。老刘坚持软件的首次安装部署由自己完成并保留详尽记录，只是因为在这一过程中可以更熟悉并自定义软件部署的层次结构与风格，了解AlmaLinux的环境特性。
+
+在将带有个人风格喜好的经验教训说明（本文）作为自定义安装规范喂给AI后，再次部署就可以完全由AI所生成的脚本全自主完成本文内容，并且是能合乎个人心意、能高效达成目标、能节省Token避免走弯路的。
+
+在豆包AI的帮助下（你没看错，就是那个爱戴红围脖平时嬉皮笑脸的豆包小妹），老刘生成了本文内容所对应的可适用于AlmaLinux、CentOS 7和Ubuntu三类Linux系统的 Synopsys 软件自动化安装Bash（Shell）脚本。
+
+![](VCS_VERDI_AI_assets/image-0090.png)
+
+![](VCS_VERDI_AI_assets/image-0091.png)
+
+![](VCS_VERDI_AI_assets/image-0092.png)
+
+除需root 权限的步骤（依赖库 / License 部署等）脚本在自动 sudo 提权时需用户按提示输入密码之外，无需其他人工干预。建议运行脚本前执行“sudo -v”指令。
+
+运行该脚本前须先将《install.conf.example》改名为《install.conf》，并根据自身情况设置用户名、路径、软件安装包版本、License文件特性等配置信息。
+
+![](VCS_VERDI_AI_assets/image-0093.png)
+
+![](VCS_VERDI_AI_assets/image-0094.png)
+
+目前老刘已在CentOS Linux release 7.9.2009系统中完成测试的指令效果如下：
+
+（1）安装部署全部Synopsys软件且不立刻部署校验License，日志文件中只保留本次运行内容，过往日志信息予以清空。安装过程中可随时“Ctrl + C”中止任务，再次重复此指令时会自动跳过已安装软件，继续执行未完成的安装过程：
+
+bash install\_all.sh --all --skip-license --clean-log
+
+![](VCS_VERDI_AI_assets/image-0095.png)
+
+![](VCS_VERDI_AI_assets/image-0096.png)
+
+从上图可以看出，在老刘这台测试电脑上，十款 Synopsys 芯片设计软件利用Bash（Shell）脚本不间断地执行自动化安装，仍需耗时长达44分钟，如果由人手动操作，则耗时更长耗力更巨。十款 Synopsys 软件安装后空间占用95.9GB，应注意预留充足的硬盘空间。
+
+（2）卸载所有Synopsys芯片设计软件及其安装认证组件。该指令默认在每删除一个组件时均会交互式询问用户确认操作，如不希望逐项确认，可添加 --force 条件。
+
+bash uninstall\_all.sh
+
+![](VCS_VERDI_AI_assets/image-0097.png)
+
+![](VCS_VERDI_AI_assets/image-0098.png)
+
+![](VCS_VERDI_AI_assets/image-0099.png)
+
+（3）License 一键部署与校验：
+
+sudo bash license/setup\_license.sh
+
+![](VCS_VERDI_AI_assets/image-0100.png)
+
+示例脚本工程已上传Github，放在《LM\_Synopsys\_Scripts》仓库的《install》目录下：
+
+https://github.com/patton016/LM\_Synopsys\_Scripts
+
+不方便上GitHub的话，自动化部署脚本也可以从此地址下载：
+
+https://www.fpga.pw/download/LM\_Synopsys\_Scripts\_Install.rar
+
+您也可以关注本公众号回复“Synopsys Install”或“Synopsys安装”获得压缩包下载链接。
+
+由于条件所限，老刘目前仅在CentOS Linux release 7.9.2009系统中对该脚本予以了自动化运行测试确认PASS。当前脚本主要用于满足老刘自身的软件部署需求，如逢有兴趣的朋友愿意共同参与优化维护，甚为欢迎！
+
+【总结】
+
+本篇笔记示例了十款Synopsys芯片设计软件及其安装引导、License工具在AlmaLinux 8.10系统中的部署过程，其中除SCL选择2025.03版本以外，Installer版本选择为5.9，其余软件包版本均为2023.12。
+
+Synopsys 各软件均可通过 Synopsys Installer 安装，遵循模板化的通用安装流程，仅部分细节和环境依赖的处理略有区别，执行安装动作前应预配置《~/.bashrc》环境变量声明。
+
+可通过创建“命令脚本+systemd服务”的方式实现Synopsys License认证服务的开机自启动运行，为此须留意解除因AlmaLinux 默认启用 SELinux导致的文件操作权限受限问题。
+
+演示了各项Synopsys软件的启动运行方式，确认License授权与软件运行环境依赖均已完成部署，其中为VCS的启动验证制作了极简测试用例《vcs\_smoke》。
+
+最后利用AI生成了十款Synopsys软件的自动化部署Bash（Shell）脚本，并在 CentOS 7.9 中进行了实测确认。该脚本可适用于AlmaLinux、CentOS 7和Ubuntu三类Linux系统，支持十款Synopsys软件的批量安装配置与卸载。
+
+须特别提出的是，Synopsys软件编译尤其在跑大型ASIC设计时非常吃电脑内存，有可能需要数百GB内存，应综合考虑自身应用情况予以足额配备。
+
+环境搭好，接下来就是一个个工具一步步流程，好好学习了。
+
+千里之行，始于足下。老刘的炼芯之路（ASIC全栈开发），才刚刚开始~
+
+【萧伯纳语录】
+
+世上有所成就的人，都是主动寻找自己想要的环境；如果找不到，就自己创造出来。
+
+The people who get on in this world are the people who get up and look for the circumstances they want, and, if they can't find them, make them.
+
+--------------------------------
+
+老刘记事儿更多精彩请访问：
+
+www.fpga.pw
+
+欢迎订阅关注公众号，留言交流：
+
+---
+
+# 8. Verdi 查看 task 内部变量
+
+> 来源：https://mp.weixin.qq.com/s/QYBV09udkpu7MzVgjCtKGg
+> 作者：除夕之夜啊
+> update 2026/10/25 12 : 53
+
+任务（task）可以用来描述共同的代码段，并在模块内任意位置被调用，让代码更加的直观易读。task 更像一个过程，过程内一般按顺序执行，完成各种逻辑控制。
+
+调试 testbench 中的 task 时，新手可能会遇到一些问题。典型的问题有两个，一个是 task 内部声明使用的变量为什么不能在 Verdi 波形中查看，另一个是 task 输出端连接的信号为什么不随 task 内部赋值变量的变化而变化。本节将对这两个问题进行讲解说明。
+
+---
+
+**Verdi 查看 task 内部变量**
+
+◆ 创建一个简单的 task，包含内部变量 reg 和 output，如下所示。
+
+```
+//varialbes
+
+in task
+       task reg_in_task  ;              output [7:0]       data_test1 ;              reg [7:0]              data_test2 ;              begin                     #100 ;                     data_test1 = 8'h13 ;                     data_test2 = 8'h24 ;                     #100 ;                     data_test1 = 8'h1a ;                     data_test2 = 8'h2b ;              end       endtask
+```
+
+◆ 在 testbench 的 initial 语句中调用该task，并定义变量 data\_test1\_t，连接到该 task 输出端，如下所示。
+
+```
+`timescale
+1
+ns/
+1
+ps
+module test ;   ......       reg [7:0]       data_test1_t ;       initial begin              reg_in_task(data_test1_t) ;       endendmodule
+```
+
+◆ 使用 simv 进行仿真，不用添加特殊选项，如下所示。
+
+```
+./simv -ucli -i wave_gen.tcl -l sim.
+log
+```
+
+◆ 打开 Verdi 和 fsdb 波形文件，添加 task 内部的变量 data\_test1 和输出端 data\_test2 时，会提示相关信号无法找到。
+
+![](VCS_VERDI_AI_assets/image-0101.png)
+
+◆ 为解决上述问题，使用 simv 进行仿真时需要添加特殊选项 +fsdb+functions，如下所示。
+
+```
+./simv +fsdb+
+functions
+ -ucli -i wave_gen.tcl -l sim.log
+```
+
+◆ 此时再在 Verdi 中添加 task 内部的变量 data\_test2 和输出端 data\_test1，其变化过程会在波形上显示，如下所示。
+
+![](VCS_VERDI_AI_assets/image-0102.png)
+
+◆ 小结：VCS 仿真时，需要在 simv 仿真时添加 fsdb+functions 参数，才可在 Verdi 中打开 fsdb 波形并查看 task 内部变量的变化情况。
+
+---
+
+**TASK 操作全局变量**
+
+◆ 上述仿真波形中，细心的读者可能会看到，虽然连线信号 data\_test1\_t 连接的是 task 输出端，但是 data\_test1\_t 并不随 task 输出端的变化而变化。
+
+![](VCS_VERDI_AI_assets/image-0103.png)
+
+◆ 这是因为 testbench 中的代码一般是顺序执行，并没有对应的实际硬件结构。所以 task 输出端连接的对应信号不可以理解为连续赋值，而是理解为一个返回值。即 task 执行完毕时，只返回输出端连接的信号一个最终结果。所以，data\_test1\_t 只会在 task 结束时 (对应200ns) 被赋值为 8'h1a，并不会体现中间的变化过程。
+
+◆ 如果一个信号在 task 中的变化能够体现在 task 外部，则该信号需要定义为全局变量。即信号需要定义在 task 外部，但是在 task 内部中驱动。
+
+上述示例中，删除输出端 data\_test1，并在 task 中直接对全局变量 data\_test1\_t 进行赋值驱动。
+
+```
+`timescale
+
+1ns/1ps
+module test ;
+    reg [7:0]       data_test1_t    //varialbes in task    task reg_in_task  ;        reg [7:0]              data_test2 ;        begin           #100 ;           data_test1_t = 8'h13 ;           data_test2   = 8'h24 ;           #100 ;           data_test1_t = 8'h1a ;           data_test2   = 8'h2b ;       end    endtask
+    initial begin       reg_in_task ;    endendmodule
+```
+
+◆ 仿真结果如下。此时全局变量 data\_test1\_t 的变化过程并不局限于 task 内部。
+
+![](VCS_VERDI_AI_assets/image-0104.png)
+
+◆ testbench 不用“Think In Hardware”，写法比较自由。在多个 task 中对同一个全局变量信号进行多驱动也是没有问题的，只要时间轴上分开驱动事件的先后顺序即可。
+
+◆ 上述示例中再增加一个 task ，用以驱动全局信号 data\_test1\_t，则代码和仿真结果如下。这里不再分析。
+
+```
+task task_mult_drive  ;
+        begin            #150 ;            data_test1_t = 8'hc8 ;        end    endtask
+    initial begin        task_mult_drive ;    end
+```
+
+![](VCS_VERDI_AI_assets/image-0105.png)
+
+◆ 小结：task 执行完毕时，只返回输出端连接的信号一个最终结果。如果 task 中信号的变化过程能够在 task 外部实时体现，则该信号也需要定义在 task 外部。
+
+![](VCS_VERDI_AI_assets/image-0106.png)
+
+---
+
+# 9. VCS+Verdi 环境搭建
+
+> 来源：https://mp.weixin.qq.com/s/HJC1BTo6DwPJJ_jtQ8dHMQ
+> 作者：除夕之夜啊
+> update 2026/10/25 12 : 53
+
+本次安装教程中，VCS 与 Verdi 软件安装在 Win10 系统下虚拟机的 Linux (Ubuntu) 系统中。虚拟机版本为 VMware-workstation-full-12.5.6，Linux 系统版本为 ubuntu-14.04-desktop-amd64。建议大家选择新版本的 Ubuntu 系统，库文件会比较完整，安装步骤类似，但安装过程会更加顺利。本人比较怀（懒）旧（惰），所以选择此版本。
+
+---
+
+安装流程
+
+Synopsys 工具的安装流程一般为：
+
+◆ 安装 Linux 系统
+
+◆ 安装 installer 工具，用于启动安装 Synopsys 工具
+
+◆ 安装具体的 IC 工具，例如 VCS、Verdi、DC 等工具
+
+◆ 安装 SCL 工具， 用于统一管理 License
+
+◆ 修改环境设置，激活工具
+
+本次 VCS+Verdi 安装过程与 《DC 综合教程》的《1.2 DC 环境搭建》一节中 DC 安装过程基本一致，只有工具安装包和环境设置有所不同。
+
+当 Linux 系统已经安装破解好 DC 综合环境时，只需要再安装 VCS 和 Verdi 工具、并修改环境变量即可，无需再安装 installer 和 SCL 工具。所以建议首先参考 DC 安装教程。
+
+本次 VCS/Verdi 安装时，DC 环境已经安装完毕。但为了照顾更多的学者，这里剪辑式的给出 Synopsys 工具 VCS 与 Verdi 安装的完整流程。
+
+---
+
+安装包下载
+
+本次环境搭建大概需要 6 个安装包，公众号内回复：synopsys pkg 获取相关资源。
+
+![](VCS_VERDI_AI_assets/image-0107.png)
+
+---
+
+虚拟机-Linux 系统安装
+
+如果系统已经安装 Linux 环境，此步骤可以忽略。
+
+![](VCS_VERDI_AI_assets/image-0108.png)
+
+虚拟机安装路径 vmware-12.5.6 下有 4 个文件，如下图所示。
+
+首先在 Win10 下安装 Vmware，然后解压 vm10keygen.rar 运行里面的 exe 文件进行破解，最后在虚拟机中指定 Ubuntu 镜像文件 (iso 文件) 安装 Linux 系统。
+
+Ubuntun 系统内存建议 8G+，硬盘空间建议 200G+ 。
+
+本教程着重讲述 VCS/Verdi 安装过程，虚拟机与 Linux 的系统安装不再详细展开。
+
+---
+
+installer 安装
+
+如果系统已经安装 installer 环境，此步骤可以忽略。
+
+Synopsys 的相关工具都是通过 Synopsys Installer 工具安装的，所以在安装 VCS/Verdi 之前，首先需要安装 Installer 工具。
+
+◆ 在 Linux 下创建如下路径，用于存放安装包（注意和自己环境匹配）：
+
+```
+/home/will/synopsys_tools/install_pkg
+```
+
+◆ 将 Win10 下解压的 synopsysinstaller\_v5.0 文件夹复制到上述 Linux 安装包路径下，并切换到 synopsysinstaller\_v5.0 目录，超级权限运行：
+
+```
+sudo
+ ./SynopsysInstaller_v5.
+0
+.run
+```
+
+此过程比较顺利，大概如下所示。如果提示缺少相关库，可自行查阅对应库的安装方法，比较简单。
+
+![](VCS_VERDI_AI_assets/image-0109.png)
+
+◆ Installer 安装完成后，当前路径下会生成一个脚本文件 setup.sh，直接运行，出现以下 Synopsys Installer 的启动界面，则表示安装成功。
+
+```
+./setup.sh
+```
+
+![](VCS_VERDI_AI_assets/image-0110.png)
+
+---
+
+VCS 安装
+
+不同 IC 工具安装时，选择不同的安装包。
+
+◆ 安装包复制与安装路径创建：
+
+将 Win10 下解压的 vcs\_mx\_vO-2018.09-SP2 文件夹复制到 Linux 安装包路径下：
+
+```
+/home/will/synopsys_tools/install_pkg
+```
+
+创建 VCS 安装路径为：
+
+```
+/home/will/synopsys_tools/VCS_2018_SP2
+```
+
+相关文件复制时，在 Win10 与 Vmware 间使用 Ctrl+C 、Ctrl+V 的方式即可。
+
+安装包路径和 DC 安装路径可任意创建。为避免安装过程中的权限问题，将 synopsys\_tools 文件夹权限全部打开：
+
+```
+sudo
+ chmod
+777
+ /home/will/synopsys_tools
+```
+
+◆ 切换到 synopsysinstaller\_v5.0 路径，运行 setup.sh，点击 Start 按钮：
+
+![](VCS_VERDI_AI_assets/image-0111.png)
+
+◆ 设置下 Site Administrator 即可，其他保持默认值，点击 Next:
+
+![](VCS_VERDI_AI_assets/image-0112.png)
+
+◆ 设置 VCS 安装包路径，点击 Next:
+
+![](VCS_VERDI_AI_assets/image-0113.png)
+
+◆ 设置 VCS 环境安装路径，点击 Next:
+
+![](VCS_VERDI_AI_assets/image-0114.png)
+
+◆ 选择安装 VCS 软件，点击 Next:
+
+![](VCS_VERDI_AI_assets/image-0115.png)
+
+◆ 确认没有问题，点击 Next:
+
+![](VCS_VERDI_AI_assets/image-0116.png)
+
+◆ 点击授权开始安装 VCS 工具：
+
+![](VCS_VERDI_AI_assets/image-0117.png)
+
+◆ 下图为安装完成的界面，点击 Finish 即可：
+
+![](VCS_VERDI_AI_assets/image-0118.png)
+
+◆ 因为 VCS 安装完成后还没有破解，会出现以下界面，直接点击 Dismiss 即可。
+
+![](VCS_VERDI_AI_assets/image-0119.png)
+
+---
+
+Verdi 安装
+
+◆ 除了不同的安装包和安装路径，Verdi 安装与 VCS 几乎完全一致，这里不再赘述。
+
+---
+
+破解步骤 1: SCL 安装
+
+如果系统已经安装 SCL 环境，此步骤可以忽略。
+
+SCL (Synopsys Common License) 软件为 Synopsys License 统一管理工具。当该软件破解完成后，Synopsys 相关工具安装后，指定下相关 PATH 变量就可以直接使用。此过程虽然有些麻烦，但可谓是一劳永逸。
+
+◆ 安装包复制与安装路径创建：
+
+将 Win10 下解压的 scl\_v2018.06 文件夹复制到 Linux 安装包路径下：
+
+```
+/home/will/synopsys_tools/install_pkg
+```
+
+创建 SCL 安装路径为：
+
+```
+/home/will/synopsys_tools/SCL
+```
+
+◆ SCL 工具的安装，和 VCS 安装过程基本类似，这里不再赘述。
+
+---
+
+破解步骤 2: License 生成
+
+如果系统生成过 license，此步骤可以忽略。
+
+◆ Linux 系统下输入以下命令，获取 hostname 与 HWaddr 信息。
+
+```
+hostname
+ifconfig
+```
+
+![](VCS_VERDI_AI_assets/image-0120.png)
+
+◆ Win10 下解压 scl\_v2018.06 文件夹，并双击打开 scl\_keygen.exe 程序。如果此程序被杀毒软件或防火墙报警或删除，需要关闭杀毒软件或添加信任。
+
+![](VCS_VERDI_AI_assets/image-0121.png)
+
+◆ 将下图中的 HOST Name 改为 Ubuntu 中的 hostname 值，将 Host ID Daemon 与 HOST ID Feature 改为 Ubuntu 中的 HWaddr 值，Port 端口保持默认。点击 Generate ：
+
+![](VCS_VERDI_AI_assets/image-0122.png)
+
+◆ Generate 完成后，该路径下会产生一个 Synopsys.data 的文件。文本文档方式打开，修改第二行数据如下所示，注意和 Linux 下 SCL 的安装路径匹配。
+
+![](VCS_VERDI_AI_assets/image-0123.png)
+
+---
+
+破解步骤 3: 激活
+
+◆ 在 Linux 系统的 /home/will (对应系统路径 ~) 路径下打开 .bashrc 文件，在末尾增加以下内容，注意安装路径、hostname 以及端口号的对应。之后安装其他 Synopsys 的工具时，仿照 VCS 相关设置语句即可。
+
+![](VCS_VERDI_AI_assets/image-0124.png)
+
+◆ source 脚本 .bashrc，并输出 PATH 变量，可见 PATH 中增加了工具安装的路径信息。
+
+```
+source
+ .bashrc
+echo $PATH
+```
+
+![](VCS_VERDI_AI_assets/image-0125.png)
+
+◆ 使用以下命令，确认当前 shell 环境是否为 bash，如果是 dash，需要进行以下设置。
+
+```
+# 确认当前 shell 环境
+echo $0# 如果当前不是 bash，使用以下命令设置。sudo dpkg-reconfigure dash
+```
+
+◆ 使用以下命令，设置对应的端口，端口号需要与上述步骤中保持一致。
+
+```
+firewall-cmd --zone=
+public
+ --
+add
+-port=
+27000
+/tcp --permanent
+firewall-cmd --reload
+```
+
+◆ 使用 lmg\_synopsys 命令进行激活，出现以下不能识别 Synopsys 环境的 lmgrd 命令。使用 ls 命令也能确认此文件存在。
+
+```
+sudo
+ lmg_synopsys
+```
+
+![](VCS_VERDI_AI_assets/image-0126.png)
+
+◆ 安装 Linux LSB (Linux Standards Base)，便可解决以上问题。LSB 是 Linux 标准化领域中事实上的标准，制定了应用程序与运行环境之间的二进制接口。
+
+```
+apt-
+get
+ install lsb
+sudo lmg_synopsys
+```
+
+---
+
+破解步骤 4: 补丁
+
+因为此次安装之前已经安装好 DC 环境，所以过程中没有出现过缺少相关文件的提示。但是以防万一，也将 DC 安装时缺少的文件提示及处理方法内容保留如下，欢迎参考。
+
+◆ 启动时缺少 csh 环境，直接安装即可：
+
+```
+sudo apt-
+get
+ install csh
+```
+
+◆ 启动时还缺少 libtiff.so.3 库文件，这是因为工具调用的库文件版本相对较老。找到最新版本的库文件，并切换到对应目录下，直接复制或链接到当前 Linux 的对应版本并修改名字即可。
+
+```
+sudo
+
+ln
+
+-sf
+
+libtiff
+.so
+.5
+
+libtiff
+.so
+.3
+```
+
+![](VCS_VERDI_AI_assets/image-0127.png)
+
+◆ 启动时还缺少 libmng.so.1 库文件，采用直接链接的方式：
+
+```
+sudo
+
+ln
+
+-sf
+
+libmng
+.so
+.2
+
+libmng
+.so
+.1
+```
+
+![](VCS_VERDI_AI_assets/image-0128.png)
+
+---
+
+VCS 启动
+
+◆ 创建一个简单的 Verilog 设计，文件名为 and12.v：
+
+```
+module
+
+and12(
+   input   a,   input   b,   output  z);   assign z = a&b ;endmodule
+```
+
+◆ 查看 g++/gcc 版本：
+
+```
+ll /usr/bin/g++
+/usr/
+bin/gcc
+```
+
+![](VCS_VERDI_AI_assets/image-0129.png)
+
+◆ VCS 对应 g++/gcc 版本一般为 4.4，当 Linux 系统下 g++/gcc 版本与 VCS 不匹配时，会出现以下多个相似的错误：
+
+![](VCS_VERDI_AI_assets/image-0130.png)
+
+◆ Linux 系统安装 4.4 版本的 g++/gcc：
+
+```
+sudo
+
+apt-get
+
+install
+
+gcc-4
+.4
+
+g
+++
+-4
+.4
+```
+
+◆ 使用以下简单的 vcs 命令对单个文件 and12.v 进行编译：
+
+```
+vcs
+
+-full64 \
+-P ${Verdi_HOME}/share/PLI/VCS/LINUX64/novas.tab \${Verdi_HOME}/share/PLI/VCS/LINUX64/pli.a \-cpp /usr/bin/g++-4.4 -cc /usr/bin/gcc-4.4 \and12.v
+```
+
+◆ 编译结果如下，没有 Error，初步确认 VCS 安装正确。
+
+![](VCS_VERDI_AI_assets/image-0131.png)
+
+---
+
+Verdi 启动
+
+◆ 直接使用 verdi 命令，查看文件 and12.v 的 Verilog 代码：
+
+```
+verdi
+
+and12
+.v
+ &
+```
+
+◆ Verdi 启动界面如下，初步确认 Verdi 安装正确。
+
+![](VCS_VERDI_AI_assets/image-0132.png)
+
+![](VCS_VERDI_AI_assets/image-0133.png)

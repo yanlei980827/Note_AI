@@ -57,6 +57,18 @@
 　　[4.18 总结](#418-总结)  
 　　[4.19 参考文献](#419-参考文献)  
 [5. \[SystemVerilog标准分析\] 聊聊SystemVerilog中的浮点数](#5-systemverilog标准分析-聊聊systemverilog中的浮点数)  
+[6. \[SystemVerilog标准分析\] program 块到底把“竞争”隔离到了哪一步？为什么 UVM 反而不用它](#6-systemverilog标准分析-program-块到底把竞争隔离到了哪一步为什么-uvm-反而不用它)  
+　　[6.1 引言](#61-引言)  
+　　[6.2 program块的官方定位：一个“跑在Reactive区域”的叶子模块](#62-program块的官方定位一个跑在reactive区域的叶子模块)  
+　　[6.3 它到底隔离了哪一步竞争？——读侧，且仅读侧](#63-它到底隔离了哪一步竞争读侧且仅读侧)  
+　　[6.4 隔离的边界：三个program没解决（甚至更糟）的地方](#64-隔离的边界三个program没解决甚至更糟的地方)  
+　　[6.5 没有 clocking block 的 program，反而更容易竞争](#65-没有-clocking-block-的-program反而更容易竞争)  
+　　[6.6 驱动侧：program 驱动引入跨区域 delta，design 要下一轮才响应](#66-驱动侧program-驱动引入跨区域-deltadesign-要下一轮才响应)  
+　　[6.7 多时钟域的竞争，program 也解决不了](#67-多时钟域的竞争program-也解决不了)  
+　　[6.8 program自带的“代价”：一堆限制+隐式$finish](#68-program自带的代价一堆限制隐式finish)  
+　　[6.9 为什么现代UVM不用program](#69-为什么现代uvm不用program)  
+　　[6.10 总结](#610-总结)  
+　　[6.11 参考文献](#611-参考文献)  
 
 <!-- toc-end -->
 
@@ -1263,3 +1275,169 @@ endmodule
 5. 工程上要记住三条：浮点比较用误差阈值而不是 ==；判断NaN 没有现成的$isnan() 可用（IEEE 1800-2017 未提供），可利用“x != x”或比对$realtobits 的bit 模式；对精度要求高就选real 而非shortreal。
 
 浮点这个话题在 SystemVerilog 里其实还有“舍入模式（rounding）”、“$cast 截断与四舍五入的区别”等衍生问题，后续有机会我们再专门展开，敬请期待。
+
+---
+
+# 6. [SystemVerilog标准分析] program 块到底把“竞争”隔离到了哪一步？为什么 UVM 反而不用它
+
+> 来源：https://mp.weixin.qq.com/s/0vA8m9lUOEuIjo_BN2S_lA
+> 作者：款款就是飞哥
+> update 2026/10/25 12 : 44
+
+【SystemVerilog标准分析】· 基于 IEEE 1800-2017（SystemVerilog LRM）
+
+## 6.1 引言
+
+上一篇，咱们把SystemVerilog 的分层事件调度器讲透了：17个事件区域、Active 区域的“can be processed in any order”、=与<=的差异，以及clocking block 的 skew 怎么把“运气”变成“契约”。结尾我埋了个尾巴：**program****块到底把“****竞争”****隔离到了什么程度？为什么现代 UVM****反而不怎么用它了？**
+
+这两个问题，第二个比第一个更扎心。因为几乎每个学过 SystemVerilog 的人都听过一句“至理名言”：**program****块能提供 race-free****（无竞争）的交互**。这句话不是民科，它出自 IEEE 1800-2017 §24 的原文。但它只说了一半——而且是**被误解了十多年的那一半**。
+
+这一篇，咱们就把program 块扒干净：它到底隔离的是哪一步竞争、它的边界在哪儿、它又自带了哪些坑，以及为什么 UVM 时代它被彻底冷落。看完你会发现，program 的“race-free”四个字，水分比你想的大。
+
+## 6.2 program块的官方定位：一个“跑在Reactive区域”的叶子模块
+
+§24 给 program 块定了三个用途：
+
+1. **入口点**：提供 testbench 的执行入口（entry point）；
+2. **作用域**：创建一个 scope，封装 program 级的数据、任务、函数；
+3. **调度上下文**：提供一个语法上下文，把里面所有代码调度到**Reactive****区域**。
+
+第三条最关键。program块本质上可以理解成一个“特殊的叶子模块”：声明后要实例化（通常顶层），端口连接方式和 module 完全一样。但它和 module 有一个根本区别——**里面的代码跑在 Reactive****区域**。
+
+回顾上一篇的区域图：Reactive在 Observed 之后、Re-NBA 之前，属于“反应区集（reactive region set）”。这个位置决定了program 的核心性质：**program****里的代码，永远在Active / Inactive / NBA****都跑完之后才执行。** §24.3.1 说得很直接：
+
+*Statements and constructs within a program block that are sensitive to changes (e.g., update events) on design signals are scheduled in the Reactive region.*
+
+翻译：program 块里对 design 信号变化敏感的语句，被调度到 Reactive 区域。
+
+还有一句更狠的，直接点破了program 的“单向隔离”本质：
+
+*Since program code can never be called by module code, program code always executes as part of the reactive set processing.*
+
+翻译：program 代码永远不会被 module 代码调用，所以它永远作为反应区集处理的一部分来执行——**只能 program****调 design****，不能 design****调 program**（§24.5 明令 design 调用 program 子程序是非法）。
+
+## 6.3 它到底隔离了哪一步竞争？——读侧，且仅读侧
+
+那 program 到底把什么竞争隔离掉了？一句话：**采样（读）侧的竞争**。
+
+上一篇我们埋过一个坑：普通module 里写always @(posedge clk) $display(q)，会跟 RTL 的q <= d（NBA 更新）竞争——你读到的可能是旧值 0，也可能是新值 1，全看 Active / NBA 的相对顺序。这是最典型的“读侧竞争”。
+
+program 块怎么解决的？看例6：
+
+*图**1**：例**6 program**在**Reactive**区域采样**——**读到**NBA**之后的稳态值*
+
+![](SV_AI_assets/image-0022.jpg)
+
+RTL 第 8 行q <= d，q在 NBA 才更新；program 第 12 行@(posedge clk)被触发后，代码在 Reactive 区域醒来——**此时本时间片的 Active****、Inactive****、NBA****已经全部跑完**；所以第 13 行$display(q)读到的，一定是 NBA 更新之后的稳态值q=1，不存在“读旧还是读新”的运气。
+
+*图**2**：**program**的**Reactive**采样波形**——**读侧不竞争，采到稳态**q=1*
+
+![](SV_AI_assets/image-0023.gif)
+
+图 2 里那个紫色的 Reactive 小窗口就是关键：q在 NBA（绿色窗口）更新，program 在 Reactive（紫色窗口）采样，两者错开了区域，所以采样值是确定的。§24.4 原文点明了这一点：
+
+*The program construct addresses this issue by scheduling its execution in the Reactive region, after all design events have been processed, including clocks driven by nonblocking assignments.*
+
+翻译：program 通过把执行调度到 Reactive 区域来解决这个问题——在所有 design 事件（包括非阻塞赋值驱动的时钟）都处理完之后。
+
+注意措辞：program 解决的是**“****采样时刻”**问题，它只解决**读侧**。别急着给 program 加戏，它解决不了的事，下一节马上就来。
+
+## 6.4 隔离的边界：三个program没解决（甚至更糟）的地方
+
+如果你以为 program 一出场竞争就没了，那你就掉进那个“被误解多年”的坑了。program 的隔离有三个明确的边界，而且 LRM 自己都承认。
+
+## 6.5 没有 clocking block 的 program，反而更容易竞争
+
+这是最反直觉的一点：官方一边说 program 提供 race-free，一边在 §24.3.2 白纸黑字地写：
+
+*However, it is possible to construct a program that contains no clocking blocks. Such programs are more prone to races when interacting with design code.*
+
+翻译：然而，完全可能构造一个不含 clocking block 的 program。这样的 program 与 design 代码交互时，**更容易产生竞争**。
+
+看到没有？“race-free”的前提**不是** program 本身，而是**clocking block**。上一篇我们花大篇幅证明：真正消除竞争的是 clocking block的 input #1step（Preponed 采样）和 output #0（Re-NBA 驱动）。program 只是把这个结果“顺便”承接了一下。没有 clocking block 的裸 program，读侧虽在 Reactive（采到稳态），但驱动侧、多信号交互侧照样竞争，甚至因为跨区域而更隐蔽。
+
+## 6.6 驱动侧：program 驱动引入跨区域 delta，design 要下一轮才响应
+
+读侧被隔离了，驱动侧呢？更糟。看例7（LRM §24.3.2 的原文例子）：
+
+*图**3**：例**7**（**LRM §24.3.2**原文例子）**program**里的连续赋值要等**Reactive**才执行*
+
+![](SV_AI_assets/image-0024.jpg)
+
+design 里assign dw1 = r（第 11 行）在 Active 区域执行；program 里assign pw2 = pw1（第 17 行）在 Reactive 区域执行；design 里always @(dw2)（第 13 行）要等**下一轮 Active**才响应。
+
+*图**4**：**program**驱动**→ design**要等下一轮**Active**才响应（多跑一轮调度循环）*
+
+![](SV_AI_assets/image-0025.gif)
+
+§24.3.2 的原话是：因为 program 里的 assign 要等到 Reactive 才执行，而它触发 design 的 always 之后，那个 always 要等到下一轮调度的 Active 才执行——**仿真器不得不把整个调度循环多转一圈**。
+
+这意味着：从 program里驱动一个 design 信号，design 的响应被推迟了一个“跨区域”的距离。你以为是这一拍打进去、这一拍生效，其实是这一拍打进去、**下一轮**才生效——而且这个“下一轮”是隐式的、不易察觉的。上一篇的正解“经 clocking block 用同步驱动<=（output #0 → Re-NBA）”，本质上就是在**显式地**管理这个时序，而不是让 program的 Reactive 位置来“碰巧”决定。
+
+## 6.7 多时钟域的竞争，program 也解决不了
+
+§24.4 紧接着又补了一刀：
+
+*It is important to understand that simply sampling input signals (or setting nonzero skews on clocking block inputs) does not eliminate the potential for races. Proper input sampling only addresses a single clocking block. With multiple clocks, the arbitrary order in which overlapping or simultaneous clocks are processed is still a potential source for races.*
+
+翻译：仅仅采样输入信号（或给clocking block 输入设置非零 skew）并不能消除竞争的潜在可能。正确的输入采样只解决**单个**clocking block 的问题。当有多个时钟时，重叠或同时到来的时钟被以任意顺序处理，依然是潜在的竞争来源。
+
+所以：program 的 Reactive 位置，解决不了跨时钟域的竞争。这不是 program 的错，而是它被寄予了它给不了的东西。
+
+## 6.8 program自带的“代价”：一堆限制+隐式$finish
+
+除了隔离不彻底，program还自带一堆限制，最要命的是“隐式 $finish”。§24.3 规定了 program 块的两条硬约束：
+
+*A program block may contain one or more initial or final procedures. It shall not contain always procedures, primitives, UDPs, or declarations or instances of modules, interfaces, or other programs.*
+
+翻译：program 块可以包含一个或多个 initial / final 过程，但**不能**包含 always 过程、primitive、UDP，也不能声明或实例化 module / interface / 其他 program。
+
+这就很别扭了：时钟生成要always #5 clk = ~clk，所以时钟只能放 module 里；你想在 program 里例化一个子环境，也不行。program 被锁死成一个“只能写 initial 的壳”。
+
+更狠的是隐式 $finish。§24.3 接着说：
+
+*When all initial procedures within a program have reached their end, that program shall immediately terminate all descendent threads of initial procedures within that program. If there is at least one initial procedure within at least one program block, the entire simulation shall terminate by means of an implicit call to the $finish system task immediately after all the threads and all their descendent threads originating from all initial procedures within all programs have ended.*
+
+翻译：当 program 里所有 initial 过程都结束时，这个 program 立即终止其所有后代线程……如果至少存在一个 program 块里有 initial 过程，那么**当所有这些线程都结束后，整个仿真会通过隐式调用****$finish****立即终止**。
+
+看例8：
+
+*图**5**：例**8 program**的**initial**跑完**→**隐式**$finish**，整个仿真被干掉*
+
+![](SV_AI_assets/image-0026.jpg)
+
+program 的 initial 在 t=10 跑完（第 14 行），于是整场仿真被隐式 $finish 干掉——module 里那个#100 $display（第 8 行）永远执行不到。**你连****“****仿真什么时候结束”****都说了不算，program****替你决定了。**
+
+## 6.9 为什么现代UVM不用program
+
+把这些拼起来，UVM 为什么弃用 program 就一目了然了。三条硬理由：
+
+**理由一：UVM****是 class-based****的，顶层本来就是 module****。** UVM 的 driver、monitor、scoreboard 全是class，run\_test()是从 module 的 initial 里启动的（例9，第 10 行）。上一篇我们已经点破：**UVM****组件代码跑在 module****的 Active****区域**。这不是“忘了用 program”，而是架构使然——class 和 program 没有半点绑定关系，硬塞进 program 反而被“不能 always、不能例化”的限制卡脖子。
+
+*图**6**：例**9**现代**UVM——class-based + module**顶层，没有**program*
+
+![](SV_AI_assets/image-0027.jpg)
+
+**理由二：隐式 $finish****与 UVM****的 objection / phase****机制直接冲突。** UVM 靠 objection（raise / drop）和 phase 机制精确控制“仿真何时结束”：所有 phase 的 objection 都 drop 了，才进入 check 阶段、才 end\_of\_test。可如果 UVM 跑在 program 里，program 的“initial 跑完就 $finish”会喧宾夺主——你还没 drop objection，仿真就被 $finish 了。这个冲突是致命的，也是很多老文档专门强调“别把 UVM 放进 program”的原因。
+
+**理由三：program****提供的唯一价值，clocking block****做得更好。**前面论证过，program 真正解决的只有“采样时刻”这一件事——让采样发生在 NBA 之后。但 clocking block 的 input #1step做得更好：它在**Preponed**区域采样，采到的是“上一个时隙末尾的稳态值”，比 program 的 Reactive 位置更靠前、更“干净”（不受本时隙任何活动影响），而且**不需要** program 的 Reactive 语义和那一堆限制。
+
+*图**7**：**clocking block**的**Preponed**采样**vs program**的**Reactive**采样*
+
+![](SV_AI_assets/image-0028.gif)
+
+所以结论是：program 是 SystemVerilog 早期（2005 前后）为“module-based testbench”设计的一个过渡性产物。它想解决“testbench 和 design 竞争”的问题，却只解决了采样这一半，解法还比 clocking block 差一截；同时它背上了“不能 always、隐式 $finish”等一堆包袱。到了 UVM 时代——class-based 架构 + clocking block 成熟——program 彻底失去了存在意义。
+
+## 6.10 总结
+
+这一篇把 program 块的“race-free”神话拆穿了。核心结论就这几条：
+
+1. program 的“race-free”是官方话术，真实边界是：**它只隔离了****“****采样（读）侧的竞争”**，靠的是把代码调度到 Reactive 区域（NBA 之后）。
+2. 它**不**隔离驱动侧——program 驱动会引入跨区域 delta，design 要下一轮 Active 才响应（§24.3.2）；**不**解决多时钟域竞争（§24.4）；而且**没有****clocking block****的裸 program****反而更容易竞争**（§24.3.2 原文）。
+3. program 自带硬约束：不能 always、不能例化 module / interface / program（§24.3），以及最坑的**隐式****$finish**——所有 initial 跑完，整个仿真立即结束。
+4. 现代 UVM 弃用 program 的三个硬理由：① class-based 架构顶层本就是 module；② 隐式 $finish 与 objection / phase 冲突；③ program 唯一的采样价值，被 clocking block 的 Preponed 采样（#1step）覆盖且反超。
+5. 一句话：**program****的“****竞争隔离”****是个半成品，它的核心功能早已被 clocking block****取代，还自带一堆坑。现代验证的正确姿势是 module + class-based UVM + clocking block****，program****可以彻底不用。**
+
+## 6.11 参考文献
+
+IEEE Std 1800-2017, IEEE Standard for SystemVerilog—Unified Hardware Design, Specification, and Verification Language. §24 Program block（§24.3 语法与约束、§24.3.1 调度语义、§24.3.2 无 clocking block 的端口交互、§24.4 Eliminating testbench races、§24.5 Blocking tasks）；§14 Clocking blocks。

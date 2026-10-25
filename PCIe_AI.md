@@ -219,6 +219,61 @@
 　　[18.8 读波形时，建议始终沿着因果链](#188-读波形时建议始终沿着因果链)  
 　　[18.9 总结](#189-总结)  
 [19. PCIe Host：从 CPU 请求到设备响应](#19-pcie-host从-cpu-请求到设备响应)  
+[20. PCIe 5.0：链路起不来、速率上不去、认不到卡，13个问题你卡在哪一环？](#20-pcie-50链路起不来速率上不去认不到卡13个问题你卡在哪一环)  
+　　[20.1 链路为什么一直进不了 L0？](#201-链路为什么一直进不了-l0)  
+　　[20.2 标称能到 PCIe 5.0，为什么实际是 16 GT/s、x8？](#202-标称能到-pcie-50为什么实际是-16-gtsx8)  
+　　[20.3 Equalization Complete 已经是 1，为什么速率还是上不去？](#203-equalization-complete-已经是-1为什么速率还是上不去)  
+　　[20.4 为什么链路在 L0 之后又掉了，或者 Recovery 反复出现？](#204-为什么链路在-l0-之后又掉了或者-recovery-反复出现)  
+　　[20.5 链路是 Up 的，为什么包在不停重传？](#205-链路是-up-的为什么包在不停重传)  
+　　[20.6 已经是 L0，系统里为什么没有这块卡？](#206-已经是-l0系统里为什么没有这块卡)  
+　　[20.7 设备名已经出现，为什么一访问它就失败？](#207-设备名已经出现为什么一访问它就失败)  
+　　[20.8 软件里有一座桥，主板上没有对应的芯片，这是故障吗？](#208-软件里有一座桥主板上没有对应的芯片这是故障吗)  
+　　[20.9 数据先写了，为什么设备读到的还是旧数据？](#209-数据先写了为什么设备读到的还是旧数据)  
+　　[20.10 链路是通的，为什么吞吐接近零？](#2010-链路是通的为什么吞吐接近零)  
+　　[20.11 没什么流量，访问为什么变慢，链路睡下去为什么又醒不来？](#2011-没什么流量访问为什么变慢链路睡下去为什么又醒不来)  
+　　[20.12 槽里有卡，为什么系统说没有设备？电源灯还在闪，能不能拔卡？](#2012-槽里有卡为什么系统说没有设备电源灯还在闪能不能拔卡)  
+　　[20.13 系统没有死机，为什么下游设备自己没了？](#2013-系统没有死机为什么下游设备自己没了)  
+[21. PCIe BAR 与 MMIO：Host 地址怎样落到设备窗口](#21-pcie-bar-与-mmiohost-地址怎样落到设备窗口)  
+　　[21.1 先分清 BAR 寄存器、窗口、base 和 offset](#211-先分清-bar-寄存器窗口base-和-offset)  
+　　[21.2 BAR 原值不能直接当成 base](#212-bar-原值不能直接当成-base)  
+　　[21.3 Memory Read 和 Memory Write 的完成方式不同](#213-memory-read-和-memory-write-的完成方式不同)  
+　　[21.4 byte enable 决定哪些字节真的被写入](#214-byte-enable-决定哪些字节真的被写入)  
+　　[21.5 软件访问还需要正确的映射和访问器](#215-软件访问还需要正确的映射和访问器)  
+　　[21.6 从一条预期日志检查地址与数据](#216-从一条预期日志检查地址与数据)  
+　　[21.7 UVM 环境该保存哪些状态](#217-uvm-环境该保存哪些状态)  
+　　[21.8 两个常见故障怎样拆开定位](#218-两个常见故障怎样拆开定位)  
+　　[21.9 几个容易混淆的边界](#219-几个容易混淆的边界)  
+[22. PCIe Enumeration：Host 怎样发现并配置 Device](#22-pcie-enumerationhost-怎样发现并配置-device)  
+　　[22.1 枚举到底要完成什么](#221-枚举到底要完成什么)  
+　　[22.2 BDF、配置空间地址和 BAR 地址不是一回事](#222-bdf配置空间地址和-bar-地址不是一回事)  
+　　[22.3 Capability 不是一张连续排满的固定表](#223-capability-不是一张连续排满的固定表)  
+　　[22.4 把一条预期日志读完整](#224-把一条预期日志读完整)  
+　　[22.5 在 UVM 环境里怎样观察这件事](#225-在-uvm-环境里怎样观察这件事)  
+　　[22.6 两个常见故障的定位](#226-两个常见故障的定位)  
+　　[22.7 几个常见误解](#227-几个常见误解)  
+[23. PCIe 如何让链路两端保持状态一致？从 Credit 与 ACK 看高速接口设计](#23-pcie-如何让链路两端保持状态一致从-credit-与-ack-看高速接口设计)  
+　　[23.1 链路两端的状态问题](#231-链路两端的状态问题)  
+　　[23.2 Credit：资源开放进度](#232-credit资源开放进度)  
+　　　　[23.2.1 Credit Limit 与 Credits Consumed](#2321-credit-limit-与-credits-consumed)  
+　　　　[23.2.2 协议状态和 FIFO 实时占用不是一回事](#2322-协议状态和-fifo-实时占用不是一回事)  
+　　　　[23.2.3 从 Frontier 看 Credit](#2323-从-frontier-看-credit)  
+　　[23.3 ACK：可靠接收进度](#233-ack可靠接收进度)  
+　　[23.4 瞬时结果与累计状态](#234-瞬时结果与累计状态)  
+　　[23.5 Credit 与 ACK 的共同模型](#235-credit-与-ack-的共同模型)  
+　　[23.6 协议演进中的状态设计](#236-协议演进中的状态设计)  
+　　[23.7 高速接口的状态同步思想](#237-高速接口的状态同步思想)  
+　　[23.8 References](#238-references)  
+　　　　[23.8.1 引用链接](#2381-引用链接)  
+[24. PCIe P2P 是怎么工作的？GPU、NPU、NVMe 之间的数据为什么可以直接传？](#24-pcie-p2p-是怎么工作的gpunpunvme-之间的数据为什么可以直接传)  
+　　[24.1 Host-Mediated 与 P2P 数据路径](#241-host-mediated-与-p2p-数据路径)  
+　　[24.2 Peer Memory 地址映射](#242-peer-memory-地址映射)  
+　　[24.3 PCIe Peer Routing](#243-pcie-peer-routing)  
+　　[24.4 拓扑与 P2P 可达性](#244-拓扑与-p2p-可达性)  
+　　[24.5 访问控制与软件协同](#245-访问控制与软件协同)  
+　　[24.6 P2P 性能边界](#246-p2p-性能边界)  
+　　[24.7 典型 P2P 应用场景](#247-典型-p2p-应用场景)  
+　　[24.8 P2P 系统架构要点](#248-p2p-系统架构要点)  
+　　[24.9 参考资料](#249-参考资料)  
 
 <!-- toc-end -->
 
@@ -5349,3 +5404,1319 @@ sequence 发出 read request 后，driver 可能已经 item\_done。scoreboard �
 实战观察
 
 Host 侧问题常被误认为“设备没有响应”。先区分 request 是否真的离开 Host、是否被设备接受、还是 response 在返回路径丢失。把这三段各自记一个 ID 和时间戳，能避免只凭最终 timeout 猜测根因。
+
+---
+
+# 20. PCIe 5.0：链路起不来、速率上不去、认不到卡，13个问题你卡在哪一环？
+
+> 来源：https://mp.weixin.qq.com/s/oRiHJb_T84vHu5vCePUWsw
+> 作者：处芯积律
+> update 2026/10/25 11 : 16
+> **已截图**
+
+PCIe 自下而上是 PL、DL、TL：链路训练和均衡，可靠传包，请求、完成、流控和排序。除此之外，还有枚举、低功耗、热插拔、错误上报和隔离。这 13 个问题就落在这些内容上。
+
+## 20.1 链路为什么一直进不了 L0？
+
+L0 是物理链路训练完成的状态。一直进不去，就是停在了半路。链路若停在 Detect，先看电源、PERST#、Refclk，以及 Receiver Detect 完成了没有。若停在 Polling，看 TS1/TS2 到了没有，字段稳不稳，Polarity 对不对，Symbol Lock 了没有。若停在 Configuration，或从这里往回退，看 Lane Number 对不对，Link Width 对不对，deskew 做完没有。链路没到 L0，先别看 TLP。
+
+## 20.2 标称能到 PCIe 5.0，为什么实际是 16 GT/s、x8？
+
+PCIe 5.0 这一代的最高速率是 32 GT/s。16 GT/s 是低一档，x8 是当前只用了 8 条 Lane。从 Link Capabilities 看设备宣称的速率和宽度，从 Link Status 看协商到的速率和宽度。训练可以降速、降宽，然后停在 L0，链路仍然通着。
+
+## 20.3 Equalization Complete 已经是 1，为什么速率还是上不去？
+
+均衡超时，也会把 Equalization Complete 置成 1。要同时看这一档速率的 Phase 3 Successful 是不是 1。失败后往往会降到更低的速率，不是停在这一档一直重试。走线比较长、要过连接器或背板时，再看 Retimer Equalization Extend 有没有把均衡时间拉长。错误计数还在涨，就不能因为 Equalization Complete 是 1 就当它成功了。
+
+## 20.4 为什么链路在 L0 之后又掉了，或者 Recovery 反复出现？
+
+出现 Framing Error、均衡没有成功，或正在切换速率时，都可能让链路进入 Recovery。切速率和做均衡也走 Recovery，看到它，先分清原因。链路在 L0 之后又掉了，优先怀疑误码变多、SKP 或 Elastic Buffer 异常，或 margin 不够。
+
+## 20.5 链路是 Up 的，为什么包在不停重传？
+
+这一条链路的两端靠 Sequence Number 和 LCRC 发现出错，发送端就按原来的顺序重传。NAK 还在来，包就会一直重传。ACK 变少，不一定是丢包。
+
+## 20.6 已经是 L0，系统里为什么没有这块卡？
+
+L0 只说明物理链路训练完成。数据链路层到了 DL\_Active，配置请求才到得了设备。还没到 DL\_Active 就去读配置空间，请求常常到不了设备，表现是 Completion Timeout，不要直接当成 Vendor ID 是FFFF。已经是 DL\_Active，却仍然看不到这块卡，看它所在的总线号，在不在桥的 Secondary Bus Number 到 Subordinate Bus Number 范围内。Vendor ID 若是FFFF，就是按当前的 BDF 没有找到设备。硬件上看，Completion Status 是 UR，软件把读数看成FFFF。设备还在、只是没准备好，Completion Status 是 CRS，不要当成FFFF。卡刚热插上，就算刚到 DL\_Active，也要等 100 毫秒，再读配置空间。
+
+## 20.7 设备名已经出现，为什么一访问它就失败？
+
+名字出现，只说明系统认出了这块设备。看 BAR 有没有分配好，沿途每一级桥的窗口有没有覆盖这段地址。Memory Space Enable 没开，设备可能不响应 Memory 访问。Bus Master Enable 没开，DMA 发不出去。
+
+## 20.8 软件里有一座桥，主板上没有对应的芯片，这是故障吗？
+
+Root Port 和 Switch Port 会枚举成 PCI-to-PCI Bridge，这本身不是主板上少了一颗芯片。软件靠总线号往下编出这棵树。线上仍然只是端口对着端口。树是这次枚举写出来的。
+
+## 20.9 数据先写了，为什么设备读到的还是旧数据？
+
+Posted Write 没有 Completion。请求离开发送端，不表示设备已经接受。Doorbell 若跑到数据写请求的前面，设备会提前去取，取到的仍是旧数据。Doorbell 之前的那些数据写请求，ordering 不能乱。
+
+## 20.10 链路是通的，为什么吞吐接近零？
+
+发送端要先拿到接收端分配的 credits。Header Credits 够、Data Credits 不够时，带数据的包会停住。看接收端有没有用 UpdateFC 更新 credits。
+
+## 20.11 没什么流量，访问为什么变慢，链路睡下去为什么又醒不来？
+
+设备还可以停在 D0，空闲链路也可以自己进 ASPM。睡得越深，醒来往往越慢，访问也就跟着变慢。链路醒不来，先看 CLKREQ#、Refclk，再看有没有回到 L0。系统醒不来，再看 PME Enable。
+
+## 20.12 槽里有卡，为什么系统说没有设备？电源灯还在闪，能不能拔卡？
+
+Presence Detect 有效，只说明卡插上了，不说明链路已经能通信。Power Indicator 还在闪，先别拔卡。它表示正在上电或下电，也可能是热插拔命令还没处理完。按下 Attention Button，只是发出一次请求，不是立刻断电。卡要是被人直接抽走，属于 Surprise Removal。平台若开了 DPC，可以用它把下面这一段链路隔离开。
+
+## 20.13 系统没有死机，为什么下游设备自己没了？
+
+下游端口触发 DPC 时，会先把自己下面这一段链路隔离开。错误类型和 Header Log 可以留在 AER 里。某类错误被 Mask 之后，不再上报，也不再记 Header Log，状态位仍可能是 1。先看为什么触发 DPC，再决定重新训练链路，还是复位。
+
+各问题对应哪一章
+
+![](PCIe_AI_assets/image-0134.png)
+
+PCIe 5.0 系统课程已全部上线【yueanic.com-IC 课程】，支持试听！
+
+感兴趣的欢迎添加管理员微信咨询
+
+![](PCIe_AI_assets/image-0135.jpg)
+
+---
+
+# 21. PCIe BAR 与 MMIO：Host 地址怎样落到设备窗口
+
+> 来源：https://mp.weixin.qq.com/s/g3Flg5tjpSXacIVKlH9XGA
+> 作者：周漾
+> update 2026/10/25 11 : 41
+> **已截图**
+
+设备已经枚举成功，Vendor ID（厂商标识）也能读到，为什么访问某个设备地址仍然 timeout，等不到预期结果？还有一种更隐蔽的情况：访问看起来完成了，数据却落进了错误的寄存器。要区分这些问题，不能只盯着最后一个返回值，还要把地址从软件一直追到设备内部。
+
+BAR 是 Base Address Register，位于 Function 的配置空间中，用来描述设备需要映射的地址窗口。Function 是 PCIe 中可独立寻址的一份功能。MMIO 是 Memory-Mapped I/O，软件通过内存地址访问设备寄存器或设备内存。Host 指 CPU、内存和系统软件所在的一侧；Endpoint 是提供具体功能的设备。
+
+[PCIe Function 层级详解](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247483692&idx=1&sn=626b4304ee7e589cacb9ec7e6acf0673&scene=21#wechat_redirect)
+
+[PCIe 设备拓扑结构详解](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247483692&idx=2&sn=b4fb37edb956e3c4b1152ee540070759&scene=21#wechat_redirect)
+
+[[PCIE] BAR 基本概念详解：地址空间是怎么被"要"到、又是怎么被"用"起来的](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247484038&idx=1&sn=bb7372f1bc1dcd9ff297dc1a4848c775&scene=21#wechat_redirect)
+
+这篇的主例是一个普通的 32-bit、不可预取 Memory BAR：它的 PCI 总线地址 base 为 0x90000000，size 为 0x1000，也就是 4 KiB。文中的地址、数据和日志都用于说明机制，不对应真实设备，也不是对运行中设备执行寄存器改写的操作指南。
+
+## 21.1 先分清 BAR 寄存器、窗口、base 和 offset
+
+BAR register 本身很小，普通 BAR 槽只占一个 32-bit dword；dword 就是 4 byte。它描述的窗口却可能有几 KiB、几 MiB，甚至更大。BAR 不是把这些设备寄存器全部装进一个配置寄存器里，而是让系统知道怎样为它们安排地址。
+
+base 是窗口的起始地址，size 是窗口大小，offset 是某个访问距离窗口起点的偏移。对当前例子，PCI 地址 0x90000020 命中窗口后，得到 offset = 0x90000020 - 0x90000000 = 0x20。设备再根据 offset 选择寄存器或内存位置。
+
+这里还有一个容易跳过的环节：CPU 侧地址不一定就是 PCI 总线地址。操作系统先为 driver（设备驱动）建立可用的设备资源映射。CPU 的访问经过 Host bridge 时，可能再做一次地址转换。Host bridge 是连接 CPU 地址空间与 PCIe 访问路径的桥。
+
+对典型的 MMIO 映射，driver 通过 CPU virtual address（虚拟地址）发起访问，CPU 的 MMU（内存管理单元）把它转换成 CPU physical address（物理地址）。Host bridge 再按平台规则把 CPU 物理地址转换成 PCI 总线地址，这是两层不同的转换。Linux 的 \_\_iomem 映射值在某些平台上也可能是特殊 I/O token，而非可直接解引用的普通虚拟地址，因此可移植代码仍须使用对应的 I/O 访问器。
+
+PCIe 链路上传输的是 TLP，即 Transaction Layer Packet。Endpoint 收到访问后执行 decode，也就是地址译码，判断访问属于哪个窗口。图 1 先展示这条路径中的地址变化，读写的完成规则在后文展开。
+
+下面刻意使用一个非恒等映射的例子。CPU 物理地址从 0xA0000000 开始的窗口，被 Host bridge 映射到从 0x90000000 开始的 PCI 总线地址窗口。软件使用的映射指针是另一层概念，不能直接把这两个地址强制转换成普通指针使用。
+
+![](PCIe_AI_assets/image-0136.png)
+
+图 1：CPU 物理地址 0xA0000020 在此例中转换为 PCI 地址 0x90000020，再由 BAR decode 得到 offset 0x20。有的平台采用恒等映射，但不能把这种特例写成所有平台的规则。
+
+配置空间访问与 MMIO 也要分开。普通 Endpoint 的 BAR0 配置寄存器通常在 configuration offset 0x10；读它是在查询或检查地址配置。访问 BAR0 窗口里的 offset 0x10，则是在访问设备定义的另一个位置。两个 offset 恰好相同，不代表它们是同一个寄存器。
+
+## 21.2 BAR 原值不能直接当成 base
+
+Memory BAR 的低 4 bit 含有属性，不属于地址。bit 0 区分 Memory 与 I/O：为 0 表示 Memory BAR，为 1 表示 I/O BAR。对 Memory BAR，掩码 0x06 取出类型字段，值 0x00 表示常见的 32-bit BAR，值 0x04 表示 64-bit BAR；掩码 0x08 对应 prefetchable 属性。
+
+prefetchable 表示这段 Memory Space 适合预取，读取不能像读清除寄存器那样产生副作用。它影响桥和软件怎样处理资源，却不是“可以把任意设备寄存器当普通 RAM 缓存”的许可。CPU 映射方式、访问宽度与具体的预取行为，还要由操作系统和设备接口约定共同决定。
+
+与 Memory BAR 不同，I/O BAR 使用独立的 I/O 地址空间；Expansion ROM BAR 描述设备扩展 ROM 的映射，ROM enable 是它的使能位。图表里的 MSE 是 Memory Space Enable，用于使能 Memory Space 响应；RW 则表示普通可读写存储。这些对象不能共用一套不区分类型的掩码与数据模型。
+
+![](PCIe_AI_assets/image-0137.png)
+
+表图 1：Memory BAR、I/O BAR 和 Expansion ROM BAR 使用不同的地址掩码。表中掩码用于提取地址字段，不代表这些地址位在每个设备里都可写。
+
+单独看一个带 prefetchable 属性的 32-bit 例子：Memory BAR 原值为 0x90000008 时，base 是 0x90000000，不是 0x90000008。最低的 0x08 是属性标志，不能参与 offset 相减。
+
+64-bit BAR 占用两个相邻的 dword 槽。低 dword 保存属性和低地址部分，高 dword 保存高地址部分。假设低 dword 为 0x9000000C，高 dword 为 0x00000002，屏蔽低端属性后组合，base 为 0x0000000290000000。后一槽属于这个 BAR 的高半部，不能再当成另一个独立 BAR。
+
+![](PCIe_AI_assets/image-0138.png)
+
+代码图 1：mem\_base 只处理这里的普通 32-bit 与 64-bit Memory BAR。I/O BAR、已废弃或不支持的类型应进入其他分支；64-bit 类型缺少高 dword 时直接失败，不能悄悄补零。
+
+四个代码图使用 Python 表达验证模型里的数值规则，不执行硬件访问，也不是 UVM（通用验证方法学）的标准 API。输入按整数处理；assert 用来突出前置条件。试算时不要启用关闭断言的 -O 选项，实际工具应使用不会被优化选项移除的显式错误检查。位移量和计数使用十进制，地址、寄存器值和掩码使用带 0x 的十六进制。
+
+64-bit BAR 描述的是地址宽度，不是每次访问的数据宽度。一个放在 4 GiB 以上的 BAR，里面完全可以只有 32-bit 控制寄存器。也不能因为寄存器宽 64 bit，就默认 CPU 的一次访问或两次 32-bit 访问具有相同的原子性。
+
+三、size 从哪里来，为什么 base 必须对齐
+
+size 不是 BAR 原值里的一个普通“长度字段”。传统 size probe 会在受控初始化阶段关闭相关地址译码，保存原 BAR，写入探测值，读回硬件实现的 mask，再恢复原值。系统根据资源需求分配 base，最后检查实际读回结果。探测、地址分配和正常 MMIO 是三个不同阶段。
+
+对已确认实现的普通 32-bit Memory BAR，若探测得到地址 mask 0xFFFFF000，按 32 bit 宽度取反加一，得到 size 0x00001000。这个公式不能不分类型地套给 I/O BAR、ROM BAR、64-bit BAR 或未实现的槽位。64-bit BAR 要把高低部分作为同一个资源处理；错误退出也要恢复已经改过的状态。
+
+不能对正在使用的设备直接写全 1 来查询大小。改写期间可能有 Host MMIO、设备 DMA 或中断活动，临时 base 会改变访问含义。这里的 DMA 指设备主动访问系统内存。真正的资源调整需要 driver、操作系统和设备状态共同配合，而不只是修改一个寄存器。
+
+传统 BAR 窗口的大小按 2 的幂对齐。size 为 0x1000 时，base 的低 12 bit 应为 0。硬件通常不会保存任意写入的低地址位，因此“软件写了一个不对齐的数”不等于设备就建立了那个不对齐窗口；检查时应依据合法配置与实际读回值。
+
+![](PCIe_AI_assets/image-0139.png)
+
+代码图 2：window\_end 返回不包含在窗口内的右端点，也就是 exclusive end。它是 64-bit 地址域中的通用数值检查，不替代设备的最小窗口约束或 32-bit BAR 的地址上限检查。
+
+本例得到区间 [0x90000000, 0x90001000)。左端点包含在窗口里，右端点不包含；最后一个 byte 的地址是 0x90000FFF。这样写，窗口大小就是右端减左端，判断相邻窗口也比较直接。
+
+两个窗口 [a, b) 与 [c, d) 重叠的条件是 a < d 且 c < b。一个窗口在 0x90001000 结束，另一个恰好从该地址开始，是相邻而不是重叠。检查应在同一个可路由的地址域内进行；不同地址域中的相同数字，不能直接认定为冲突。
+
+还要防止加法回绕。在固定宽度语言里，base + size 超出可表示范围后可能变回小数。Python 整数会继续增长，因此例子显式检查上限。窗口恰好覆盖到最高合法 byte 时，exclusive end 可以等于 0x10000000000000000；这个数只是数学上的右端点，不是可以发出的 64-bit 地址。
+
+四、命中起始地址，不等于整个访问都在窗口里
+
+一次读写有起始地址，也有访问范围。判断某笔操作能否落入窗口时，至少要知道 base、size、访问地址、长度以及有效的译码状态。MSE 位于 Command 寄存器中，掩码是 0x0002；它控制此处 Endpoint 是否响应相应的 Memory Space 访问。图中的 MSE = 0x1 表示该位已置位，不是说整个 Command 寄存器等于 0x0001。
+
+完整协议检查还会用到 Length 和 byte enable。Length 编码请求的 dword 数，byte enable 指明首尾 dword 中哪些 byte 有效。窗口图只检查地址范围，不包含这些规则的全部细节。
+
+![](PCIe_AI_assets/image-0140.png)
+
+图 2：先检查使能和窗口，再检查整个访问范围。正常配置应避免一次地址匹配到多个相互冲突的窗口。图中只展示地址判断，不能代替完整的协议合法性检查。
+
+对 size 为 0x1000 的主例，首个对齐 dword 从 0x90000000 开始，最后一个完整 dword 从 0x90000FFC 开始。访问 0x90001000 已经越界。所谓“测试末地址”，要说明测试的是最后一个 byte，还是最后一个合法对齐的寄存器访问，不能混在一起。
+
+![](PCIe_AI_assets/image-0141.png)
+
+代码图 3：span\_offset 复用代码图 2 的 window\_end。命中时返回 offset；MSE 关闭或范围不满足条件时返回 None。这是模型中的判定结果，不是链路上返回的响应状态。
+
+输入 base 0x90000000、size 0x1000、地址 0x90000020、长度 4 byte 且 MSE 开启，得到 0x20。将 MSE 关闭，结果变为 None，但不能据此凭空断言软件一定读到全 1，或链路一定出现某一种响应。
+
+再看一个单独的小窗口例子：base 仍为 0x90000000，size 改为 0x100。从 0x900000FC 访问 8 byte，起点在窗口内，后半段却越过了 0x90000100。只检查 addr >= base 和 addr < end 会漏掉它；完整范围检查会拒绝它。
+
+PCIe Memory Request 还有独立的长度、byte enable 和 4 KiB 边界规则。发起访问的 Requester 必须把跨 4 KiB 的操作拆成合法请求，不能把一笔跨页 TLP 当成普通的 BAR 边界用例。模型中的 nbytes 表示要检查的连续访问跨度，不是直接复制 TLP Length 字段；负责观测接口事件的 monitor 还要依据 dword 数和有效字节解释请求。
+
+## 21.3 Memory Read 和 Memory Write 的完成方式不同
+
+Memory Read，常写作 MRd，是 non-posted request，发起方需要等待 Completion，也就是返回处理结果的完成包。成功的普通读返回带数据的 CplD。较大的读可能分成多份 Completion，不能收到第一份就提前结束整笔请求。
+
+Memory Write，常写作 MWr，是 posted request。它本身不返回一份对应的 Transaction Layer Completion。Host 发出一笔 MWr 后看不到 Cpl，是正常语义，不能直接报告“写请求 timeout”。数据链路层的 ACK 用于链路传输确认，流控 credit 反映可用接收缓冲资源；两者都不等于设备内部已经执行完这次写入触发的任务。
+
+SC 是 Successful Completion，表示成功完成。UR 是 Unsupported Request，CA 是 Completer Abort；它们是收到响应后的状态，不等于等待超时。Timeout 则表示在允许时间内没有拿到期望的完成证据。对读请求，先判断状态和数据是否完整，再比较内容。
+
+![](PCIe_AI_assets/image-0142.png)
+
+图 3：各面板内时间从上往下，竖向虚线是参与方的 lifeline（生命线），横向箭头是请求或返回。MRd 的返回路径与 MWr 的处理不同。后续读回是另一笔请求，不是补发一份“写 Completion”；它也不能自动证明设备的内部计算或 DMA 已完成。
+
+Memory Request 按地址路由，不像 Configuration Request 那样用目标 BDF 选择配置 Function。BDF 是 Bus、Device、Function 的组合。Memory TLP 中的 Requester ID 标识请求来源，不是目标设备的 BDF。验证日志里可以保存预期目标 BDF，但那个信息通常来自资源映射和测试上下文，不能误当成 Memory Request 携带的目标字段。
+
+Endpoint 的 BME，也就是 Bus Master Enable，掩码为 0x0004，控制它主动发起相关 Memory/I/O 请求的权限。Host 访问 Endpoint 的普通 MMIO，不需要为了“让设备被访问”就打开 Endpoint BME。MSE 与 BME 不能互相替代。
+
+## 21.4 byte enable 决定哪些字节真的被写入
+
+byte enable 是按字节给出的有效标记。对一笔单 dword Memory Write，First DW Byte Enable 的四个位对应四条 byte lane。以低地址对应最低有效 byte 的布局为例，lane 0 对应 bits 7:0，lane 3 对应 bits 31:24。
+
+假设一个允许按字节更新的普通 RW 寄存器，原值为 0x11223344，写入 data 为 0xAABBCCDD，First BE 为 0x5。这表示 lane 0 和 lane 2 有效，因此只把 0x44 改成 0xDD、把 0x22 改成 0xBB，结果是 0x11BB33DD。
+
+![](PCIe_AI_assets/image-0143.png)
+
+代码图 4：merge32 只示范普通 RW 存储的合并规则。BE 为 0xF 时更新全部四个 byte；BE 为 0x0 时，这个数值合并函数保持原值。后一结果不代表零长度或特殊 BE 事务的全部 PCIe 语义。
+
+在这里的单 dword Memory Request 中，Last DW Byte Enable 应为 0x0，有效字节由 First DW Byte Enable 表示。不能把“最后一个 dword”的直觉直接套给一笔只有一个 dword 的请求。多 dword 请求还要区分首尾 dword 与中间 dword，并检查允许的 BE 组合；上面的四位合并函数不是完整的 TLP 解码器。
+
+更重要的是，并非所有设备寄存器都是普通 RW。W1C 表示写 1 清除，read-clear 表示读出后清除，doorbell 通常用于通知设备处理新工作。它们都不能直接套用“旧值与新值按 byte 拼接”的存储模型。先应用有效字节，再按寄存器定义计算副作用，才可能得到正确预期。
+
+## 21.5 软件访问还需要正确的映射和访问器
+
+在 Linux driver 中，通常先取得操作系统管理的 PCI resource，也就是已分配给设备的地址资源，再申请或使用相应的映射接口，例如 pci\_iomap()。得到的 I/O 映射不是普通堆内存；访问时使用与映射类型匹配的 ioread32()、iowrite32()，或对应 MMIO 映射上的 readl()、writel() 等接口。
+
+这些接口处理的不只是语法。它们还关系到访问宽度、字节序和平台规定的顺序。直接把 BAR 原值转换为 C 指针、使用普通 memcpy() 访问寄存器，或只加一个 volatile，都不能替代正确的 I/O 映射与访问规则。公开的 Linux 设备 I/O 文档详细说明了这些差别。
+
+还要区分“CPU 已经发出写入”和“posted write 已经到达设备”。在需要确认写已到达的场景，常见方法是按平台和设备规定，从同一个设备的安全位置读回，利用适用的顺序规则完成 flush。flush 在这里指推动并确认此前相关写入到达，不是清空寄存器内容。
+
+读回位置必须可读且没有不希望触发的副作用，设备也必须仍然可访问。普通 memory barrier（内存屏障）约束某些操作的先后，不应被笼统描述为“必然等到 PCIe posted write 执行完”。涉及允许放宽部分顺序约束的 Relaxed Ordering、不同请求路径或设备 reset（复位）时，还要重新检查这些保证的适用条件。
+
+即便 readback 已经返回，也通常只证明相应访问顺序和到达条件成立。若之前写的是一个启动任务的 doorbell，任务是否结束仍要看设备定义的状态、队列结果或中断，不能靠“读回成功”推断所有内部工作完成。
+
+八、重配置时，地址规则不能处于半更新状态
+
+BAR reprogram 是修改 base；Resizable BAR 则允许在设备声明支持的若干 size 中选择。两者都可能影响地址分配，但不是同一个操作。普通 BAR 的任意低地址位写入，不会让设备随意长出一个新的窗口大小。
+
+重配置前，应确认软件对设备和资源有控制权，停止新的相关访问，让旧请求按既定规则完成，并处理仍在途中的 posted writes。单看“等待 Completion 的读请求数量为 0”并不足以证明 posted writes 已排空。DMA 和中断活动是否需要停止，也由当前设备状态和配置流程决定。
+
+图中 outstanding reads 指已发出但尚未完成的读，idle 指设备处于流程要求的空闲状态。恢复后的 smoke 检查，是少量、有超时边界且不会触发危险副作用的基本访问，用来确认新路径可用，不代表完整回归已经通过。DV 是 Design Verification，即设计验证。
+
+![](PCIe_AI_assets/image-0144.png)
+
+图 4：关闭相关译码后，再完成资源、BAR 与模型状态的更新；确认配置事务和读回结果后才恢复访问。失败时进入受控恢复，不带着半更新状态继续发送 traffic。
+
+64-bit BAR 的高低 dword 不是通过两次配置写就变成原子更新。实际顺序遵循平台与设备约束，验证环境也应覆盖写入中途失败的情况。不能在低半部已经改变、高半部仍是旧值时，继续把组合出的临时地址当正常窗口测试。
+
+Resizable BAR 要先确认 capability（配置空间中的能力结构）里支持的选择，再协调新的 size、base、操作系统资源、Host 地址转换、沿途桥窗口和设备状态。原有软件映射也可能需要重建。即使设备能选择更大窗口，系统也未必有合适的连续地址资源；资源分配失败不能被当成成功 resize。
+
+下面的重配置例子只改变 base，不改变 size。所有标为 PCI 的地址都属于 PCI 总线地址域：旧 base 为 0x90000000，新 base 为 0x91000000，size 保持 0x1000。它与图 1 的 CPU 地址转换例子是两个不同的观察角度。
+
+模型用 epoch 记录配置版本，用于区分切换前后的状态。它只是验证模型的编号，不是 PCIe TLP 自带的字段。
+
+![](PCIe_AI_assets/image-0145.png)
+
+输出图 1：旧地址不再命中这个 BAR，新地址仍对应相同的内部 offset。每个 PASS 都应有对应证据，例如成功的配置 Completion、实际读回值或设备侧状态，而不只是 sequence 已经执行到那一行。
+
+“旧地址失效”也需要限定对象：它不再命中这个已移动的 BAR。若系统后来把旧地址分配给另一资源，就要按新的系统映射判断，不能要求所有旧地址访问都必须返回 UR。
+
+## 21.6 从一条预期日志检查地址与数据
+
+下面是假设性的验证日志，不是一次真实硬件运行记录。例子中的 RW 寄存器位于 BAR0 内 offset 0x20，支持单 dword 的 byte enable 写入，没有 W1C 或读清除副作用。初值、写入值和读回值都由这个假设确定。pending 表示仍在等待处理结果，日志中的 read\_pending 专门统计尚未完成的读。
+
+![](PCIe_AI_assets/image-0146.png)
+
+输出图 2：同一笔访问同时保留 CPU 物理地址、PCI 地址、BAR index（槽位编号）和 offset。MWr 不等待 Cpl，后续 MRd 才检查 CplD 和读数据。CMD16 是 16-bit Command 寄存器值，MSE 和 BME 则分别显示两个使能位的状态。
+
+如果看到 offset 为 0x20、读回值为 0x11BB33DD，说明这个例子里的地址选择和部分写结果都符合预期。如果只检查读回值，不检查实际 BAR index 和 offset，两个恰好存着相同数据的寄存器就可能掩盖路由错误。
+
+日志里的 read\_pending=0 只表示被跟踪的读请求都已结束。它既不代表所有 posted writes 都已到达，也不代表设备已 idle。正确的完成判据应当明确：在等哪一种事件，由哪里观察，超时后如何退出。
+
+## 21.7 UVM 环境该保存哪些状态
+
+在 UVM 环境中，DUT 是被验证的设计。sequence 组织配置与访问，driver 发出请求，monitor 记录接口上的真实事件，scoreboard 根据预期规则检查结果。这里的 driver 是验证组件，不是第七节的操作系统设备驱动。寄存器模型里的 mirror 是镜像状态，不等于刚刚从硬件前门读回的值；前门访问指通过正常总线接口访问寄存器。
+
+为每个窗口维护 base、size、BAR 类型、MSE、所属 Function 和配置版本，是一个实用的起点。还应区分普通可读写区域与存在特殊语义的子区域，避免把中断表、保留洞或带副作用的寄存器全部当作普通内存。
+
+每次观察到请求时，记录用于该请求的有效配置快照，而不是只在 test 开头缓存一次 base。快照应对应模型选定的协议观察点。发生读返回时，用请求保存的地址、长度和当时的配置计算预期，不能拿刚刚更新的新 base 去解释一笔旧请求。
+
+正常重配置仍然应该先排空相关旧事务。快照是为了保留正确的观测上下文，不是允许 traffic 穿过非法的半更新状态。reset 或错误注入打断操作时，应明确哪些请求已经失效、哪些响应仍需处理，以及何时可以复用 Tag。
+
+Tag 是 Requester 给未完成请求分配的关联标记。对多笔 outstanding，也就是已发出但未完成的读，scoreboard 可以按 Requester ID 与 Tag 维护 pending 表，同时保存期望长度、地址和配置快照。较大的读还要累计分段返回，检查重复、缺失和状态错误。
+
+Posted write 不应放进“等一份写 Completion”的表里。它可以有设备侧观察或效果检查，但必须采用对应的完成条件。把读写都塞进同一个待 Cpl 计数器，会在完全正常的 Memory Write 上制造 timeout。
+
+![](PCIe_AI_assets/image-0147.png)
+
+表图 2：观察点需要同时覆盖配置、地址、协议和寄存器语义。coverage（覆盖率）命中只是说明某种情况出现过，不能替代对应的正确性比较。
+
+正向用例至少覆盖每个已实现 BAR 的合法首地址、最后一个合法对齐访问、不同数据与有效字节。负向用例包括 MSE 关闭、未分配地址、重复窗口、错配 Completion、错误状态和非法请求注入。对非法 TLP，按对应协议错误规则检查；不要把它们和正常的未命中访问混成同一种预期。
+
+普通 Endpoint 的多个 BAR、多个 Function 的资源，以及桥后的分支窗口，都要在一致的地址域内检查。只有故意构造的负向配置才允许违反正常分配约束；此时检查目标是错误如何暴露和退出，而不是让模型替硬件选择一个“看起来合理”的目标。
+
+## 21.8 两个常见故障怎样拆开定位
+
+例子一：软件读 BAR 正常，MMIO 却没有读响应。
+
+先确认软件拿到的是哪个 resource、用什么方式映射，再看 Host 侧是否真的发出了对应访问。如果没有发出 PCIe TLP，问题可能在软件映射、平台路径或前置状态；此时盯着 Endpoint 的 Completion 逻辑没有帮助。
+
+如果 TLP 已经发出，对照图 1 检查它携带的是转换后的 PCI 地址，还是误把 CPU 物理地址直接拿来使用。再检查沿途桥窗口、Endpoint 的 MSE、BAR 实际读回值及整个访问跨度。若收到 UR 或 CA，按状态继续定位；若完全没有匹配 Completion，再检查返回路径、Requester/Tag 关联和超时边界。
+
+例子二：full write 正常，partial write 读回不一致。
+
+先看接收端观察到的 byte enable，而不是只看 sequence 里设置了什么。然后确认 byte lane 与地址、数据位的对应关系。对本例 0x5，预期更新 lane 0 和 lane 2；若模型直接把整个 dword 替换成 0xAABBCCDD，错误就出在参考模型，而不是设备漏写了两个 byte。
+
+若合并规则正确，再查目标是不是普通 RW 寄存器、访问宽度是否受支持、是否存在 W1C 或读清除副作用。最后检查 scoreboard 用的是不是正确配置版本。不要因为“差了两个 byte”，就立即认定是 PCIe 数据通路损坏。
+
+![](PCIe_AI_assets/image-0148.png)
+
+图 5：先区分没有请求、地址不对、窗口不匹配、响应异常和数据语义错误。对 posted write，缺少 Cpl 本来就不是故障证据。
+
+## 21.9 几个容易混淆的边界
+
+BAR 写入成功，MMIO 就一定成功吗？不一定。还要确认资源分配、CPU 到 PCI 的地址转换、桥窗口、MSE、访问范围以及设备当前状态。
+
+BAR 窗口很大，是否说明设备内部有同样大的连续 RAM？不是。窗口可以包含稀疏寄存器、保留区域和不同语义的子区域。命中 BAR 只是到达该窗口，offset 是否被实现还要另查。
+
+Expansion ROM BAR 能否用普通 Memory BAR 的函数处理？不能直接处理。它有独立的地址掩码与 ROM enable，读取还受相应的 Memory Space 译码条件约束。ROM 的写入行为也不能按普通 RW 内存建模。其字段可对照公开的 Linux PCI 寄存器定义。
+
+把 MSE 关闭以后，配置空间还能读吗？普通配置访问不依赖 Endpoint Memory BAR 的 MSE。这也是故障时可以先核对 Command 和 BAR 配置的原因；当然，链路、reset 和配置访问路径本身仍须满足条件。
+
+读回能证明此前 doorbell 对应的任务完成吗？不能一概而论。写到达、寄存器生效和内部任务完成是不同阶段，应按设备定义分别确认。
+
+重配置后只更新 scoreboard 就够了吗？不够。软件资源、映射、桥转发、设备译码和验证模型必须围绕同一个有效配置达成一致，模型的“期望值正确”不能替代真实路径的检查。
+
+面试问答
+
+问题 1：CPU 访问物理地址 0xA0000020，为什么设备最终看到的 offset 可以是 0x20，而不是 0x10000020？
+
+参考答案：先确认参与相减的地址属于同一个地址域。本文的 Host bridge 把 CPU 物理窗口 base 0xA0000000 映射到 PCI 总线窗口 base 0x90000000，因此访问变成 PCI 地址 0x90000020。Endpoint 再减去 BAR base 0x90000000，得到 offset 0x20。不能直接用 CPU 物理地址减 PCI BAR base；driver 使用的虚拟地址或 I/O 映射 token 又是另一层概念，仍须通过正确的映射与访问器使用。
+
+问题 2：64-bit BAR 的低 dword 为 0x9000000C，高 dword 为 0x00000002，base 是多少？是否只能做 64-bit 数据访问？
+
+参考答案：低 dword 的 0x04 表示 64-bit 类型，0x08 表示 prefetchable，最低四位不能当地址。屏蔽属性并拼接高 dword 后，base 为 0x0000000290000000。这两个相邻槽共同描述一个 BAR，不是两个独立窗口。64-bit 指地址宽度，不限定寄存器访问宽度；窗口内部完全可以有 32-bit 寄存器。实际访问宽度和原子性由设备接口定义，不能从 BAR 类型推断。
+
+问题 3：BAR base 为 0x90000000、size 为 0x100，从 0x900000FC 连续访问 8 byte，起点命中就足够了吗？
+
+参考答案：不够。窗口是 [0x90000000, 0x90000100)，这次访问的结束位置为 0x90000104，后四个 byte 已越界。范围模型必须检查整个访问跨度，而不是只比较起始地址；命中后还要检查 MSE、窗口是否冲突以及目标 offset 的实际语义。这个例子只说明范围判断，真实 TLP 还要独立检查 Length、byte enable 和 4 KiB 边界规则。范围失败也不等于所有平台都必须返回同一种错误响应。
+
+小结
+
+BAR 描述一段设备资源怎样放进 PCI 地址空间，MMIO 则把具体读写送到这段资源。正确定位一次访问，需要知道它处于哪个地址域、命中哪个窗口、整个访问范围是否有效，以及最终对应哪个 offset。
+
+验证也要沿这条关系检查：先确认配置与路由，再确认读写的协议完成方式，最后按 byte enable 和寄存器语义解释数据。Memory Write 没有对应 Cpl，64-bit BAR 不等于 64-bit 数据访问，配置快照也不能替代安全重配置流程。把这些边界分清，timeout 和 data mismatch 才能被定位到具体原因。
+
+---
+
+# 22. PCIe Enumeration：Host 怎样发现并配置 Device
+
+> 来源：https://mp.weixin.qq.com/s/LFXDnS5TDw2IzqIOP0y9Lg
+> 作者：周漾
+> update 2026/10/25 11 : 43
+
+一块 PCIe Device 接上系统，链路已经建立，为什么软件仍然不能直接访问它？
+
+因为“链路能传包”和“软件知道这个设备是谁、用哪个地址访问”是两件事。
+
+Enumeration 就是枚举：Host 发现可访问的 Function，读取身份与能力，建立设备拓扑，并为设备分配可用资源。
+
+[PCIe Host：从 CPU 请求到设备响应](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247485142&idx=1&sn=1c052a27ab37670d389ecc1d6805a86d&scene=21#wechat_redirect)
+
+这篇从一次普通 Endpoint 的枚举讲起，走到一笔安全的 MMIO 读成功。MMIO 是用内存地址访问设备寄存器或设备窗口。
+
+## 22.1 枚举到底要完成什么
+
+枚举通常由固件、操作系统的 PCI 子系统或两者协作完成。系统可能沿用固件已经分配的资源，也可能重新分配。它不是设备 driver 独自承担的一段固定脚本。
+
+可以把过程分成三层。第一层是发现：这个位置有没有 Function，它是什么设备。第二层是资源配置：设备需要多大的地址窗口，系统有没有地方分配，沿途桥能不能转发。第三层是功能启用：按当前用途打开必要的访问权限，再由 driver 完成设备自己的初始化。
+
+开始前，相关电源、时钟、reset 和链路必须满足配置访问条件。链路建立只是前提，不表示设备内部已经完成初始化；后面还可能遇到要求重试的配置响应。
+
+先认识后文会用到的几个名字。BDF 是 Bus、Device、Function 的组合，用于选择目标 Function。Vendor ID 是厂商身份字段。配置头 Header 是配置空间开头的标准布局。BAR 是 Base Address Register，用于描述设备的地址窗口。Capability 是配置空间里描述某项能力的结构，例如 PCIe 能力或中断能力。
+
+图中还会出现两个使能位：MSE 允许相应的 Memory Space 访问，BME 允许 Function 主动发起相关 Memory/I/O 请求。DMA 指设备主动访问 Host memory，通常还需要 driver 准备缓冲区、地址映射和任务描述。这些条件会在后文分别展开。
+
+![](PCIe_AI_assets/image-0149.png)
+
+图 1：先发现 Function，再读取能力和资源需求，最后配置资源并按用途使能。图中是逻辑依赖；扫描多级桥时，配置下游 bus 路由与发现下游设备会交错进行。
+
+“读到 Vendor ID”只能证明完成了发现的一部分。“写过 BAR”也不代表整个访问路径可用。用于 MMIO 的资源就绪与用于 DMA 的设备就绪，应当是不同的检查点。
+
+## 22.2 BDF、配置空间地址和 BAR 地址不是一回事
+
+在传统 BDF 编码下，Bus 占 8 bit，Device 占 5 bit，Function 占 3 bit。[PCIe Func ARI 机制详解——突破 8 Function 限制，为 SR-IOV 打开更大的 VF 空间](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247483771&idx=1&sn=ff533568032189c224eeb6f16d24470b&scene=21#wechat_redirect)
+
+同一个 PCI segment 内，它们共同选择一个 Function。segment 是系统用于区分多个 PCI 总线编号域的标识，不是再加到这 16 bit BDF 里的字段。
+
+例子统一使用 segment 0x0000、Bus 0x02、Device 0x00、Function 0x0。压成 16 bit 后，BDF 为 0x0200，计算方式是 (Bus << 8) | (Device << 3) | Function。
+
+选择 Function 后，还要用 register offset 选择它的配置寄存器。例如 offset 0x00 是 Vendor ID 与 Device ID 所在的 dword，offset 0x10 是普通 Endpoint 的 BAR0。这里的 dword 指 32 bit，也就是 4 byte。
+
+PCIe 每个 Function 的配置空间最多为 4 KiB。前 0x100 byte 属于传统配置空间，PCIe 扩展配置空间位于 offset 0x100 到 0xFFF。CPU 常通过 ECAM 访问它；ECAM 是把 BDF 和配置 offset 映射进 CPU 地址空间的机制。
+
+代码图 1 用 Python 表达地址拼接，不执行真实硬件访问。参数 base 定义为“所选映射区间的首个 bus 对应的 CPU 起始地址”，first 是那个 bus number。若基地址来自固件表，应先确认该表的地址定义与起始 bus，不能把不同含义的 base 混用。示例假设该映射区间覆盖目标 bus，并只计算对齐的 dword 访问。
+
+文中的 Python 示例用 assert 显示边界检查，试算时不能使用关闭断言的 -O 选项。实际工具应使用不会被优化选项移除的显式错误检查。代码里的位移量、字节数和计数使用十进制；地址、寄存器值与掩码统一写成带 0x 的十六进制。
+
+![](PCIe_AI_assets/image-0150.png)
+
+代码图 1：Function 每份占用 0x1000 byte，传统 Device 地址槽跨 0x8000 byte，一个 bus 的 ECAM 地址区间跨 0x100000 byte。这里的跨度来自寻址编码，不表示这些位置都有设备。
+
+输入 base=0x80000000、first=0x00、Bus 0x02、Device 0x00、Function 0x0、offset 0x10，得到 BDF 0x0200 与 CPU 配置访问地址 0x80200010。
+
+这个 0x80200010 用于读写 BAR0 寄存器本身。如果 BAR0 随后被分配为 0x90000000，设备窗口内 offset 0x20 对应的访问地址才是 0x90000020。前者是配置空间访问，后者是 MMIO。后面的例子假设 Host 桥对这段 MMIO 做恒等地址映射；真实平台还可能转换 CPU 地址与 PCI 总线地址。
+
+三、Configuration Read 和 Configuration Write 都需要 Completion
+
+Configuration Request 是读取或写入配置空间的请求。[PCIe 四类请求 TLP：CfgRd/Wr、MRd/MWr、IORd/IOWr、Msg](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247483834&idx=1&sn=14aaf17a4b872cfa7414a12280da2b4c&scene=21#wechat_redirect)
+
+在 PCIe 链路上，请求和响应以 TLP 传输，TLP 是 Transaction Layer Packet。请求发起方叫 Requester，完成请求的一方叫 Completer。
+
+Configuration Read 成功时，目标返回带数据的 Completion，常写作 CplD。Configuration Write 成功时，目标也要返回 Completion，常写作 Cpl，但没有读取数据载荷。它们都属于 non-posted request：Requester 需要等待协议规定的完成响应。
+
+这点与普通 Memory Write 不同。Memory Write 是 posted request，不等待一份对应的 Transaction Layer Completion。不能因为两者名字里都有 Write，就把 Configuration Write 当成发出即结束。图中的 SC 是 Successful Completion，表示成功完成。
+
+![](PCIe_AI_assets/image-0151.png)
+
+图 2：配置读等待 CplD，配置写等待 Cpl。读写操作都要检查 Completion status；只有成功的配置读才能把返回数据作为正常寄存器值使用。
+
+Tag 是 Requester 给未完成请求使用的关联标记；Requester ID 标识请求来自哪个 Function。验证环境至少要在正确的 Requester 上用 Tag 关联 Completion，同时核对目标与预期完成方。跨多个 Requester 时，单独拿 Tag 当全局唯一 ID 会产生冲突。[UVM 基础第七天：结果乱序回来，记分板怎么不乱](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247484945&idx=1&sn=eec3040e17e111fb1975a9c3da136960&scene=21#wechat_redirect)
+
+Completion status 先于数据比较。SC 表示 Successful Completion；UR 表示 Unsupported Request；CA 表示 Completer Abort。它们分别意味着成功、无法按当前规则支持这个请求，以及完成方中止处理。Timeout 不属于收到的 Completion status，而是等待匹配响应超出了允许时间。
+
+还有 CRS：设备暂时不能完成配置请求，需要按策略重试，较新的资料也可能使用 RRS 名称。它不能直接当成“不存在的 Function”。是否由 Root Complex 内部重试、是否以特殊读取结果让软件看到，需要结合平台的 retry visibility 支持和配置。软件可见的某些 Vendor ID 重试场景会读到保留值 0x0001，不能把它当成普通有效厂商 ID。
+
+因此配置访问封装不能只返回一个整数。它应当能够报告 transport error、Completion status 和 timeout，再在成功时提供 data。否则链路错误返回的占位值，可能被误认为寄存器真实内容。
+
+四、先把路打通，才能扫描桥后面的设备
+
+Host 从平台给定的 root bus 开始发现设备。PCIe bridge 是连接上下游 bus 的桥，Root Port 在配置模型中也具有桥的作用。它的 Primary Bus Number 描述上游 bus，Secondary Bus Number 描述直接下游 bus，Subordinate Bus Number 描述这条下游分支覆盖的最高 bus number。
+
+扫描桥后面的设备之前，必须先建立能够到达下游的 bus number 路由。典型实现会临时允许一个较大的下游编号范围，继续扫描，再收紧最终的 Subordinate 值。不是先盲扫所有 bus，全部成功后才写桥的 bus number。
+
+Type 0 和 Type 1 Configuration Request 表示配置请求在层级中的路由形式。匹配的 Type 1 请求到达桥时，如果目标 bus 就是该桥的 Secondary bus，桥把它转换为下游的 Type 0 请求。如果目标属于更深的下游 bus，则按桥的编号范围继续转发 Type 1。目标不在该分支范围内，就不应沿这条分支向下转发。
+
+![](PCIe_AI_assets/image-0152.png)
+
+图 3：示例桥的 Secondary 为 0x02、Subordinate 为 0x04。访问 Bus 0x02 的 Function 与访问更深处 Bus 0x03 的 Function，经过这座桥时的路由处理不同。
+
+不能用“有没有 switch”代替上述判断。同一个请求在不同链路段上，Type 可能发生变化。还要注意，Configuration Request 的 Type 0/1 与配置寄存器 Header Type 的 Type 0/1 是两组不同概念：前者描述请求路由，后者描述配置头布局。
+
+对于普通、非 ARI 的扫描方式，软件通常先探测 Function 0x0，确认存在后读取 multifunction 标志，再决定是否扫描同一 Device 的其余 Function。传统 Function 编号范围是 0x0 到 0x7。ARI 会改变功能寻址方式，SR-IOV 会引入受控创建的 Virtual Function；二者不属于这里的简单扫描循环，不能机械套用“永远只扫八个 Function”。
+
+五、身份、Header 与能力：读取顺序要有依据
+
+最先读取 offset 0x00 的 dword。低 16 bit 是 Vendor ID，高 16 bit 是 Device ID。示例返回 0x56781234，意味着 Vendor ID 为 0x1234，Device ID 为 0x5678，而不是把这两个字段反过来。
+
+在常见平台的软件接口上，未发现 Function 时可能读到全 1。但“不存在的 Function”并不等于协议规定它必须返回一份 SC、data 全 1 的 CplD；实际可能涉及 UR、Host bridge 的错误转换和平台处理。DV 检查应分别观察链路上的响应与软件接口暴露的结果。若链路尚未 ready 或收到 CRS，也不能过早结束为“设备不存在”。
+
+身份有效后，再读 Revision ID、Class Code 和 Header Type。Class Code 描述设备类别，Revision ID 描述修订信息。Header Type 位于 offset 0x0E，是一个 byte；用掩码 0x80 判断 multifunction，用 0x7F 取配置头类型。
+
+普通 Endpoint 的 Header Type 通常为 0x00，具有最多六个 BAR 寄存器槽，offset 从 0x10 到 0x24。PCI-to-PCI bridge 的 Header Type 为 0x01，只有两个 BAR 槽，后面的位置是 bus number 和桥窗口等字段。对桥机械地循环读取“六个 Endpoint BAR”，会把 bus number 或窗口寄存器误当成 BAR。
+
+Command 在 offset 0x04，宽度 16 bit；Status 在 offset 0x06，也占 16 bit。普通 Capability Pointer 在 offset 0x34。这些寄存器的布局可与公开的 Linux PCI 寄存器定义对照，实际实现仍应以相应 PCI/PCIe 规范及设备能力为准。
+
+## 22.3 Capability 不是一张连续排满的固定表
+
+普通 Capability list 是链表。先检查 Status 的 Capability List 标志，也就是 bit 4、掩码 0x0010，再读取 Capability Pointer。每个普通 capability header 的第一个 byte 是 Capability ID，第二个 byte 是 Next Pointer。Next Pointer 为 0x00 表示链表结束；非零值指向同一 Function 配置空间中的另一个 offset。
+
+MSI 是一种消息式中断能力，其普通 Capability ID 为 0x05。PCIe Capability 的 ID 为 0x10。示例把它们放在 offset 0x50 和 0x70，只是一个合法布局示意，不代表所有设备都使用这两个位置。[[PCIe] Function MSI 与 MSI-X基础概念详解](https://mp.weixin.qq.com/s?__biz=MzcwOTM2NDg5NA==&mid=2247484188&idx=1&sn=80a1aa99dde81b8b1a1ee5b1cafd477a&scene=21#wechat_redirect)
+
+![](PCIe_AI_assets/image-0153.png)
+
+图 4：普通链表从 0x34 中的指针开始，按 Next Pointer 前进。PCIe Extended Capability 使用另一套链表，不能接在普通链表后面盲走。
+
+代码图 2 的 read8 是已经绑定目标 BDF 的读取回调：成功时返回一个 byte，发生错误或超时则抛出异常。调用前已经检查了 Status 的 Capability List 标志，first 来自 Capability Pointer。这里不通过读取失败时返回 0x00 来伪装正常结束。
+
+![](PCIe_AI_assets/image-0154.png)
+
+代码图 2：先检查 offset 的范围和对齐，再检查是否重复访问。链表损坏会在局部检查中失败，而不是等到整个仿真超时。
+
+输入 0x50 → 0x70 → 0x00，得到 (0x50, 0x05) 和 (0x70, 0x10) 两项。若第二项的 Next Pointer 变成 0x50，第三次准备访问时就触发 Capability loop。若指针为 0x42，则因不是 4-byte 对齐而失败。
+
+PCIe Extended Capability 从 offset 0x100 开始，header 是 32 bit，包含 Capability ID、Version 和 Next Capability Offset。它的非零后续指针应按扩展区域的范围与对齐要求检查，例如 0x100 到 0xFFC，不能复用上面只允许 0x40 到 0xFC 的普通链表检查。
+
+七、BAR probe：先问设备要多大，再分配放在哪里
+
+BAR 不只是一个可任意读写的地址寄存器。它的部分位描述类型和属性，部分位反映硬件实现的地址需求。对于 Memory BAR，最低 4 bit 不是地址位；需要先区分 Memory/I/O、32-bit/64-bit，以及 prefetchable 属性。prefetchable 表示窗口满足允许预取的相应访问属性，不意味着其中所有寄存器都能随便读。
+
+传统 BAR size probe 的关键顺序是：在受控初始化阶段停住相关 traffic，关闭相应地址译码，保存原值，写入全 1，读回 mask，然后恢复原值。分配器再根据需求安排实际 base。公开的 Linux PCI 枚举实现也能看到“保存、探测、读回、恢复”的处理，以及按 BAR 类型解释结果的逻辑。
+
+这不是一份对运行中设备执行寄存器改写的操作指南。真实系统还涉及 driver 所有权、资源锁、DMA 和中断状态。不能对正在使用的 BAR 直接写全 1 来“看看大小”。
+
+![](PCIe_AI_assets/image-0155.png)
+
+图 5：probe 获取资源需求，allocation 决定地址位置。失败时需要恢复已修改状态，不能带着 probe 值进入正常 traffic 阶段。
+
+设一个已确认实现的普通 32-bit、非预取 Memory BAR，读回 0xFFFFF000。屏蔽属性位后，按 32 bit 宽度取反加一，得到 0x00001000，即 4 KiB。代码图 3 只处理这一类非零有效 mask；I/O BAR、64-bit BAR、未实现或其他特殊返回值必须先分支处理，不能直接套这个函数。
+
+![](PCIe_AI_assets/image-0156.png)
+
+代码图 3：计算结果必须满足大小约束。Python 整数没有固定宽度，所以用 0xFFFFFFFF 把结果限制到 32 bit，避免把负数或无限扩展的位运算结果当成 size。
+
+如果分配 base 0x90000000，对应窗口范围为 0x90000000 到 0x90000FFF。base 应满足 base & (size - 1) == 0。下一段同样大小的窗口可以从 0x90001000 开始；把另一个窗口放到 0x90000800 会同时触犯对齐和不重叠要求。
+
+设备位于桥后面时，还要确保所有沿途桥的地址窗口覆盖该分配结果。Endpoint BAR 写对，但桥不转发这段地址，Configuration Read 仍可能成功，MMIO 却到不了设备。这是“配置路径”和“内存访问路径”需要分别验证的原因。
+
+64-bit BAR 占用两个相邻的 dword 槽。低 dword 的类型位说明它是 64-bit，后一个 dword 提供高地址部分，不能当成另一块独立 BAR。探测与分配时都要组合高低部分，保存和恢复两部分，并在完成整个更新前保持相关译码关闭。具体写入顺序遵循平台和设备约束，不把两次普通配置写误认为一次原子更新。
+
+八、MSE 与 BME：一个允许被访问，一个允许主动发起
+
+Command 的 Memory Space Enable，简称 MSE，掩码为 0x0002。对于这里的 Endpoint Memory BAR，它控制设备是否响应相应的 Memory Space 访问。Bus Master Enable，简称 BME，掩码为 0x0004，控制 Function 主动发起相关 Memory/I/O 请求的权限。
+
+因此 Host 访问设备 MMIO，不需要因为“这是 PCIe”就先打开 Endpoint 的 BME。Device 要执行 DMA，则还需要 BME，但 BME 为 1 也不保证 DMA 自动出现：任务、缓冲区、地址转换、队列和设备自身使能都可能尚未就绪。
+
+示例原来的 Command 为 0x0000。准备一笔 Host MMIO smoke read 时，把它更新为 0x0002 即可，BME 仍为 0。后续由合适的软件流程准备 DMA 后，再按需求把 BME 打开；在这个简化例子里会得到 0x0006。不应把后一数值作为所有设备枚举结束时的固定答案。
+
+代码图 4 的 read16、write16 同样已经绑定目标 BDF。两者都必须等待相应配置事务完成，并在失败时抛出异常；write16 不是“把请求放进队列就返回”。
+
+![](PCIe_AI_assets/image-0157.png)
+
+代码图 4：对 Command 做 16-bit read-modify-write，再读回检查。保留原有 BME 状态，而不是顺手把设备的 DMA 权限也打开。
+
+这里特意使用 16-bit 配置访问，因为相邻的 Status 寄存器包含写 1 清除的状态位，常称 W1C。如果读取 offset 0x04 的整个 dword，再把原值连同 Command 改动一起写回，就可能清掉原本想保留的 Status。底层使用 dword TLP 时，也要通过正确的 byte enable 限定有效字节。
+
+资源分配、桥窗口、必要的使能位和一次安全访问都通过后，可以把“供当前用途使用的资源”标为 ready。某些设备没有普通可读写的 MMIO 窗口，或某些 register 读取有副作用，此时应换成设备定义的最小验证动作，不强求每种设备都读同一个 offset。
+
+## 22.4 把一条预期日志读完整
+
+下面是用于解释过程的预期日志，不是一次真实设备运行记录。假设目标 BDF 为 0x0200，设备提供一个已知安全的只读 signature register，位于 BAR0 内 offset 0x20，预期值为 0x000000A5。
+
+pending 表示已经发出但尚未按当前规则结束的请求。示例最后的 pending=0 只说明这些事务已经收束，仍要结合各阶段检查结果判断成功，不能靠清空队列掩盖错误。
+
+![](PCIe_AI_assets/image-0158.png)
+
+输出图 1：同一个 BDF 贯穿身份、能力、BAR 和使能检查。最后一笔访问使用 BAR 地址，不再使用 ECAM 配置访问地址。
+
+读这段日志时，先看每笔配置事务是否成功，再解释寄存器数据。BAR mask 与 size 是否一致，base 是否按 size 对齐，Command 是否真的读回了 MSE，都是独立结论。最后 signature 读成功，才把配置状态与实际数据路径联系起来。
+
+如果配置写已经发出，但没有收到成功 Cpl，不能继续打印“BAR 已配置”。如果读回 0x0002，只能说明这个 Command 示例中 MSE 已开、BME 仍关，不能把它写成“MMIO 和 DMA 都已通过”。
+
+## 22.5 在 UVM 环境里怎样观察这件事
+
+UVM 是用于构建验证环境的方法学，不负责定义 PCIe 枚举协议。DUT 是被验证的设计。sequence 组织配置操作；driver 把抽象访问交给 Host-side 接口；monitor 观察真实请求与 Completion；scoreboard 关联实际结果并比较预期。寄存器模型维护的 mirror，是软件侧保存的镜像值，不等于刚刚从 DUT 读回的值。
+
+因此验证枚举时，关键配置访问应经过 frontdoor，也就是通过待验证的接口路径。只修改寄存器模型的期望值，或仅靠 backdoor 直接改 DUT 存储，不能证明 BDF 路由、byte enable、Completion 和错误处理都正确。读回检查也应说明是在比较 mirror，还是比较这次前门读取观察到的值。
+
+测试平台还要分清 driver 接受操作和协议完成两个时刻。某个 driver 调用返回，可能只表示请求已经排队或被接口接收；应以该适配层约定的 response、monitor 记录或其他完成机制确认配置事务结束。多笔已发出、仍未完成的请求称为 outstanding 请求。关联它们时使用 Requester 与 Tag，而不是按到达顺序配对。
+
+可以为每个 Function 保存发现状态、配置头类型、Capability 位置、BAR 需求和分配结果。另用事务表记录仍未完成的配置操作。前者回答“设备已配置到哪一步”，后者回答“哪笔请求还没结束”。把两者混成一个全局 done bit，遇到某个 Function 超时后就很难定位。
+
+![](PCIe_AI_assets/image-0159.png)
+
+检查图：每项检查都同时给出观察点和失败条件。覆盖率命中某个配置字段，并不自动说明完整访问路径已经验证。
+
+对不存在的 Function，检查请求类型、路由和平台规定的缺席结果；对 CRS，检查有界重试及失败退出。对 capability，覆盖正常结束、回环、越界和不对齐。对 BAR，覆盖类型、size、base 对齐、窗口重叠及恢复路径。对 Command，检查 MSE 与 BME 分开控制，并确认不误写相邻 Status。
+
+reset 中断枚举时，当前 request、寄存器状态、资源分配和软件的阶段状态可能都需要重新处理。不能只删除 pending 就宣布成功。迟到的 Completion 也不能错误匹配到 reset 后重新使用相同 Tag 的请求。需要检查 reset 的隔离规则、旧请求清理和 Tag 复用策略，确认旧响应不会污染新请求。
+
+## 22.6 两个常见故障的定位
+
+例子一：Vendor ID 正常，MMIO Read 却失败。
+
+先确认 BAR readback 为预期 base，size 计算正确，目标地址确实落在窗口内。再检查每一级桥的 Memory window 和相关译码权限。若这些都正确，但 Command 读回仍为 0x0000，MSE 未开启就是一个明确缺口。修正使能流程后，重新观察相同地址的请求与 Completion，不要只改日志里的预期状态。
+
+若 MSE 已开，也不能立即认定设备坏了。还应确认该 offset 可读、设备内部已 ready，Host 地址转换正确，返回路径没有丢失或错配。配置读取成功只证明配置路径可以到达 Function，不证明某段 MMIO 地址一定可达。
+
+例子二：枚举停在读取 Capability，最后触发 global timeout。
+
+将最近几个 capability offset 打印出来。如果出现 0x50、0x70、0x50、0x70，先检查 Next Pointer 和遍历算法是否缺少 visited 集合。每一次 Configuration Read 都可能有正常 SC，但软件仍在错误的链表中循环。问题位于内容或遍历逻辑，而不是“设备没有响应”。
+
+![](PCIe_AI_assets/image-0160.png)
+
+输出图 2：第一组是配置成功但 MSE 未开；第二组是配置读正常但链表回环。两者都可能表现为系统启动失败，修复方向却不同。
+
+![](PCIe_AI_assets/image-0161.png)
+
+图 6：先区分请求是否发出、Completion 是否到达及其 status，再解释寄存器内容；只有配置闭环成立后，才继续定位 BAR、桥窗口和使能问题。
+
+## 22.7 几个常见误解
+
+Configuration Write 是不是 posted？不是。配置写成功也要返回 Completion，只是不带读数据。不要拿普通 Memory Write 的完成规则套过来。
+
+能读 Vendor ID，是不是说明 BAR 已经可用？不是。Vendor ID 属于配置空间；BAR 窗口是否可达，还取决于资源分配、桥窗口、地址转换、译码使能和设备自己的状态。
+
+Command 一定要写成 0x0006 才算枚举完成？不是。0x0002 与 0x0004 对应不同权限，应该按功能需求设置。设备枚举、资源启用和 DMA 就绪不是同一个状态。
+
+读到 0xFFFFFFFF，是不是一定没插设备？不能只靠这个数值判断。要结合底层访问结果、Completion status、平台错误映射、reset/link 状态和重试策略。
+
+为什么不能只用一个 timeout 覆盖整个枚举？因为它无法区分丢包、CRS 重试、坏 capability 链表、资源分配失败和使能未生效。每个阶段都应有可解释的退出条件，事务等待也应有自己的超时边界。
+
+面试问答
+
+问题 1：Configuration Write 和 Memory Write 都是“写”，为什么不能使用相同的等待规则？
+
+参考答案：Configuration Write 是 non-posted request，成功后需要返回不带数据的 Completion，并检查 Successful Completion（SC）状态。普通 Memory Write 是 posted request，本身没有与这笔写对应的 Completion。配置写只发出请求就继续初始化，可能把未生效的 BAR 或 Command 当成有效配置；对普通 Memory Write 逐笔等待 Cpl，则会制造不存在的“写 Completion 超时”。
+
+问题 2：Vendor ID 能正常读出，但 MMIO Read 失败，应该怎样排查？
+
+参考答案：Vendor ID 属于配置空间，读成功只证明配置访问路径能够到达该 Function。应另查 BAR 的实际读回值、size 与地址范围、CPU 到 PCI 的地址转换、沿途桥窗口和 MSE，再确认访问的 offset 可读且设备已经 ready。如果这些条件成立，继续检查请求是否真正到达、Completion status 和 Requester/Tag 配对。不能用一次成功的配置读证明整条 MMIO 路径可用。
+
+问题 3：一个已实现的普通 32-bit Memory BAR，探测得到地址 mask 0xFFFFF000，大小是多少？能直接给运行中的 BAR 写全 1 吗？
+
+参考答案：去除属性后，对该地址 mask 按 32 bit 宽度取反加一，得到 0x00001000，即 4 KiB。分配的 base 必须按 0x1000 对齐，并与同一可路由地址域中的其他资源协调，沿途桥也要覆盖它。不能直接改写正在使用的 BAR：探测应在取得资源控制权、停止相关访问并关闭相应译码的受控阶段进行，保存并恢复原值。I/O BAR、64-bit BAR 和未实现槽位必须按各自规则处理。
+
+小结
+
+Enumeration 把“链路上可能有设备”变成“系统知道有哪些 Function，以及怎样为它们建立资源”。BDF 选择 Function，配置 offset 选择寄存器，BAR 则把设备窗口接入访问地址空间，三者不能混为一谈。
+
+可靠的过程既检查 Configuration Request 与 Completion 的闭环，也检查读取内容、拓扑路由、地址分配和功能使能。最重要的不是打印一个 enumeration done，而是能够指出：哪个 Function、哪个阶段、哪笔事务，以及哪一项证据证明它已经完成。
+
+---
+
+# 23. PCIe 如何让链路两端保持状态一致？从 Credit 与 ACK 看高速接口设计
+
+> 来源：https://mp.weixin.qq.com/s/B8eC1byiH3GLi-iioeCg8g
+> 作者：烓围玮未
+> update 2026/10/25 12 : 55
+
+
+PCIe 链路两端从来不是同步推进的。
+
+发送端在发 TLP，接收端的 Buffer 同时在占用和释放；发送端的 Retry Buffer 在变化，接收端可靠接收到的数据边界也在向前走。双方看不到对方的实时寄存器，更不可能每个周期同步全部内部状态。
+
+但协议又必须保证两件事：发送端不能越过对端的接收资源边界，也不能把尚未被可靠确认的数据过早从 Retry Buffer 中释放。
+
+把它当成一个状态设计问题会更容易看清楚：
+
+两个独立运行、天然存在链路延迟的端点，怎样只交换有限的信息，就一直做出正确的协议决策？
+
+PCIe 里的 Credit 和 ACK，正好给出了两个很典型的答案。
+
+![Figure 1 — Distributed Link State Overview](PCIe_AI_assets/image-0176.png "Figure 1 — Distributed Link State Overview")
+
+## 23.1 链路两端的状态问题
+
+“状态一致”并不是两端的某两个 Counter 在任意时刻都完全相等。
+
+只要状态要经过链路传递，远端看到的信息天然就会滞后。Receiver 在 T0 时刻释放了一部分 Buffer，需要形成新的 Flow Control 状态，再把它送回 Transmitter。等这个状态真正到达时，Receiver 可能已经继续释放了更多 Buffer。
+
+ACK 也是一样。Receiver 已经可靠接收到新的 TLP，并不代表 Transmitter 在同一时刻就知道这件事。
+
+所以协议并不追求把远端内部状态实时复制过来。它需要的是一组足够可靠的协议状态，让本地能够回答下一步真正关心的问题：
+
+- 现在还能不能继续占用对端资源？
+- 之前发出去的数据，哪些已经可以安全释放？
+
+前者对应 Flow Control，后者对应 ACK/NAK 与 Retry。
+
+远端状态有延迟并不可怕。真正需要设计的是：这个带延迟的状态，能不能仍然形成一个安全边界。
+
+这也是高速接口和片上接口很不一样的一点。模块内部的一拍、两拍延迟，很多时候还能靠统一时钟和严格时序关系处理；跨过一条高速链路以后，控制状态和数据本身都在独立飞行，双方只能基于“已经确定知道的远端状态”做决定。
+
+所以后面看 Credit 和 ACK 时，我更关心的不是某个字段怎么编码，而是两件事：
+
+```
+Remote state 能滞后到什么程度？
+Local logic 又凭什么仍然敢继续工作？
+```
+
+## 23.2 Credit：资源开放进度
+
+PCIe 使用 Credit Flow Control，根因还是 Receiver 的接收 Buffer 有限。
+
+如果 Transmitter 不考虑对端接收能力，只要有 TLP 就一直发，最终就可能把 Receiver Buffer 撑满。PCIe 因此把接收资源抽象成 Credit，并对 Posted、Non-Posted、Completion 分别管理 Header 和 Data Credit，也就是常见的 PH/PD、NPH/NPD、CplH/CplD。
+
+这些分类是机制基础，但不是这篇文章的重点。更值得看的是：发送端到底靠什么判断“还能不能发”。
+
+### 23.2.1 Credit Limit 与 Credits Consumed
+
+从发送端看，可以先抓住两个累计状态：
+
+- `Credit Limit`：对端已经累计开放给我的资源；
+- `Credits Consumed`：我已经累计消费掉的资源。
+
+AMD PG054 明确把 Transmit Credit Limit 描述为随着 Flow Control Update 以 cumulative count 更新；Transmit Credits Consumed 也从 0 开始，随着 TLP 发送累计增加。Intel 的官方 PCIe IP 文档同样用 `Credit Limit - Credits Consumed` 来解释可用 Credit。[1][2]
+
+从架构层先把关系压缩成一句话：
+
+```
+Remote Credit Limit
+        -
+Local Credits Consumed
+        ↓
+Can I send the next TLP?
+```
+
+实际 PCIe 使用有限位宽计数和模运算，判断时还要结合待发送 TLP 所需的 Header/Data Credit。这里先保留状态关系，不展开字段和位宽。
+
+![Figure 2 — PCIe Credit as Resource Progress](PCIe_AI_assets/image-0177.png "Figure 2 — PCIe Credit as Resource Progress")
+
+### 23.2.2 协议状态和 FIFO 实时占用不是一回事
+
+Protocol Credit State 与 Receiver 此刻真正还剩多少物理 FIFO 空间，不在同一个抽象层。
+
+AMD 当前的 Versal CPM PCIe 文档可以分别观察 Credit Limit、Credits Consumed、Credits Available，以及 Receiver FIFO 的实际 unused space；其中实际 free word count 只建议作为 FIFO 满度的近似观察值。[3]
+
+这件事很有代表性。
+
+Receiver 内部可以有多级 Buffer、不同消费路径和自己的流水线，内部占用每个周期都可能变化。链路伙伴并不需要知道这些实现细节，它只需要看到一套受协议约束、足以驱动发送决策的资源状态。
+
+于是接口形成了一层很干净的解耦：
+
+```
+Receiver internal buffering
+        ↓
+Protocol-visible resource state
+        ↓
+Transmitter send decision
+```
+
+这层解耦对真正的芯片实现很重要。
+
+Receiver 内部以后是把 FIFO 加深、拆成多个 Bank，还是在 Transaction Layer 后面再增加一级 Queue，都不应该迫使 Link Partner 理解这些变化。只要对外的 Credit 语义不变，链路两端仍然可以按照同一套协议状态运行。
+
+换句话说，协议没有试图同步“Receiver 里面现在到底长什么样”，而是只同步发送端做决策所必需的那部分资源信息。
+
+### 23.2.3 从 Frontier 看 Credit
+
+把累计 Credit 放到一条逻辑资源轴上，会更直观。
+
+`Credits Consumed` 表示发送端已经消费到了哪里，`Credit Limit` 表示接收端已经允许发送端使用到了哪里。两个位置之间，就是当前仍然可以安全消费的资源窗口。
+
+从硬件设计视角，可以把 `Credit Limit` 类比成一个不断向前推进的资源边界，甚至有点像 Queue 里的 Tail。
+
+但这里要把术语边界说清楚：`Credit Tail` 不是 PCIe Spec 的正式术语。规范里的正式状态仍然是 `CREDITS_LIMIT`、`CREDITS_CONSUMED` 等。
+
+这样再看 Credit，它就不只是“还剩几个 Buffer”，而是在表达：
+
+> Receiver 的资源开放进度已经推进到哪里。
+
+## 23.3 ACK：可靠接收进度
+
+再看 ACK。
+
+一个 TLP 已经离开发送端，并不代表发送端马上就可以忘掉它。只要对端还没有可靠确认，发送端就必须保留 Retry 所需的状态。
+
+所以传统 TLP 模式下，发送端维护 Retry Buffer，并通过 Sequence Number 跟踪发送进度。
+
+假设 Retry Buffer 中有：
+
+```
+Seq 100
+Seq 101
+Seq 102
+Seq 103
+Seq 104
+Seq 105
+```
+
+此时收到 `ACK = 103`。
+
+它并不是只告诉发送端“103 这个 TLP 收到了”。PCIe 的 ACK 语义是累计的：发送端可以从 Retry Buffer 中清除从当前最老 TLP 一直到 `AckNak_Seq_Num` 对应 TLP 的已确认内容，并更新已经确认的 Sequence 状态。[4]
+
+于是这段 Retry Buffer 可以理解成：
+
+```
+100 101 102 103 | 104 105
+<--- confirmed -->|<-- unacknowledged -->
+                  ↑
+             ACK Frontier
+```
+
+![Figure 3 — Cumulative ACK and Retry Progress](PCIe_AI_assets/image-0178.png "Figure 3 — Cumulative ACK and Retry Progress")
+
+从状态角度看，ACK 表达的是：
+
+> Receiver 的 Reliable Receive Progress 已经推进到哪里。
+
+如果没有正常收到 ACK/NAK，Replay Timer 到期后，Transmit Retry Buffer 中尚未确认的 TLP 会被重新发送。[5]
+
+所以 Credit 和 ACK 管的完全不是一件事：
+
+- Credit 管的是接收资源；
+- ACK 管的是可靠传输状态。
+
+但二者都在告诉对端一个很关键的信息：
+
+> 我已经推进到这里。
+
+## 23.4 瞬时结果与累计状态
+
+为了看清这个差别，可以先假设我们自己设计一条接口。
+
+一种最直观的状态表达是：
+
+```
+Remaining Credits = 37
+```
+
+这里的 `Remaining Credits` 只是一个假想接口，不是 PCIe Flow Control 报文。
+
+它表达的是一个 Snapshot：生成这条消息时，“当前结果是多少”。
+
+问题也很直观。消息还在路上，本地状态就可能继续变化。远端收到 37 时，这个数字完全可能已经不是当前最新状态。
+
+这并不意味着 Snapshot 是错误的。很多接口就是基于带延迟的 Snapshot 工作，关键在于协议怎么定义它、接收方怎么使用它。
+
+另一种方式是传增量：
+
+```
++4 Credits
+```
+
+这属于 Delta Event。
+
+新的状态来自：
+
+```
+New State = Old State + Event
+```
+
+它很紧凑，但双方必须对 Old State 和事件序列有兼容的认知。成熟协议当然可以通过 Sequence、Retry、Reset 等机制保证正确性，所以 Delta 本身也不是“不可靠”。
+
+第三种方式是直接同步累计进度：
+
+```
+Credit Limit = 127
+```
+
+下一次更新：
+
+```
+Credit Limit = 135
+```
+
+它表达的不是“这次 +8”，而是：
+
+> 我的资源开放进度已经推进到 135。
+
+![Figure 4 — Snapshot vs Delta vs Cumulative Progress](PCIe_AI_assets/image-0179.png "Figure 4 — Snapshot vs Delta vs Cumulative Progress")
+
+假设 Receiver 的资源开放位置依次从 120 推进到 124，再推进到 128。
+
+Snapshot、Delta、Cumulative Progress 都可以设计出正确协议，但它们对本地保存什么状态、怎样处理消息顺序、Reset/Recovery 后如何重新建立认知，要求并不一样。
+
+例如 Receiver 的资源边界从 120 推进到 124，又推进到 128。Delta 方式可以表达成两次 `+4`；累计方式则可以直接表达成“现在已经推进到 124”“现在已经推进到 128”。
+
+这两种方式都能做对，但恢复逻辑的思考角度不同。Delta 更强调“中间发生过哪些变化”，累计 Progress 更强调“此刻已经确定推进到哪里”。如果接口经历 Reset、Recovery、跨时钟域同步或者控制消息存在较大往返延迟，这种差异会直接影响状态重新建立的方式。
+
+高速接口真正麻烦的通常不是“一个数字用几 bit 编码”，而是：
+
+```
+数据在走，
+状态也在变，
+两端的本地时间又不同步，
+下一条控制消息到底应该让对方相信什么？
+```
+
+对于状态持续向前、又存在明显往返延迟的系统，累计 Progress 有一个很有价值的性质：消息即使滞后，描述的仍然是一个已经达到过的有效进度边界。
+
+下一次状态更新可以直接重新表达新的累计位置，对端再结合自己的 Local State，推导现在允许做什么。
+
+这时问题已经从 Credit 走到了接口架构：
+
+> 一条接口究竟应该同步结果、同步事件，还是同步进度？
+
+## 23.5 Credit 与 ACK 的共同模型
+
+把 Credit 和 ACK 并排看，结构就很清楚了。
+
+Credit Flow Control：
+
+```
+Remote: Credit Limit
+Local : Credits Consumed
+        ↓
+Available Resource
+        ↓
+Can Send?
+```
+
+Reliable Delivery：
+
+```
+Remote: ACK Sequence
+Local : Sent / Unacknowledged Range
+        ↓
+Confirmed / Unconfirmed Range
+        ↓
+Can Release / Replay?
+```
+
+一个管理资源，一个管理可靠性，协议职责完全不同。
+
+但从状态表达角度，它们都可以压缩成同一个模型：
+
+```
+Remote Progress
+      +
+Local State
+      ↓
+Safe Protocol Decision
+```
+
+![Figure 5 — Unified Progress Frontier Model](PCIe_AI_assets/image-0180.png "Figure 5 — Unified Progress Frontier Model")
+
+为了方便后面讨论，我把这个持续向前推进的逻辑边界称为 `Progress Frontier`。
+
+这是本文的架构抽象，不是 PCIe Spec 术语。
+
+在这个抽象里：
+
+- `Credit Limit` 是 Resource Progress Frontier：资源已经开放到哪里；
+- `ACK Sequence` 是 Delivery Progress Frontier：数据已经可靠接收到哪里。
+
+标题里的“状态一致”，也应该在这里落地。
+
+PCIe 两端并不要求：
+
+```
+A.counter == B.counter
+```
+
+它要求的是：双方基于协议允许看到的远端进度，始终能够做出合法决策。
+
+而且这种远端状态即使有延迟，也往往是保守的。
+
+Transmitter 还没看到 Receiver 新释放出来的 Credit，通常只是暂时少发一些；它不能因为“估计对端应该有空间”就越过已知 Credit 边界。
+
+新的 ACK 还没有回来，Transmitter 就继续保留未确认数据，代价是多占一段 Retry Buffer；它不能因为“估计对端应该收到了”就提前释放。
+
+可以把这个原则写成：
+
+```
+Known Progress
+      ↓
+Safe Decision Boundary
+      ↓
+Do not assume unknown future progress
+```
+
+对高速接口来说，这比“双方数值实时相等”更重要。
+
+这个“保守边界”也是我认为 Credit 和 ACK 最值得放在一起看的地方。
+
+Credit 状态晚回来，发送端宁可因为暂时看不到新资源而停一下；ACK 晚回来，发送端宁可多保留一段 Retry Buffer。两种情况都会损失一点瞬时效率，却不会因为猜测远端未来状态而越过安全边界。
+
+所以 Progress State 的价值不只在于“累计”，更在于它能把协议允许相信的范围画得很清楚：
+
+```
+已知的远端进度
+        ↓
+本地可以安全使用的状态空间
+        ↓
+未知部分保持保守
+```
+
+这比把两端做成一个需要实时同步的大状态机，更适合长延迟、高吞吐的链路。
+
+## 23.6 协议演进中的状态设计
+
+这种思想不是 FLIT Mode 才出现的。
+
+传统 PCIe 可靠传输早就围绕 TLP Sequence Number、ACK/NAK 和 Retry Buffer 工作。
+
+到了 PCIe 6.0，链路引入固定 256 Byte FLIT，CRC、FEC、ACK/NAK 和 Replay 的组织转到 FLIT 粒度。PCI-SIG 的官方资料明确说明，可以通过 ACK 最新收到 FLIT 的 Sequence Number，一次累计确认多个 FLIT。[6]
+
+PCIe 7.0 继续采用 Flit-based encoding。[7]
+
+![Figure 6 — State Progress Across PCIe Evolution](PCIe_AI_assets/image-0181.png "Figure 6 — State Progress Across PCIe Evolution")
+
+> 传输粒度、编码方式和可靠性实现不断变化，但用 Sequence / Boundary 表达“已经推进到哪里”的设计思想一直保留下来。
+
+机制可以重构，好的状态抽象往往能跨代延续。
+
+## 23.7 高速接口的状态同步思想
+
+把视角从 PCIe 再拉远一点，这类模式在硬件系统里并不少见。
+
+很多 Ring Queue 用 Producer / Consumer Pointer 推导 Occupancy 和 Free Space；DMA Descriptor Queue 关注软件已经提交到哪里、硬件已经消费到哪里；Completion Queue 又关注硬件完成到哪里、软件回收到哪里。
+
+这些机制不等同于 PCIe，也不能直接套用 PCIe 的 Credit 或 ACK 语义。
+
+它们只是共享一个很有用的架构模式：
+
+```
+Remote Progress
+        +
+Local State
+        ↓
+Derived Current State
+        ↓
+Safe Action
+```
+
+![Figure 7 — Progress-State Design Pattern](PCIe_AI_assets/image-0182.png "Figure 7 — Progress-State Design Pattern")
+
+站在 SoC 架构和模块接口设计的角度，我觉得这个模型最有价值的地方，是它可以反过来指导接口定义。
+
+两个模块处在不同 Clock Domain、不同 Power Domain，或者只是 Pipeline 很深、往返延迟很大时，可以先问四个问题：
+
+1. 对端真的需要知道我的全部状态，还是只需要知道“我已经推进到哪里”？
+2. 哪些状态应该由本地自己维护，而不是依赖远端实时镜像？
+3. 控制消息晚几个周期到达，协议还能不能保持安全？
+4. Reset、Wrap-around、Recovery 之后，双方靠什么重新建立共同认知？
+
+这四个问题如果回答不清楚，数据通路即使不复杂，接口到了高带宽、高并发环境里也很容易变脆。
+
+特别是在 SoC 里，这类问题并不只出现在“真正的外部高速接口”上。一个异步 FIFO、一个跨 Clock Domain 的 Descriptor Queue、一个软件和硬件共享的 Ring Buffer，都可能遇到同样的矛盾：生产者和消费者各自维护本地状态，但又必须对彼此的推进位置形成稳定认知。
+
+这时候直接跨域同步一个不断上下波动的“当前剩余量”，未必是最容易验证的接口形式。很多设计最终会选择同步 Pointer、Sequence 或某种单调推进的状态，再在本地推导 Occupancy、Availability 或 Completion。
+
+这不是说所有接口都应该照搬 PCIe，而是说明：**先想清楚应该同步哪一种状态，再决定 Counter 和信号怎么实现。**
+
+硬件实现还有一个绕不过去的问题：逻辑进度可以持续向前，寄存器位宽却是有限的。
+
+所以 Counter 最终会 Wrap：
+
+```
+... FE → FF → 00 → 01 ...
+```
+
+协议再结合 modulo arithmetic 和受约束的有效窗口，判断两个有限位宽状态真正的先后关系。传统 PCIe ACK/NAK 的 Sequence Number 合法性判断，就是一个很直接的例子。[4]
+
+回到最开始的问题。
+
+高速接口没有必要持续同步对端完整的内部状态。很多时候，只要同步一个持续向前推进、语义足够明确的 Progress Frontier，对端结合自己的 Local State，就可以推导资源是否可用、数据是否已经确认、哪些状态可以释放，以及什么时候需要 Replay。
+
+高速接口真正困难的，往往不是把数据传过去，而是让通信双方在各自独立运行、存在链路延迟的情况下，仍然对“资源开放到哪里、数据处理到哪里”保持一致的协议认知。
+
+**技术很重要，技术背后的思想更重要！**
+
+芯片设计中的很多问题，单看一个模块并不复杂，但放进完整系统后才会真正体现难度。
+
+如果这篇文章对你的工作或学习有帮助，欢迎点赞、在看，也欢迎关注 x\_chip，后续一起讨论更多 SoC 架构与芯片设计实践。
+
+## 23.8 References
+
+[1] Intel, *How can I use "tx\_cred\_hdrfc*" and "tx\_cred\_datafc\*" interface signals to know number of available credits?\*
+https://www.intel.com/content/www/us/en/support/programmable/articles/000075136.html[1]
+
+[2] AMD, PG054, *Transmit Credit Flow Control Information*.
+https://docs.amd.com/r/en-US/pg054-7series-pcie/Transmit-Credit-Flow-Control-Information[2]
+
+[3] AMD, PG346, *Configuration Flow Control Interface*.
+https://docs.amd.com/r/en-US/pg346-cpm-pcie/Configuration-Flow-Control-Interface[3]
+
+[4] PCI-SIG, *PCI Express Base Specification Revision 2.1*, Ack/Nak DLLP Processing / Retry Buffer. Public copy hosted by Intel.
+https://www.intel.com/content/dam/support/us/en/programmable/support-resources/fpga-wiki/asset03/pci-express-base-r2.1.pdf[4]
+
+[5] PCI-SIG FAQ, *If you can receive TLPs and flow control DLLPs normally but do not receive any ACK or NAK*.
+https://pcisig.com/section-3521-if-you-can-receive-tlps-and-flow-control-dllps-normally-do-not-receive-any-ack-or-nak[5]
+
+[6] PCI-SIG, *PCIe 6.0 Specification Webinar Q&A: A Deeper Dive into FLIT Mode, PAM4, and FEC*.
+https://pcisig.com/blog/pcie%C2%AE-60-specification-webinar-qa-deeper-dive-flit-mode-pam4-and-forward-error-correction-fec[6]
+
+[7] PCI-SIG, *PCI Express 7.0 FAQ*.
+https://pcisig.com/faq?field\_category\_value%5B%5D=pci\_express\_7.0[7]
+
+---
+
+**转载授权：欢迎全文转载，无需授权；请保留作者「烓围玮未」及来源「微信公众号：芯片设计进阶之路（x\_chip）」，不得冒充原创或歪曲原意。**
+
+### 23.8.1 引用链接
+
+[1]*https://www.intel.com/content/www/us/en/support/programmable/articles/000075136.html*
+
+[2]*https://docs.amd.com/r/en-US/pg054-7series-pcie/Transmit-Credit-Flow-Control-Information*
+
+[3]*https://docs.amd.com/r/en-US/pg346-cpm-pcie/Configuration-Flow-Control-Interface*
+
+[4]*https://www.intel.com/content/dam/support/us/en/programmable/support-resources/fpga-wiki/asset03/pci-express-base-r2.1.pdf*
+
+[5]*https://pcisig.com/section-3521-if-you-can-receive-tlps-and-flow-control-dllps-normally-do-not-receive-any-ack-or-nak*
+
+[6]https://pcisig.com/blog/pcie%C2%AE-60-specification-webinar-qa-deeper-dive-flit-mode-pam4-and-forward-error-correction-fec: *https://pcisig.com/blog/pcie%25C2%25AE-60-specification-webinar-qa-deeper-dive-flit-mode-pam4-and-forward-error-correction-fec*
+
+[7]https://pcisig.com/faq?field\_category\_value%5B%5D=pci\_express\_7.0: *https://pcisig.com/faq?field\_category\_value%255B%255D=pci\_express\_7.0*
+
+---
+
+# 24. PCIe P2P 是怎么工作的？GPU、NPU、NVMe 之间的数据为什么可以直接传？
+
+> 来源：https://mp.weixin.qq.com/s/NaCOmNHiPz-WDGzO9EmQ_A
+> 作者：烓围玮未
+> update 2026/10/25 12 : 46
+
+如果一块 NVMe SSD 里已经放着 NPU 下一批要处理的数据，常见做法是先把数据 DMA 到 Host DDR，再由 NPU 从 Host DDR 读走：
+
+`NVMe → PCIe → Host Memory → PCIe → NPU`
+
+但如果 NVMe 和 NPU 本身都是 PCIe Device，这里就有一个值得追下去的问题：Payload 为什么一定要先在 Host Memory 落一次地？
+
+PCIe Peer-to-Peer，简称 P2P，解决的就是这类 Device-to-Device 数据路径问题。
+
+这里的“直接”需要先划清边界。它指的是 Payload 不再必须以 Host System Memory 作为中间落点，并不意味着 CPU、Driver、Root Complex 或软件栈从系统里消失。CPU 仍然可能负责设备枚举、地址映射、DMA 配置和同步；Control Path 和 Data Path 是两回事。
+
+## 24.1 Host-Mediated 与 P2P 数据路径
+
+先看传统的 Host-Mediated 路径。
+
+假设 Device A 是 NVMe，Device B 是一块 GPU 或 NPU Accelerator。Device A 可以先通过 DMA 把数据写入 Host Memory，等数据准备好以后，再由 Device B 发起 DMA，把数据读入自己的 Local Memory。
+
+Payload 实际经历了两段搬运：
+
+`Device A → Host Memory`
+
+`Host Memory → Device B`
+
+Host DDR 在这里承担了中间 Buffer。这个模型清晰，CPU、IOMMU、OS 和 Driver 都围绕 System Memory 有成熟的数据管理方式；代价则是额外占用 Host Memory Bandwidth，并增加一次数据落地和再次读取。
+
+P2P 改变的是 Payload Path：
+
+`Device A → PCIe Fabric → Device B Peer Resource`
+
+如果 Device B 的某块资源能够作为 PCIe 可访问空间暴露出来，Device A 内部的 DMA Engine 就可以针对这个 Peer Address 发起 PCIe Memory Transaction。
+
+这并不是“PCIe Fabric 自动帮两个设备搬数据”。系统仍然需要 Requester、目标地址、路由和软件配置；只是大块 Payload 不必先复制到 Host DDR 再搬一次。
+
+对高吞吐系统来说，这个价值有时比“少一次 copy”更重要。假设 1 GB Payload 原本需要先写 Host DDR，再从 Host DDR 读出，主存系统就要承担与这批数据对应的写流量和读流量。P2P 如果能让数据直接落到 Peer Resource，就有机会把这部分 Traffic 从 Host Memory Path 上拿掉。
+
+更重要的是，数据面改变以后，控制面并不需要跟着“消失”。CPU 完全可以先创建 Queue、配置 Peer Buffer、写 Doorbell，然后让两个 Device 自己完成大块 Payload 的交换。很多高性能 I/O 架构追求的并不是让 CPU 什么都不做，而是让 CPU 负责控制，让 DMA Engine 负责持续搬运。把两种职责拆开之后，P2P 的系统价值会更容易理解。
+
+![Figure 1](PCIe_AI_assets/image-0169.png "Figure 1")
+
+## 24.2 Peer Memory 地址映射
+
+另一个 Device 内部的 Memory，为什么会变成 Requester 能访问的 PCIe 地址？
+
+PCIe Device 内部可能有 Register、Doorbell、Local SRAM、Frame Buffer、HBM/DDR 或设备自己管理的 Memory Pool。这些资源不会因为两个设备都挂在 PCIe 上，就天然互相可见。
+
+要建立 Peer Access，至少要有一部分资源成为 PCIe-visible Resource。
+
+最常见的基础机制之一是 BAR，或者基于 BAR 建立的 Window / Aperture。系统给这类 Resource 分配 PCIe Memory Address Space 后，另一个 Requester 看到的就不再是“GPU 内部某块显存”这种设备内部概念，而是一段可以作为 PCIe Memory Request 目标的地址范围。
+
+可以抽象成：
+
+`Device-local Resource → PCIe-visible Window → PCIe Address → Peer DMA`
+
+Linux PCI P2PDMA 框架就采用了 Provider / Client / Orchestrator 的模型。Provider Driver 可以把一个 BAR，或者 BAR 的一部分，注册成 P2P DMA Resource，再由其他 Client 使用。[1] NVIDIA GPUDirect Storage 也通过 GPU BAR1 Aperture 让其他 PCIe Device 的 DMA Engine“看到”GPU Memory。[2]
+
+所以“P2P 就是访问对方 BAR”仍然不够准确。BAR 是资源暴露的一种重要机制，但真实设备可能只开放一个 Aperture，也可能由 Driver 动态管理 Window，而不是把全部 Local Memory 原样映射出来。
+
+这里还存在两个工程约束。
+
+第一是 Addressability。AMD 的公开文档明确指出，如果 Peer BAR 地址超过 Requester 的物理寻址能力，P2P DMA 就无法访问这段 BAR Memory。[5]
+
+第二是 Aperture Size。设备内部可能有很大的 Local Memory，但当前能够暴露给 Peer DMA 的 Window 只有其中一部分。NVIDIA GDS 会在 Transfer Size 超过当前 BAR1 Aperture 时对传输进行分块，并使用 GPU Memory 中的中间 Buffer 处理窗口限制。[2]
+
+因此这一层真正要确认的不是“有没有 BAR”，而是：
+
+`Peer Resource 是否已经成为 Requester 可描述、可寻址、可访问的目标地址。`
+
+![Figure 2](PCIe_AI_assets/image-0170.png "Figure 2")
+
+## 24.3 PCIe Peer Routing
+
+有了 Peer Address，下一步才轮到 TLP。
+
+假设 Device A 的 DMA Engine 要向 Device B 的 Peer Memory 写入数据，它会生成指向目标地址的 PCIe Memory Write Request。进入 PCIe Fabric 后，桥和 Switch 根据地址窗口与路由配置，把 Request 向覆盖目标地址的方向转发。
+
+对于 Memory Request，这里的主线仍然是 Address Routing。
+
+这和 CPU 访问 PCIe MMIO 的思路是一脉相承的：CPU 发出的地址最终被映射到某个 PCIe Resource；P2P 只是把 Requester 换成了另一个 PCIe Device。
+
+如果两个 Endpoint 位于同一个 PCIe Switch 下，一条可能的数据路径是：
+
+`Device A → Switch → Device B`
+
+Linux Kernel 的 P2PDMA 文档明确指出，在 TLP 到达 Host Bridge 或 Root Port 之前，PCIe hierarchy 内的路由是明确的；如果路径包含 PCIe Switch，并且 ACS 设置允许，Transaction 可以完全留在 PCIe hierarchy 内而不达到 Root Port。[1]
+
+P2P 也没有创造一种新的“Peer Packet”。它仍然建立在 PCIe 已有的 Memory Transaction 语义上。Requester 发 Memory Write 时可以持续把 Payload 推向 Peer Resource；Memory Read 则还会受到 Completion Return、Round-trip Latency 和 Outstanding 能力的影响。
+
+这也意味着 Write-heavy 和 Read-heavy 的 P2P Workload 不能简单用同一套性能预期。Posted Write 更接近持续的数据注入问题，而 Read 需要维持足够多的 Outstanding Request 才能隐藏往返延迟。如果 Peer Device 对 Read Completion 的处理能力较弱，即使拓扑完全支持 P2P，Read Path 仍可能先碰到 Completion 或内部 Memory Access 的瓶颈。
+
+所以从协议层看，P2P 的基本元素并不神秘：
+
+`Requester + Address + Routing + Transaction`
+
+真正复杂的是，这些元素放进完整平台以后，这条路径是否仍然成立。
+
+![Figure 3](PCIe_AI_assets/image-0171.png "Figure 3")
+
+## 24.4 拓扑与 P2P 可达性
+
+P2P 最容易被低估的地方是 Topology。
+
+两个 Device 都支持 PCIe，并不能推出它们一定能够互相 P2P。协议只规定到一定边界内的 Transaction 行为，进入 Host Bridge 之后，平台实现就开始变得重要。
+
+最简单的是两个 Endpoint 位于同一个 Switch 或同一条清晰的 PCIe hierarchy 内。此时 Peer Traffic 有机会在局部路径完成，例如：
+
+`NVMe → Switch → NPU`
+
+如果两个 Device 分别挂在不同 Root Port 下，路径就可能变成：
+
+`Device A → Root Port A → Host / SoC → Root Port B → Device B`
+
+这时 Transaction 可能需要在 Host Bridge 内 hairpin，也可能经过 SoC 内部 I/O Fabric。Linux Kernel 文档指出，PCIe Specification 并没有统一定义 hierarchy domain 之间的 Transaction Forwarding，因此 Linux 默认会阻止这类不确定路径，只有已知安全的平台才能放开。[1]
+
+再往外走到 Cross Socket / NUMA，系统行为会更复杂。NVIDIA 的 GPUDirect RDMA 文档把路径粗略分成“只有 PCIe Switch”“经过单个 CPU/IOH”“跨 CPU/IOH 与 QPI/HT”三类，其中只有 Switch 的路径通常最理想，而跨 CPU Interconnect 的路径可能性能很差，甚至在某些平台上不能可靠工作。[4]
+
+因此 P2P 的一个核心判断是：
+
+`Device Capability ≠ System Reachability`
+
+工程上判断 P2P 时，第一件事往往不是看 Datasheet 上有没有“Supports P2P”，而是把 PCIe Topology 画出来。
+
+同一套 Device 换一块主板、换一个 Root Port，甚至只是 BIOS/Firmware 对 MMIO Window 和 ACS 的配置不同，P2P 的可达性和实际路径都可能变化。对于 SoC / Board 架构来说，如果某些设备之间预期存在高带宽 Peer Traffic，就应该在平台规划阶段把它们放在合适的 hierarchy 下，而不是系统集成完成后再靠软件补救。
+
+这也是 P2P 很容易从“设备功能”升级成“平台架构约束”的原因。芯片阶段要决定 Root Port、Switch 和 I/O Fabric 怎么组织；板级阶段要决定 Slot 和 Device 放在哪条 PCIe Tree；Firmware 要分配足够的 MMIO Window；OS 和 Driver 最后才有机会在这些前提之上建立 Peer Mapping。前面任何一级没有预留条件，后面通常都很难靠一个软件开关补回来。
+
+![Figure 4](PCIe_AI_assets/image-0172.png "Figure 4")
+
+## 24.5 访问控制与软件协同
+
+即使地址正确、Topology 也连得通，P2P 仍然不是“把 DMA Destination 填成 Peer Address”就结束了。
+
+系统还要回答两个问题：这次访问是否被允许，以及谁来管理这条路径。
+
+ACS 是一个典型例子。它提供 PCIe hierarchy 中与访问控制、隔离和 Redirect 相关的能力。Linux Kernel 明确把 ACS Settings 作为判断 Transaction 能否留在局部 PCIe hierarchy 的条件之一。[1] NVIDIA GDS 的平台文档也指出，在其典型 x86 配置中，ACS Redirect 会让 Peer Transaction 经过 Root Complex，从而增加延迟并影响可持续吞吐。[3]
+
+也不能把 ACS 简化成“关掉就能解决 P2P”的开关。安全隔离、虚拟化和平台策略同样需要它。更值得记住的是：
+
+`Topology 决定物理上怎么连，Policy 决定 Transaction 实际允许怎么走。`
+
+IOMMU 更不能简单理解成 P2P 的敌人。不同平台和软件栈的实现差异很大。NVIDIA 当前 GDS 文档在多数传统系统上建议避免让 IOMMU 把 Direct Path 强制经过 Root Complex，但 Grace Hopper 平台并不需要同样处理；GPUDirect RDMA 又对地址转换有自己的约束。[3][4] AMD 的文档则说明 IOMMU 可以为 DMA 创建受控的 I/O Virtual Address Space，并用于处理部分设备的物理地址能力限制。[5]
+
+所以更稳妥的工程结论是：
+
+`IOMMU 是否参与、怎样参与，以及对 Peer Path 的影响，是平台相关的系统契约。`
+
+Software 同样绕不开。Driver / Runtime 可能需要处理 Peer Resource Discovery、Address Mapping、DMA Programming、Buffer Ownership、Synchronization 和 Error Handling。Linux P2PDMA 甚至明确把 Provider、Client 和 Orchestrator 分成协作角色。[1]
+
+这个三角色模型很有代表性：Provider 负责把资源暴露出来，Client 负责真正使用这块资源发起或接收 DMA，Orchestrator 则负责确认这些设备在拓扑上是否兼容，并把一次完整的数据流组织起来。单看其中任何一个 Driver 都看不出完整 P2P Path，只有把三个角色和平台 Topology 放在一起，系统行为才闭合。
+
+这也是 P2P 很典型的 HW/SW Co-Design 属性：Payload 可以不经过 Host Memory，但 Control Path 仍然可能经过 CPU；Hardware 提供可达的数据通道，Software 把它建立、授权并维护起来。
+
+这里尤其不能把 P2P 和 Cache Coherence 混在一起。PCIe Memory Transaction 能到达 Peer Resource，并不意味着两个 Device 自动拥有一致的 Cache View。Producer / Consumer 顺序、Fence、Doorbell、Completion 或更上层 Queue Protocol 仍然需要单独设计。
+
+![Figure 5](PCIe_AI_assets/image-0173.png "Figure 5")
+
+## 24.6 P2P 性能边界
+
+从路径上看，P2P 很诱人。
+
+Host-Mediated：
+
+`Device A → PCIe → Host Memory → PCIe → Device B`
+
+P2P：
+
+`Device A → PCIe Fabric → Device B`
+
+少了一次 Host Memory staging，似乎就应该更快。但真实性能不能只靠数箭头。
+
+P2P 不会提高 PCIe Link 本身的物理带宽，也不会自动增强 DMA Engine 或 Peer Memory。最终吞吐仍然受到 PCIe Generation / Width、Switch Path、DMA Engine、Peer Memory Bandwidth、Transfer Size、Synchronization 和 NUMA Topology 等因素影响。
+
+NVIDIA GDS 的 Benchmarking Guide 明确要求检查 GPU、NVMe 和 NIC 是否位于同一个 PCIe Switch 或 Root Complex，以及路径是否需要穿过多个 PCIe Port 或 CPU Socket，因为这些因素会直接影响 Delivered Throughput 和 Latency。[3]
+
+因此 P2P 优化的首先是 Data Path Cost：
+
+- 减少 Host Memory staging；
+- 降低额外 Memory Traffic；
+- 减少部分 Copy / Buffering；
+- 有机会缩短端到端 Latency。
+
+这些优势能不能转化成应用性能，还要看路径上的每一级资源。
+
+更值得关注的是 Delivered Bandwidth 和 Delivered Latency，而不是一个简单的 `P2P = ON`。
+
+两个设备即使都是 PCIe Gen5 x8，如果一条路径只经过一个 Switch，另一条需要上到 Root Complex、穿过 SoC Fabric 再下到另一个 Root Port，端到端行为也不会因为 Link Rate 一样就自动相同。
+
+Read 和 Write 也可能呈现不同的性能特征。大块 Posted Write 更容易形成持续流量；Read 需要等待 Completion，Round-trip Latency、Outstanding Depth 和目标设备的 Completion Handling 都可能成为限制。NVIDIA GPUDirect RDMA 也特别指出，某些处理器架构上的 P2P Read Bandwidth 会比纯 Switch 路径受到更明显的限制。[4]
+
+因此性能建模时，P2P 应该被当成完整路径：
+
+`Source Engine → PCIe → Switch / RC → Peer Interface → Peer Memory`
+
+每一级都有自己的带宽、延迟和并发能力。工程上可以先用一个很朴素的思路检查：持续吞吐不会高于这条路径中最窄的一段，而端到端 Latency 则是多个阶段共同累积的结果。PCIe Link 很宽，如果 Source DMA 只能持续送出一半速率，或者 Peer Memory Controller 已经被其他业务占满，那么“支持 P2P”本身并不会把这些瓶颈消掉。
+
+所以 P2P 性能验证最好同时看 Link Counter、DMA Engine、Peer Memory Traffic 和 Topology，而不是只跑一个带宽测试得到数字以后，就把结果全部归因到 PCIe。
+
+![Figure 6](PCIe_AI_assets/image-0174.png "Figure 6")
+
+## 24.7 典型 P2P 应用场景
+
+P2P 不是 GPU 或 AI 专属机制，但 AI 系统确实让这种数据路径越来越常见。
+
+第一类是 Storage-to-Accelerator。NVMe 中保存模型、Tensor 或输入数据时，如果 Storage Device 和 Accelerator 具备合适的 Peer Path，就有机会减少 Host Memory staging。GPUDirect Storage 就是成熟例子：Storage DMA 可以通过 GPU BAR1 Aperture 面向 GPU Memory 搬运数据。[2]
+
+第二类是 Network-to-Accelerator。NIC 收到的数据可以通过 GPUDirect RDMA 一类机制直接面向 GPU Memory，减少 CPU Host Memory 作为 Bounce Buffer 的参与。[4]
+
+第三类是 Accelerator-to-Accelerator。多块 GPU、NPU 或其他 PCIe Accelerator 之间可以利用 Peer Memory Exchange 减少不必要的 Host Memory 中转。AMD HIP Runtime 也直接提供了 Peer Access 能力检查以及 Peer-to-Peer Memory Copy API。[6]
+
+这些场景表面上分别属于 Storage、Network 和 Accelerator，底层条件却很相似：
+
+`Resource 可见 → Address 可达 → Topology 可路由 → Policy 允许 → Software 建立 → DMA 搬运`
+
+对于 AI 系统还有一个额外价值：Host DDR 往往不是空闲的中转站。CPU、预处理、Runtime、系统服务和其他 Accelerator 都可能同时争用 Memory Bandwidth。如果每一份来自 Storage 或 NIC 的大块 Tensor 都必须先经过 Host Memory，再被 NPU/GPU 读取，主存很容易成为共享 Traffic 的汇聚点。
+
+P2P 不是为了让 Host Memory 消失，而是让那些本来不需要落到 Host 的 Payload 留在更合适的数据路径上。
+
+## 24.8 P2P 系统架构要点
+
+把前面的机制收起来，PCIe P2P 最终可以归结成一条系统链：
+
+`Peer Resource → Address Mapping → Reachable Topology → Routing / Protection → DMA → Synchronization / Ownership → Peer Data Path`
+
+这里任何一层不成立，“支持 P2P”都可能只停留在 Capability 层面。
+
+实际做系统架构时，可以把 P2P 拆成两张图看。
+
+第一张是 Control Plane：谁发现 Peer、谁建立 Mapping、谁配置 Policy、谁下发 DMA、谁负责同步和异常恢复。
+
+第二张是 Data Plane：Payload 从哪个 Engine 出发、经过哪些 PCIe Link / Switch / Root Port、最终落到哪一块 Peer Resource。
+
+这两张图如果混在一起，很容易产生两种相反的误判：看到 CPU 参与配置，就认为“这不算真正 P2P”；或者只看到两个 Device 之间存在 PCIe 连接，就认为 Payload 一定能够直接过去。
+
+前者混淆了控制面和数据面，后者忽略了系统可达性。
+
+PCIe P2P 表面上讨论的是两个 Device 能不能直接传数据，落到完整系统里，连接的却是 Device Memory、PCIe Address Space、Topology、Routing、IOMMU/ACS、DMA 和 Software Ownership。协议能力只是起点，真正可用的 Peer Path，需要这些层次一起闭合。
+
+![Figure 7](PCIe_AI_assets/image-0175.png "Figure 7")
+
+**技术很重要，技术背后的思想更重要！**
+
+芯片设计中的很多问题，单看一个模块并不复杂，但放进完整系统后才会真正体现难度。
+
+如果这篇文章对你的工作或学习有帮助，欢迎点赞、在看，也欢迎关注 x\_chip，后续一起讨论更多 SoC 架构与芯片设计实践。
+
+## 24.9 参考资料
+
+[1] Linux Kernel Documentation, `PCI Peer-to-Peer DMA Support`.
+
+[2] NVIDIA, `GPUDirect Storage Design Guide`, Release r1.16.
+
+[3] NVIDIA, `GPUDirect Storage Benchmarking and Configuration Guide`, Release r1.18, 2026.
+
+[4] NVIDIA, `GPUDirect RDMA`, CUDA 12.6 Documentation.
+
+[5] AMD ROCm Documentation, `BAR access limits and physical addressing for AMD GPUs`.
+
+[6] AMD HIP Runtime Documentation, `PeerToPeer Device Memory Access`.
+
+转载授权：欢迎全文转载，无需授权；请保留作者「烓围玮未」及来源「微信公众号：芯片设计进阶之路（x\_chip）」，不得冒充原创或歪曲原意。
