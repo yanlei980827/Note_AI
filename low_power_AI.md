@@ -4,6 +4,7 @@
 
 [1. 专栏汇总](#1-专栏汇总)  
 　　[1.1 卷芯菜不够卷](#11-卷芯菜不够卷)  
+　　[1.2 芯片漫谈](#12-芯片漫谈)  
 [2. 四类低功耗标准单元设计速查指南](#2-四类低功耗标准单元设计速查指南)  
 　　[2.1 四类单元核心定位与基础属性](#21-四类单元核心定位与基础属性)  
 　　[2.2 各单元关键使用规则](#22-各单元关键使用规则)  
@@ -398,6 +399,83 @@
 　　　　[38.9.1 为什么需要 Power-Aware 覆盖率](#3891-为什么需要-power-aware-覆盖率)  
 　　　　[38.9.2 三个设计阶段都要验证](#3892-三个设计阶段都要验证)  
 　　　　[38.9.3 结论：Power-Aware 验证是必须的](#3893-结论power-aware-验证是必须的)  
+[39. SoC低功耗架构：电源域该怎么划？](#39-soc低功耗架构电源域该怎么划)  
+　　[39.1 哪些电路必须留在工作状态](#391-哪些电路必须留在工作状态)  
+　　[39.2 空闲多久，断电才有收益](#392-空闲多久断电才有收益)  
+　　[39.3 断电前要处理的状态和请求](#393-断电前要处理的状态和请求)  
+　　[39.4 供电关掉前后，接口怎样保持安全](#394-供电关掉前后接口怎样保持安全)  
+　　[39.5 从逻辑方案到物理实现](#395-从逻辑方案到物理实现)  
+[40. IC实战04-低功耗设计：UPF才是真正的硬骨头](#40-ic实战04-低功耗设计upf才是真正的硬骨头)  
+　　[40.1 低功耗设计：UPF才是真正的硬骨头](#401-低功耗设计upf才是真正的硬骨头)  
+　　[40.2 时钟门控ICG的正确使用——插入率与功耗的U形曲线](#402-时钟门控icg的正确使用插入率与功耗的u形曲线)  
+　　　　[40.2.1 功耗的物理分解](#4021-功耗的物理分解)  
+　　　　[40.2.2 ICG的标准单元结构](#4022-icg的标准单元结构)  
+　　　　[40.2.3 插入率与功耗的U形曲线](#4023-插入率与功耗的u形曲线)  
+　　[40.3 电源关断的漏电流通路分析——三条漏电路径](#403-电源关断的漏电流通路分析三条漏电路径)  
+　　　　[40.3.1 Power Switch的工作原理](#4031-power-switch的工作原理)  
+　　　　[40.3.2 三条漏电路径的物理本质](#4032-三条漏电路径的物理本质)  
+　　[40.4 Power Domain划分策略——三种域的协同设计](#404-power-domain划分策略三种域的协同设计)  
+　　　　[40.4.1 Always-On域——芯片的"心脏"](#4041-always-on域芯片的心脏)  
+　　　　[40.4.2 Switchable域——省电的主力军](#4042-switchable域省电的主力军)  
+　　　　[40.4.3 Retention域——快速唤醒的代价](#4043-retention域快速唤醒的代价)  
+　　[40.5 Isolation策略与Retention的冲突解决](#405-isolation策略与retention的冲突解决)  
+　　　　[40.5.1 三种Clamp策略](#4051-三种clamp策略)  
+　　　　[40.5.2 Isolation与Retention的时序冲突](#4052-isolation与retention的时序冲突)  
+　　[40.6 Level Shifter放置策略——三种位置的工程权衡](#406-level-shifter放置策略三种位置的工程权衡)  
+　　　　[40.6.1 Source-side放置](#4061-source-side放置)  
+　　　　[40.6.2 Target-side放置](#4062-target-side放置)  
+　　　　[40.6.3 Mid-point放置](#4063-mid-point放置)  
+　　[40.7 Power Domain切换的Glitch分析——时序波形与抑制](#407-power-domain切换的glitch分析时序波形与抑制)  
+　　　　[40.7.1 Glitch的产生机制](#4071-glitch的产生机制)  
+　　　　[40.7.2 Glitch抑制的工程方法](#4072-glitch抑制的工程方法)  
+　　[40.8 UPF完整代码示例——从零搭建低功耗架构](#408-upf完整代码示例从零搭建低功耗架构)  
+　　[40.9 ============================================================](#409)  
+　　[40.10 UPF Example: Multi-domain SoC Low Power Architecture](#4010-upf-example-multi-domain-soc-low-power-architecture)  
+　　[40.11 ============================================================](#4011)  
+　　[40.12 --- Step 1: Define Power Domains ---](#4012-step-1-define-power-domains)  
+　　[40.13 --- Step 2: Define Supply Nets ---](#4013-step-2-define-supply-nets)  
+　　[40.14 --- Step 3: Define Supply Sets ---](#4014-step-3-define-supply-sets)  
+　　[40.15 --- Step 4: Map Supply Nets to Domains ---](#4015-step-4-map-supply-nets-to-domains)  
+　　[40.16 --- Step 5: Create Power Switch ---](#4016-step-5-create-power-switch)  
+　　[40.17 --- Step 6: Set Isolation ---](#4017-step-6-set-isolation)  
+　　[40.18 --- Step 7: Set Retention ---](#4018-step-7-set-retention)  
+　　[40.19 --- Step 8: Set Level Shifter ---](#4019-step-8-set-level-shifter)  
+　　[40.20 --- Step 9: Define Power Strategy Rules ---](#4020-step-9-define-power-strategy-rules)  
+　　[40.21 UPF与CPF之争——历史演进与IEEE 1801统一](#4021-upf与cpf之争历史演进与ieee-1801统一)  
+　　[40.22 RTL编码规范——低功耗编码7条铁律](#4022-rtl编码规范低功耗编码7条铁律)  
+　　[40.23 UPF验证流程——形式化验证与仿真验证](#4023-upf验证流程形式化验证与仿真验证)  
+　　　　[40.23.1 形式化验证（Formal Verification）](#40231-形式化验证formal-verification)  
+　　　　[40.23.2 仿真验证（Simulation Verification）](#40232-仿真验证simulation-verification)  
+　　　　[40.23.3 Signoff Checklist](#40233-signoff-checklist)  
+　　[40.24 功耗估算——从前端估算到签核级分析](#4024-功耗估算从前端估算到签核级分析)  
+　　　　[40.24.1 前端架构级估算（精度 +/- 30%）](#40241-前端架构级估算精度-30)  
+　　　　[40.24.2 RTL级功耗分析（精度 +/- 20%）](#40242-rtl级功耗分析精度-20)  
+　　　　[40.24.3 签核级IR Drop分析（精度 +/- 5%）](#40243-签核级ir-drop分析精度-5)  
+　　　　[40.24.4 EM（Electromigration）分析](#40244-emelectromigration分析)  
+　　[40.25 总结——低功耗是全链路系统工程](#4025-总结低功耗是全链路系统工程)  
+[41. 综合项目实战](#41-综合项目实战)  
+　　[41.1 项目目标](#411-项目目标)  
+　　[41.2 完整流程五步](#412-完整流程五步)  
+　　　　[41.2.1 第一步：编写UPF文件](#4121-第一步编写upf文件)  
+　　　　[41.2.2 第二步：RTL综合与UPF集成](#4122-第二步rtl综合与upf集成)  
+　　　　[41.2.3 第三步：功耗分析与报告](#4123-第三步功耗分析与报告)  
+　　　　[41.2.4 第四步：物理实现与GDS输出](#4124-第四步物理实现与gds输出)  
+　　　　[41.2.5 第五步：签核功耗分析](#4125-第五步签核功耗分析)  
+　　[41.3 全流程关键原则](#413-全流程关键原则)  
+[42. 低功耗设计未来趋势](#42-低功耗设计未来趋势)  
+　　[42.1 近阈值计算（NTC）](#421-近阈值计算ntc)  
+　　[42.2 自适应体偏置（ABB）](#422-自适应体偏置abb)  
+　　[42.3 AI驱动的功耗优化](#423-ai驱动的功耗优化)  
+　　[42.4 三大方向融合趋势](#424-三大方向融合趋势)  
+[43. 何以低功耗 —— （1）电是如何从电源到达晶体管的](#43-何以低功耗-1电是如何从电源到达晶体管的)  
+　　[43.1 供电逻辑](#431-供电逻辑)  
+　　[43.2 外部电源与 PMIC](#432-外部电源与-pmic)  
+　　[43.3 封装](#433-封装)  
+　　[43.4 片上电源网络](#434-片上电源网络)  
+　　[43.5 片上电源管理](#435-片上电源管理)  
+　　[43.6 最终标准单元乃至晶体管看到的电](#436-最终标准单元乃至晶体管看到的电)  
+　　[43.7 总结](#437-总结)  
+[44. 何以低功耗 —— （2）一个具体案例讲UPF](#44-何以低功耗-2一个具体案例讲upf)  
 
 <!-- toc-end -->
 
@@ -410,6 +488,10 @@
 [芯片低功耗设计](https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzYzNDEzNTEzNg==&action=getalbum&album_id=4593598138716045316&subscene=126&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMzYzNDEzNTEzNg%3D%3D%26mid%3D2247485425%26idx%3D1%26sn%3Df64e2fc0c283f11a11f2b541eb99312e%26chksm%3Df1486a590c09fdcae8e01e7752ed9e5c6c10e333c00adfd1692119f7f1ac7012b5942c645345%26sessionid%3D1788829422%26scene%3D126%26clicktime%3D1788829614%26enterid%3D1788829614%26subscene%3D10000%26ascene%3D3%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8424583-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1788829614098%26devicetype%3Dandroid-34%26version%3D28004a52%26nettype%3D3gnet%26abtest_cookie%3DAAACAA%3D%3D%26lang%3Dzh_CN%26session_us%3Dgh_671cb9c711f7%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQU7Gs5vsuuQoCwAfF1JgiFxLlAQIE97dBBAEAAAAAAB%2FfJShS86kAAAAOpnltbLcz9gKNyK89dVj0VvzCVXfT2qb3ev9c6jhnH3ttWeRKGOANoSb2PJvWQOsEMrziw%2BkFkr2Wzeidm%2FqDDRyCdcyY9n%2BJ1R8mz2xdq7w1RAmIGMeLdhuOitparTeK6cXDmzW2fK19l%2F8rX7Aa38DbAH5iaeQkFnKf0d3gsHsFihUzgtiTj0vrufJXu19l6TiXM5mQULvjKvxvIrZ1cFxoeZI7uov06PFOaTmJotGe7FeZAqnD9643sKQTV8CTB7YKS5jAv0B9A72ygrk%3D%26pass_ticket%3DW253R1VHfPu1wlAFbzPYHSTjKADaz%2BiaZ2CijUrzLrZGpDLs4Hd%2BiMA9nKc95evi%26wx_header%3D3&nolastread=1#wechat_redirect)
 
 ![image-20260915215738593](low_power_AI.assets/image-20260915215738593.png)
+
+## 1.2 芯片漫谈
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzAxOTgyMTkxOA==&action=getalbum&album_id=3761664034891022345&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FzIm4qIvdI9UoRP0wop4N3g&mid=2649326689&idx=1&nolastread=1#wechat_redirect
+
 
 
 
@@ -5910,7 +5992,7 @@ UPF是芯片低功耗设计的"通用语言"，其版本选择应以工具链支
 
 > 来源：https://mp.weixin.qq.com/s/7lcC-xE0aCO2O3Yq5Vcyjw
 > 作者：On-Chip Notes
-> update 2026/11/29 11 : 56
+> update 2026/11/29 13 : 31
 > **已截图**
 
 芯片功耗系列 · 第 12 篇 · 低功耗方法学
@@ -5926,7 +6008,7 @@ ASIC PPA 专题 · 数字芯片功耗深度解析 ｜ 本篇约 6300 字，阅�
 
 先把物理讲清楚。DVFS（动态电压频率调节）据实时负载调整电压和频率，是移动端与服务器端最广泛使用的系统级技术。它的关键不是"能调"，而是**为什么必须 V 与 f 一起调**（图 1）。
 
-![](low_power_AI_assets/image-20260915215738644.png)
+![](low_power_AI_assets/image-20260915215738665.png)
 
 图 1 ｜ DVFS 的 V–F 曲线与离散 OPP。电压与频率在时序上绑定，只能成对调节；一起降时频率线性、电压按平方贡献，因此功耗下降快于性能下降——这是 DVFS 改善能效的物理来源。工作模式是离散档位（数十至数百个 OPP），不是连续可调。
 
@@ -5948,7 +6030,7 @@ ASIC PPA 专题 · 数字芯片功耗深度解析 ｜ 本篇约 6300 字，阅�
 
 这是本篇最需要建立的一条直觉。**如果负载一直是满的，DVFS 一分钱都省不到。**它挣的是"大部分时间不需要那么快"这笔钱（图 2）。
 
-![](low_power_AI_assets/image-20260915215738645.png)
+![](low_power_AI_assets/image-20260915215738666.png)
 
 图 2 ｜ DVFS 收益的来源是负载的时间分布。负载长期满载时 DVFS 几乎无收益；负载以间歇/轻载为主时收益最大——这就是"40%–60%"区间宽度的主要来源。异构大小核更进一步：它换的不是工作点，而是执行单元，因此能效幅度更大（3–5×）。
 
@@ -5995,7 +6077,7 @@ ASIC PPA 专题 · 数字芯片功耗深度解析 ｜ 本篇约 6300 字，阅�
 
 DVFS 停在"降低工作点"，电源状态再往下一层：**把整块电路彻底关掉**（图 4）。
 
-![](low_power_AI_assets/image-20260915215738647.png)
+![](low_power_AI_assets/image-20260915215738668.png)
 
 图 4 ｜ 电源状态的三个档位。ON 省不了什么但随时可用；Retention 关闭主电源、只给保持寄存器供电；Power-Down 彻底断电、漏电接近零但状态丢失。选哪个状态取决于"空闲时长 × 省下的功率"是否大于"进入 + 退出的能耗"——这也是课件所说"越大模块盈亏平衡时间越长"的含义。
 
@@ -6015,7 +6097,7 @@ DVFS 停在"降低工作点"，电源状态再往下一层：**把整块电路�
 
 ## 37.5 收益兑现的三道门
 
-![](low_power_AI_assets/image-20260915215738648.png)
+![](low_power_AI_assets/image-20260915215738669.png)
 
 图 5 ｜ DVFS 收益兑现的三道门。负载分布决定潜力大小，切换代价决定能否频繁调节，PMIC 协同决定落地精度。三道门都过，理论收益才会变成可验收的数字；任何一道缺失，"40%–60%"就只是潜力上限。
 
@@ -7055,3 +7137,1489 @@ Power-aware 覆盖率专门盯功耗维度，要覆盖三个对象：
 对验证工程师来说，这意味着：**低功耗验证是验证职责的一部分，而不是"设计的事"**。验证工程师要能读懂 UPF、写 power-aware testbench、跑静态检查、盯 power-aware 覆盖率——这就是这篇笔记想给你的完整能力地图。
 
 ◆ 记忆要点：Power-aware 覆盖率 = 系统电源状态覆盖 + 合法转换覆盖 + 非法转换负测试。低功耗验证在 **RTL / 网表 / PG 网表**三个阶段都要做（越早越便宜）。三件套：静态验证清结构、仿真清时序、覆盖率保完整。低功耗验证是验证工程师的分内事。
+
+---
+
+# 39. SoC低功耗架构：电源域该怎么划？
+
+> 来源：https://mp.weixin.qq.com/s/aQKlURgXQmM_NtRIphSq2Q
+> 作者：DMXAI
+> update 2026/11/29 16 : 16
+> **已截图**
+
+设想一颗端侧SoC：显示控制器持续取帧，NPU只在收到推理任务时运行，电源管理和唤醒逻辑则要一直工作。如果NPU和显示共用一个可关断电源域，显示运行期间NPU的供电也必须保持；单独划出NPU域，又会增加关断、唤醒和状态恢复的成本。电源域该怎样划，才能省电又不耽误下一次任务？
+
+划分电源域，先看哪些电路能够一起停止供电、一起恢复。NPU只有在空闲时间足以抵消上下电开销、唤醒赶得上任务、状态和跨域访问也能独立处理时，才值得从持续工作的逻辑中分出。否则，保持供电并停掉不用的时钟，可能是更合适的选择。DMXAI芯片验证
+
+## 39.1 哪些电路必须留在工作状态
+
+电源域是一组按同一供电状态管理的电路。它可以一直供电，也可以在设计允许时进入断电状态。一个电源域里可能有多路时钟；两个电源域也可以使用相同电压，只是分别控制供电。因此，划电源域并不是按RTL模块、时钟名或电压值直接分组。
+
+在这个例子里，唤醒检测与电源管理逻辑要在NPU断电时继续工作，可以放在常开域。显示控制器及其取帧所依赖的共享通路，在持续显示期间也必须保持可用。NPU计算核心和本地缓冲则有机会形成独立的可关断域，但前提是外部仍能在它断电时保存任务请求、发出唤醒，并处理指向该域的访问。
+
+这给出两种直观方案：NPU与显示等系统逻辑共用一个电源域，空闲时门控NPU时钟；或者让NPU拥有单独的可关断电源域，显示和共享互连继续供电。前者的控制较简单，但时钟停了，相关电路仍有漏电；后者能进一步减少被关断部分的漏电，却要为电源边界增加控制和恢复机制。门控时钟主要减少电路翻转带来的动态功耗。本文的独立划域方案，假设通过片上Power Switch切断NPU域的供电。
+
+![](low_power_AI_assets/image-20260915215738673.png)
+
+若显示一直运行而NPU常有较长空档，单独供电便能让NPU进入断电状态。若NPU几乎持续运行，或者显示取帧仍依赖被划入NPU域的共享通路，NPU就没有可用的断电窗口；这时应重新检查域边界。
+
+## 39.2 空闲多久，断电才有收益
+
+“可以关”还不等于“值得关”。比较两种方案时，基准可以设为NPU保持供电、但空闲时已经门控时钟。设两种状态的功率差为ΔP；NPU真正处于断电状态的时长为`t_off`；关断、唤醒和必要的状态恢复，相对保持供电额外消耗的能量合计为`E_extra`。一次断电带来的净节能量可按简化模型写成：
+
+```
+净节能量 = ΔP × t_off − E_extra
+```
+
+这里的ΔP应计入断电后仍需供电的保留单元和控制电路，`t_off`不含进入与退出断电状态所花的时间。只有净节能量大于零，这次断电在能量账上才划算；对应的最短稳定断电时间是`E_extra ÷ ΔP`。
+
+用一组纯演示数字试算：若两种状态相差50mW，一次关断和恢复的额外开销为0.25mJ，那么NPU至少要稳定断电5ms才能抵消开销。实际只关了3ms，会多花0.10mJ；能稳定关8ms，才净省0.15mJ。5ms只是这组假设下的能量平衡点，不能直接当作断电控制阈值；这些数字也不对应某款芯片的功耗或唤醒时间。
+
+![](low_power_AI_assets/image-20260915215738674.png)
+
+判断时要看每一次可用的空闲窗口，而不是把零散的空闲时间加起来。若NPU连续十次各空闲3ms，每次断电都要单独付出切换开销；累计30ms并不能让这十次操作变得划算。相反，一次足够长的空闲，才有机会越过收支平衡点。实际任务的到达方式因此会影响低功耗策略。
+
+能量之外，还要单独算时间。假设下一次推理请求到来后，系统要求NPU在规定时间内开始工作，供电恢复、时钟可用、复位释放以及状态重建都要占用这段预算。即使预计空闲时间很长、净节能量为正，只要唤醒赶不上任务，深度断电仍不能用于这个运行模式。短空闲和长空闲也不必采用同一种状态：短暂等待可只停时钟，长时间空闲再考虑断电。
+
+## 39.3 断电前要处理的状态和请求
+
+再看NPU域里有什么。把计算阵列与本地SRAM一起关掉，漏电降得更多；若SRAM里存着下一次任务要复用的权重，恢复时便要重新加载。另一种方案是只关计算阵列，让支持保留模式的SRAM继续保存内容。这要求SRAM在计算阵列断电期间仍满足保留模式的供电条件；启动可能更快，但保留部分仍会耗电。重新加载带来的时间、外存流量和能量，都应回到前面的预算中；哪种方案合适，取决于存储宏能力和实际任务。
+
+| 设计对象 | 关断前要确定的处理方式 | 对划域的影响 |
+| --- | --- | --- |
+| 配置寄存器与任务上下文 | 保留指定状态，或在唤醒后由硬件、固件重建 | 决定恢复时间和保留电路的范围 |
+| NPU本地SRAM | 采用受支持的保留模式，或允许内容丢失后重载 | 决定断电收益及下一次任务的启动开销 |
+| 尚未完成的访存请求 | 已接受的事务按协议结束，包括规定的错误响应；专门的中止机制仅在接口明确支持时采用 | 决定何时允许关闭接口与时钟 |
+| 新任务和唤醒请求 | 由断电期间仍工作的逻辑接收，必要时保存请求状态 | 决定哪些控制路径必须留在供电域 |
+
+这个表也说明，电源域边界不能只沿计算单元的外框画。若任务队列、唤醒检测或共享互连的一部分随NPU一起断电，系统可能连下一次任务都送不进去。相反，把所有本地存储都留在常开域，虽然恢复方便，却会减少断电带来的收益。哪些状态值得保留，要和任务到达间隔、重新加载成本一起判断。
+
+## 39.4 供电关掉前后，接口怎样保持安全
+
+当系统决定关闭NPU域，控制逻辑首先要阻止新任务进入，并按设计处理已经发出的访问。随后保存需要保留的状态，使跨域接口进入安全状态，再关闭NPU域的供电。对于NPU域送往持续供电域的信号，隔离单元（Isolation Cell）要在NPU供电失效前生效，让仍在工作的接收端看到规定的输入值；Power Switch负责切断受控电源路径。若其他模块还能访问NPU的寄存器或存储空间，系统必须定义断电期间的访问行为：请求等待唤醒，或按协议获得规定的响应。隔离值能否构成这种响应，也要看具体接口。
+
+唤醒时，系统先恢复供电，确认电源和所需时钟满足使用条件，再按方案完成复位控制与状态恢复。若采用保留寄存器，恢复时的复位不能清掉它们保存的状态。NPU具备接收请求和产生有效输出的条件后，才解除相关接口隔离。隔离值要按接口语义确定：对于以高有效`valid`表示事务有效的接口，可将它固定为0，让接收端在NPU断电期间看不到新的有效请求。
+
+![](low_power_AI_assets/image-20260915215738675.png)
+
+关断刚开始时，新任务可能恰好到来。此时是取消关断、完成关断后再唤醒，还是暂存任务等待恢复？答案取决于控制状态机和任务时限。若这些分支没有定义清楚，单看“正常关断”和“正常唤醒”两条波形，很容易漏掉真正影响可用性的路径。
+
+## 39.5 从逻辑方案到物理实现
+
+能量和唤醒时间的预算通过后，还要检查供电和信号边界能否实现。在本文假设的片上关断方案中，Power Switch网络、隔离与必要的状态保留单元会占用面积和布线资源。唤醒时给断电域重新充电，还要评估瞬时电流、供电压降以及Power Switch的开启方式，避免让仍在工作的电路受到影响。UPF（Unified Power Format，见IEEE 1801-2024标准）可用来描述电源域、开关和隔离等电源意图；描述文件本身不能证明电源网络和唤醒时序已经满足要求。
+
+验证时，要检查NPU关闭后显示能否持续取帧；指向断电NPU的访问会被挡住、等待还是触发唤醒；断电前的在途事务是否按协议收尾；状态保留与恢复后首笔任务的结果是否正确。还要覆盖任务恰好在关断边缘到来、连续请求导致多次进出低功耗状态等情况。电源感知仿真可帮助检查隔离和未知状态传播，功耗、唤醒时间及供电完整性则需要各自对应的分析与实现证据。
+
+NPU唤醒后若要把权重重新载入SRAM，可能与显示取帧争用外存带宽。对这颗SoC，独立关断的判断最终要放到实际任务间隔和并发负载中：既算净节能量，也核对NPU与显示的完成时限。
+
+---
+
+# 40. IC实战04-低功耗设计：UPF才是真正的硬骨头
+
+> 来源：https://mp.weixin.qq.com/s/ruvGUjUE1fuUiP2v2xrp1Q
+> 作者：芯智说
+> update 2026/11/29 16 : 20
+> **已截图**
+
+芯智说 · 数字IC设计实战进阶 #04     
+
+## 40.1 低功耗设计：UPF才是真正的硬骨头
+
+     穷尽到知识的荒原：从ICG功耗建模到UPF全流程签核的完整拆解   
+
+     手机SoC的功耗如果做不到3W以下，电池续航就不及格；IoT芯片的待机功耗如果做不到1uA以下，产品就没有竞争力。低功耗设计不是"锦上添花"的优化手段，而是决定芯片生死的硬指标。   
+
+     但大多数前端工程师对低功耗的理解停留在"插时钟门控、加电源关断"的层面。真正的硬骨头是什么？是**UPF——Unified Power Format**。UPF不是一个简单的配置文件，它是贯穿整个低功耗设计流程的"法律文件"，定义了Power Domain的拓扑、Isolation的策略、Retention的规则、Level Shifter的放置、Power Switch的控制逻辑——任何一个细节出错，轻则功能异常，重则芯片报废。   
+
+     这篇文章面向3-5年经验的IC工程师，追到"为什么"的尽头——ICG的U形曲线怎么来的？漏电流通路有几条？Power Domain怎么划分才科学？Isolation和Retention为什么冲突？Level Shifter放哪里最优？Glitch怎么产生的？UPF代码怎么写？UPF和CPF的恩怨情仇是怎样的？低功耗编码有哪些铁律？UPF验证怎么做？功耗估算从前端到签核要经历几轮？如果你是那个"知道低功耗概念但总觉得差一层"的工程师，这篇文章就是补上最后一层深度的。   
+
+       01.     
+
+## 40.2 时钟门控ICG的正确使用——插入率与功耗的U形曲线
+
+     时钟门控（Integrated Clock Gating, ICG）是低功耗设计的第一道防线。原理很简单：当某个模块不工作时，关闭它的时钟，消除所有翻转功耗。但"简单"往往是"复杂"的伪装——ICG的使用远比大多数人想象的微妙。   
+
+### 40.2.1 功耗的物理分解
+
+     要理解ICG的价值，先要把芯片功耗拆清楚。CMOS电路的总功耗由三部分组成：   
+
+**P\_total = P\_dynamic + P\_short\_circuit + P\_leakage**
+
+**动态功耗：**P\_dynamic = alpha \* C \* V^2 \* f
+       alpha = 开关活动因子（0到1之间）
+       C = 负载电容
+       V = 供电电压
+       f = 时钟频率
+
+**短路功耗：**P\_sc = I\_sc \* V \* f \* t\_sc
+       I\_sc = NMOS和PMOS同时导通时的短路电流
+       t\_sc = 两管同时导通的时间窗口（与输入信号跳变速率相关）
+
+**漏电功耗：**P\_leak = V \* (I\_sub + I\_gate + I\_junction)
+       即使时钟停止，漏电功耗依然存在——这是ICG无法消除的功耗成分     
+
+     ICG的目标是将alpha降至接近0，从而消除动态功耗和短路功耗。但请注意：**ICG无法消除漏电功耗。**在先进工艺节点（7nm/5nm/3nm），漏电功耗占比已经达到30-50%，这就是为什么仅靠ICG远远不够。   
+
+### 40.2.2 ICG的标准单元结构
+
+     工业界标准ICG的结构不是简单的AND门或OR门做时钟选通。一个合格的ICG标准单元包含：   
+
+- **Latch-based ICG：**
+
+  在en信号路径上插入一个锁存器（负电平锁存），确保en信号的变化只发生在时钟低电平期间。这消除了output端的glitch，是工业界最常用的结构。
+- **AND-type ICG：**
+
+  en信号直接与时钟做AND运算。结构简单，但en变化可能产生glitch（当en与时钟存在竞争时），需要额外的约束。
+- **OR-type ICG（低有效）：**
+
+  用于特殊场景，如scan模式下时钟需要强制打开。
+
+     Latch-based ICG的时序约束非常严格：**en信号的setup time必须满足在时钟下降沿之前的最小时间窗口。**如果en的变化太靠近时钟下降沿，可能导致ICG输出一个"窄脉冲"（runt pulse），这个脉冲窄到下游的时钟树buffer无法正确传播，或者导致某些寄存器采到亚稳态。   
+
+### 40.2.3 插入率与功耗的U形曲线
+
+     这是ICG设计中最深刻的工程洞察：**ICG插入率与总功耗之间存在一个U形曲线关系。**
+
+![ICG插入率与功耗的U形曲线](low_power_AI_assets/image-20260915215738676.png)
+
+       图1：ICG插入率与总功耗的U形曲线——最优插入率Sweet Zone在60-80之间     
+
+     U形曲线的左端（低插入率）很好理解：ICG插得少，省的电少，动态功耗高。但U形曲线的右端（高插入率导致功耗反而上升）就不是那么直观了：   
+
+       过度ICG插入的三大惩罚     
+
+**1. 时钟树面积膨胀：**每个ICG本身有延迟（insertion delay约50-150ps），插入过多ICG意味着时钟树需要更多的buffer来补偿延迟，时钟树面积和功耗反而增加。
+
+**2. 布线电容增加：**ICG的enable信号需要布线到每一个ICG单元，大量的enable布线增加了寄生电容，这些电容本身也在消耗动态功耗。
+
+**3. 时序收敛恶化：**ICG引入的额外delay和uncertainty使得时钟域交叉路径的setup/hold timing更难收敛，STA可能需要插入更多delay buffer（DCC），形成恶性循环。     
+
+**工程Sweet Zone：**对于大多数SoC设计，ICG插入率（被门控的寄存器数量占总寄存器数量的比例）在**60-80%**之间时，总功耗（动态+漏电+时钟树）达到最小值。低于50%说明门控不充分，高于90%说明存在过度门控。这个数字会因工艺节点和设计类型而偏移——先进工艺的U形曲线更陡峭，因为漏电功耗占比更大。     
+
+       02.     
+
+## 40.3 电源关断的漏电流通路分析——三条漏电路径
+
+     当ICG省不动了（动态功耗已经压到极限），下一步就是**电源关断（Power Gating）**——直接切断不工作模块的电源，让漏电功耗也降为零（理论上）。但这个"简单粗暴"的方案在实际中面临着极其复杂的物理问题。   
+
+### 40.3.1 Power Switch的工作原理
+
+     Power Switch本质上是一个由控制信号驱动的大尺寸MOS管，串联在VDD（电源轨）和虚拟VDD（virtual VDD, vVDD）之间。当控制信号激活时，Power Switch导通，vVDD被拉到VDD电位，模块正常工作；当控制信号关闭时，Power Switch断开，vVDD浮空，模块进入关断态。   
+
+     但"浮空"并不意味着零功耗。vVDD节点上仍然有三条漏电流通路在持续消耗能量：   
+
+![Power Switch三条漏电流通路](low_power_AI_assets/image-20260915215738677.png)
+
+       图2：Power Switch关断态下的三条漏电流通路——Subthreshold/Gate/Junction     
+
+### 40.3.2 三条漏电路径的物理本质
+
+       路径一：Subthreshold Leakage（亚阈值漏电）     
+
+       即使MOS管的Vgs=0（栅极接地），沟道中仍然存在扩散电流。这是因为源/漏和沟道之间的载流子浓度差导致的扩散效应。亚阈值漏电的公式为：I\_sub = I\_0 \* exp((Vgs - Vth) / (n \* Vt))，其中Vt是热电压（约26mV @ 300K），n是亚阈值斜率因子（1.2-1.5）。**当Vth降低时（先进工艺为了性能不断降低阈值电压），亚阈值漏电呈指数增长。**在7nm工艺下，Vth约为0.2V，亚阈值漏电密度可达100nA/um。     
+
+       路径二：Gate Leakage（栅极漏电）     
+
+       当栅氧化层厚度缩小到2nm以下时，电子可以通过量子隧穿效应穿过氧化层势垒，形成栅极漏电。Gate leakage的密度与氧化层厚度成指数反比：I\_gate ~ exp(-tox \* sqrt(phi\_B))。**High-K Metal Gate（HKMG）技术**从45nm开始引入，用HfO2等高介电常数材料替代SiO2，在保持等效氧化层厚度（EOT）的同时增加物理厚度，从而大幅降低栅极漏电。在7nm工艺中，gate leakage已经被HKMG压制到可接受的水平，但在3nm GAA工艺中又以新的形式出现。     
+
+       路径三：Junction Leakage（结漏电）     
+
+       源/漏扩散区与衬底之间形成的PN结在反偏状态下存在反向饱和电流。这个电流由两部分组成：空间电荷区的产生-复合电流（generation-recombination current）和扩散电流。Junction leakage与温度强相关——**温度每升高10度，结漏电约增加一倍。**这就是为什么芯片在高温环境下的漏电功耗远高于低温环境，也是热设计功耗（TDP）必须考虑漏电的原因。     
+
+**工程量化：**在7nm工艺下，一个典型的核心域（Core Domain）面积1mm^2，关断后的总漏电功耗约为0.5-2mW（取决于温度和VT组合）。看似不大，但一颗SoC可能有20-30个可关断域，加起来就是10-60mW的"幽灵功耗"——这在电池供电的IoT设备中是不可接受的。     
+
+       03.     
+
+## 40.4 Power Domain划分策略——三种域的协同设计
+
+     Power Domain划分是低功耗设计中最考验架构能力的环节。划分太粗，省电效果差；划分太细，管理复杂度爆炸，Isolation/Retention/Level Shifter的开销可能超过省下的功耗。   
+
+![多Power Domain架构示意图](low_power_AI_assets/image-20260915215738678.png)
+
+       图3：典型SoC的多Power Domain架构——Always-On/Switchable/Retention三种域的拓扑关系     
+
+### 40.4.1 Always-On域——芯片的"心脏"
+
+     Always-On（AON）域是永远不能断电的模块。它包含了系统的"心脏"功能——唤醒逻辑、中断控制器、电源管理单元（PMU）、复位控制器、看门狗定时器等。AON域的设计原则是：**面积尽可能小，功耗尽可能低。**
+
+     AON域的编码和设计有特殊要求：不能使用普通的标准单元（因为普通单元在低电压下不可靠），需要使用专门的**Always-On cell library**——这些单元在更低电压下（如0.5V）仍然能可靠工作。AON域的面积通常控制在芯片总面积的1-3%以内。如果AON域太大，说明电源管理架构设计有问题。   
+
+### 40.4.2 Switchable域——省电的主力军
+
+     Switchable域是可以完全断电的模块。CPU core、GPU、DSP、视频编解码器等计算密集型模块通常都是Switchable域。当这些模块不工作时，PMU发出关断命令，Power Switch断开，vVDD电压缓慢下降至0V，模块进入深度休眠。   
+
+     但完全断电意味着模块内部所有寄存器的状态都丢失了。重新上电时需要完全重新初始化——对于CPU来说就是重新加载操作系统上下文。这就是为什么Switchable域不适合用在"需要频繁进出低功耗状态"的场景：每次唤醒的代价太大。   
+
+### 40.4.3 Retention域——快速唤醒的代价
+
+     Retention域是一种折中方案：**断电但保留关键寄存器的状态。**实现方式是给需要保留的寄存器单独供电（通过retention power rail），这个rail接到一个始终可用的低功率电源上。寄存器状态保持，但非寄存器的组合逻辑全部断电。   
+
+     Retention域的唤醒时间远短于Switchable域——因为不需要重新初始化寄存器状态，只需要等待vVDD恢复到工作电压、时钟稳定后即可恢复运行。典型场景：Modem的子处理器，在数据包之间的短暂间隙进入Retention模式，唤醒时间从毫秒级缩短到微秒级。   
+
+**三种域的功耗对比：**
+
+       Always-On：永远消耗功率，目标最小化（约0.5-5mW）
+       Switchable：关断后功耗接近零（仅漏电），唤醒代价最大
+       Retention：关断后仍有微量功耗（retention rail），唤醒代价中等
+
+**关键权衡：**Retention寄存器越多，保留的状态越完整，唤醒越快，但retention rail的面积和功耗开销也越大。通常只保留关键状态寄存器（如配置寄存器、计数器），不保留数据通路寄存器。     
+
+       04.     
+
+## 40.5 Isolation策略与Retention的冲突解决
+
+     当一个Power Domain被关断时，它内部的逻辑输出会变成不确定值（因为vVDD已经下降）。如果这些不确定值传播到Always-On域或其他活跃域，可能导致灾难性的后果——**虚假中断、错误的数据写入、甚至系统崩溃。**
+
+     Isolation（隔离）策略就是为了解决这个问题：在Power Domain的输出端口插入隔离单元，当该域关断时，强制将输出钳位到一个已知的安全值。   
+
+![Isolation隔离波形图](low_power_AI_assets/image-20260915215738679.png)
+
+       图4：Isolation隔离波形——关断时刻输出信号的钳位行为     
+
+### 40.5.1 三种Clamp策略
+
+       Clamp-to-0（钳位到零）     
+
+       当域关断时，输出强制为0。适用于大多数控制信号（如使能信号、地址信号），因为0通常是"不活动"的含义。隔离单元由来自Always-On域的isolation\_enable信号控制，当isolation\_enable=1时输出为0。     
+
+       Clamp-to-1（钳位到一）     
+
+       当域关断时，输出强制为1。适用于某些需要"默认使能"的信号——例如看门狗喂狗信号的默认值应该是1（表示正常），关断时如果变成0会导致系统误以为看门狗超时。     
+
+       Controlled Clamp（受控钳位）     
+
+       输出被钳位到一个来自外部（通常是AON域）的已知值，而不是固定的0或1。适用于需要保持某种"部分功能"的场景——例如某个域关断时，其输出需要切换到由AON域接管的安全值（可能是某个配置寄存器的值）。Controlled clamp的实现更复杂，隔离单元需要一个额外的数据输入端口。     
+
+### 40.5.2 Isolation与Retention的时序冲突
+
+     这是低功耗设计中最容易被忽略的陷阱：**Isolation的激活时序必须早于Power Switch的关断时序。**
+
+![Isolation与Retention的时序冲突](low_power_AI_assets/image-20260915215738680.png)
+
+       图5：Isolation与Retention的时序冲突——激活顺序错误的后果     
+
+     对于Retention域的关断序列，正确的顺序是：   
+
+**Step 1：**激活Isolation（隔离输出）
+**Step 2：**保存Retention数据到retention寄存器
+**Step 3：**断开Power Switch（关断vVDD）
+
+**错误时序的后果：**
+       如果Step 3先于Step 1，关断瞬间输出信号会变成一个不确定的中间电压值
+       （既不是有效的逻辑0也不是有效的逻辑1），这个中间值传播到下游
+       可能导致亚稳态传播或虚假触发
+
+       如果Step 2先于Step 3但晚于Step 3，Retention寄存器中的数据
+       会因为vVDD断电而丢失     
+
+     唤醒序列则是关断序列的镜像：**先上电（Power Switch导通）→ 等待电压稳定（ramp-up time）→ 恢复Retention数据 → 解除Isolation。**每一个步骤之间的时间间隔都需要通过PMU的定时器精确控制，通常是数十到数百个时钟周期。   
+
+       05.     
+
+## 40.6 Level Shifter放置策略——三种位置的工程权衡
+
+     当两个Power Domain工作在不同的电压下时（例如1.2V的核心域与0.8V的IO域），它们之间的信号交互需要Level Shifter（电平转换器）来完成电压域的桥接。Level Shifter的放置位置直接影响面积、时序和可靠性。   
+
+![Level Shifter三种放置策略](low_power_AI_assets/image-20260915215738681.png)
+
+       图6：Level Shifter三种放置位置——Source-side/Target-side/Mid-point的工程权衡     
+
+### 40.6.1 Source-side放置
+
+     Level Shifter放在发送端（Source Domain）的出口处。信号在离开源域之前就被转换到目标电压域，然后以目标电压域的电平穿过Power Domain边界。   
+
+**优点：**Level Shifter由源域供电，不需要额外的电源轨。当源域关断时，Level Shifter输出确定值（因为源域断电，输出自然被钳位）。
+**缺点：**如果源域被关断，Level Shifter也无法工作，输出变为不确定。这意味着源域关断后，目标域收到的信号是不确定的——需要额外的Isolation来保证安全。     
+
+### 40.6.2 Target-side放置
+
+     Level Shifter放在接收端（Target Domain）的入口处。信号以源域的电压电平穿过边界，然后在目标域入口处被转换。   
+
+**优点：**Level Shifter由目标域供电，只要目标域上电，Level Shifter就能正常工作。即使源域关断，Level Shifter的输出也是确定的（因为目标域的供电是稳定的）。**这是最常用的放置方式。**
+**缺点：**源域关断后，Level Shifter的输入处于浮空状态（vVDD=0），Level Shifter需要在输入端增加下拉/上拉结构来处理这种情况，面积略有增加。     
+
+### 40.6.3 Mid-point放置
+
+     Level Shifter放在一个独立的Always-On电压域中。无论源域和目标域哪个关断，Level Shifter始终由AON域供电，输出始终确定。   
+
+**适用场景：**源域和目标域都可能关断，但两者之间需要在任意时刻传递信号（例如两个可关断域之间的通信通路）。Mid-point放置确保Level Shifter永远不会失去供电。
+**缺点：**需要AON域的布线资源，增加了AON域的面积压力。同时Level Shifter的输入仍然可能浮空，需要配合Isolation使用。     
+
+       06.     
+
+## 40.7 Power Domain切换的Glitch分析——时序波形与抑制
+
+     Power Domain的开关切换不是瞬时的。Power Switch从关断到导通，vVDD电压需要经历一个从0V缓慢上升到工作电压的ramp过程（通常10us-1ms）。在这个ramp过程中，所有逻辑处于一个"半死不活"的状态——电压太低不能可靠工作，但又不是零。这个时间窗口就是**glitch的高发区。**
+
+![Power Domain切换时序波形](low_power_AI_assets/image-20260915215738682.png)
+
+       图7：Power Domain上电时序波形——vVDD ramp-up过程中的关键时间窗口     
+
+### 40.7.1 Glitch的产生机制
+
+     Glitch的产生有三个根本原因：   
+
+![Glitch产生机制](low_power_AI_assets/image-20260915215738683.png)
+
+       图8：Glitch产生的三种机制——Racing/Incomplete State/Threshold Crossing     
+
+       机制一：信号路径延迟不匹配（Racing Condition）     
+
+       上电瞬间，时钟恢复和复位释放的时序可能存在偏差。如果时钟先于复位稳定，寄存器可能在复位信号仍有效时就开始工作，产生一个短暂的"错误状态"。如果复位先于时钟稳定，寄存器可能采到亚稳态值。     
+
+       机制二：Isolation解除的时序窗口（Incomplete State）     
+
+       在Isolation解除的瞬间，隔离单元从"强制输出"模式切换到"透传"模式。如果此时内部逻辑还没有完全稳定（因为vVDD可能还在ramp过程中），隔离单元透传的就是一个不确定值。     
+
+       机制三：电压阈值穿越（Threshold Crossing）     
+
+       在vVDD ramp-up过程中，电压会逐渐经过逻辑门的阈值电压区间。不同的逻辑门可能有略微不同的阈值电压（因为工艺偏差），导致信号路径上的各级门不是同时"醒来"。这种异步唤醒可能产生一个或多个glitch脉冲。     
+
+### 40.7.2 Glitch抑制的工程方法
+
+     抑制glitch需要从三个层面入手：   
+
+- **PMU时序控制：**
+
+  PMU必须精确控制上电序列的每一个步骤，确保电压稳定 → 时钟稳定 → 复位释放 → Isolation解除之间有足够的时间余量。通常通过可编程的delay counter实现，每个步骤之间至少预留100-1000个时钟周期。
+- **输出钳位保持：**
+
+  在上电ramp期间，Isolation信号必须保持激活状态，直到PMU确认vVDD已经稳定在目标电压的10%误差范围内。这需要一个电压监测电路（Power Good Monitor, PGM）。
+- **复位同步器：**
+
+  在Power Domain内部，复位释放必须经过至少两级同步器（synchronizer），确保复位信号与时钟域同步。这是防止glitch传播到下游的最后一道防线。
+
+       07.     
+
+## 40.8 UPF完整代码示例——从零搭建低功耗架构
+
+     UPF（Unified Power Format）是IEEE 1801标准定义的低功耗设计描述语言。它用Tcl语法编写，描述了整个设计的电源架构。一份完整的UPF文件包含以下核心内容：   
+
+## 40.9 ============================================================
+## 40.10 UPF Example: Multi-domain SoC Low Power Architecture
+## 40.11 ============================================================
+
+## 40.12 --- Step 1: Define Power Domains ---
+create\_power\_domain PD\_TOP \
+         -include\_scope top \
+         -elements {u\_soc}
+
+create\_power\_domain PD\_AON \
+         -elements {u\_pmu u\_wdt u\_irq\_ctrl}
+
+create\_power\_domain PD\_CPU \
+         -elements {u\_cpu\_core}
+
+create\_power\_domain PD\_GPU \
+         -elements {u\_gpu\_core}
+
+create\_power\_domain PD\_RET\_MEM \
+         -elements {u\_retention\_regs}
+
+## 40.13 --- Step 2: Define Supply Nets ---
+create\_supply\_net VDD
+create\_supply\_net VSS
+create\_supply\_net vVDD\_CPU
+create\_supply\_net vVDD\_GPU
+create\_supply\_net VDD\_RET
+
+## 40.14 --- Step 3: Define Supply Sets ---
+create\_supply\_set SS\_TOP \
+         -function {power VDD} \
+         -function {ground VSS}
+
+create\_supply\_set SS\_CPU \
+         -function {power vVDD\_CPU} \
+         -function {ground VSS}
+
+## 40.15 --- Step 4: Map Supply Nets to Domains ---
+set\_domain\_supply\_net PD\_TOP \
+         -primary\_power\_net VDD \
+         -primary\_ground\_net VSS
+
+set\_domain\_supply\_net PD\_CPU \
+         -primary\_power\_net vVDD\_CPU \
+         -primary\_ground\_net VSS
+
+## 40.16 --- Step 5: Create Power Switch ---
+create\_power\_switch SW\_CPU \
+         -domain PD\_CPU \
+         -input\_supply\_set {vin VDD} \
+         -input\_supply\_set {gnd VSS} \
+         -output\_supply\_set {vout vVDD\_CPU} \
+         -control\_signal {pmu\_cpu\_sleep} \
+         -on\_state {on vin {vin}}
+
+## 40.17 --- Step 6: Set Isolation ---
+set\_isolation ISO\_CPU \
+         -domain PD\_CPU \
+         -applies\_to outputs \
+         -clamp\_value 0 \
+         -isolation\_power\_net VDD \
+         -isolation\_ground\_net VSS \
+         -isolation\_signal {pmu\_cpu\_iso\_en}
+
+## 40.18 --- Step 7: Set Retention ---
+set\_retention RET\_CPU \
+         -domain PD\_CPU \
+         -retention\_power\_net VDD\_RET \
+         -retention\_ground\_net VSS \
+         -save\_signal {pmu\_cpu\_save save\_posedge} \
+         -restore\_signal {pmu\_cpu\_restore restore\_posedge}
+
+## 40.19 --- Step 8: Set Level Shifter ---
+set\_level\_shifter LS\_CPU2AON \
+         -domain PD\_CPU \
+         -applies\_to outputs \
+         -location automatic \
+         -no\_shift
+
+## 40.20 --- Step 9: Define Power Strategy Rules ---
+set\_power\_strategy PS\_SLEEP \
+         -sequence {isolation\_on retention\_save power\_off} \
+         -domain PD\_CPU
+
+     以上代码展示了一个完整的UPF文件的核心结构。九个步骤分别定义了：Power Domain拓扑 → Supply Net → Supply Set → Domain映射 → Power Switch → Isolation → Retention → Level Shifter → Power Strategy。每一个步骤都是必要的，缺少任何一个都会导致工具报错或签核失败。   
+
+       08.     
+
+## 40.21 UPF与CPF之争——历史演进与IEEE 1801统一
+
+     低功耗设计标准化的历史是一部"两个标准打架，最终合并"的经典产业故事。   
+
+![UPF与CPF历史演进时间线](low_power_AI_assets/image-20260915215738684.png)
+
+       图9：UPF与CPF历史演进时间线——从竞争到统一到IEEE 1801     
+
+       UPF（Unified Power Format）——2005年     
+
+       由Magma（后被Synopsys收购）主导推出。UPF使用Tcl语法，与Synopsys工具链深度集成。UPF的特点是描述粒度细、对Power Switch和Isolation的建模精确，但语法复杂、学习曲线陡峭。     
+
+       CPF（Common Power Format）——2007年     
+
+       由Cadence主导推出。CPF语法更简洁直观，使用命令式的Tcl语法，对Power Domain和State的建模更灵活。Cadence的Voltus和Encounter工具对CPF提供了原生支持。     
+
+       IEEE 1801（Unified Power Format标准）——2009年发布，2013年修订     
+
+       行业终于意识到两个标准并存导致每个设计都需要维护两份power intent文件，浪费了大量工程资源。IEEE 1801标准统一了UPF和CPF的核心概念，定义了统一的电源意图描述格式。现在主流EDA工具同时支持UPF和CPF（以及更新的IEEE 1801格式），并通过格式转换工具实现互操作。     
+
+     今天的工程现实是：**UPF在Synopsys生态（Design Compiler, PrimeTime, VCS）中使用最广泛，CPF在Cadence生态（Genus, Innovus, Tempus）中使用最广泛。**选择哪个格式通常取决于你的EDA工具链，而不是技术优劣。   
+
+       09.     
+
+## 40.22 RTL编码规范——低功耗编码7条铁律
+
+     UPF写得再好，如果RTL本身不符合低功耗编码规范，一切都是空中楼阁。以下是前端工程师必须遵守的7条铁律，每一条都有血泪教训：   
+
+       铁律一：所有可关断域的输出必须经过显式隔离     
+
+// 错误：直接输出到Always-On域
+       assign irq\_to\_aon = cpu\_irq;
+
+// 正确：经过Isolation Cell
+       ISO\_CELL u\_iso (.din(cpu\_irq), .iso\_en(pmu\_iso), .dout(irq\_to\_aon));     
+
+       铁律二：跨域信号必须经过同步器（至少2级FF）     
+
+// 错误：跨Power Domain直接传递
+       assign aon\_status = cpu\_status\_reg;
+
+// 正确：两级同步 + Isolation
+       always @(posedge aon\_clk) begin
+         sync\_0 <= cpu\_status\_reg;
+         sync\_1 <= sync\_0;
+       end     
+
+       铁律三：禁止在可关断域中使用latch     
+
+       Latch在关断态的保持特性不可预测——当vVDD下降时，latch内部节点的电荷会泄漏，导致恢复后的值不确定。所有需要保持的状态必须用带retention rail的寄存器实现。综合工具如果检测到latch + power gating的组合，通常会报ERROR。     
+
+       铁律四：ICG的enable信号必须是同步信号     
+
+// 错误：异步信号直接驱动ICG
+       ICG u\_icg (.clk(clk), .en(async\_req), .clk\_out(gclk));
+
+// 正确：先同步再驱动ICG
+       always @(posedge clk) begin
+         sync\_req\_0 <= async\_req;
+         sync\_req\_1 <= sync\_req\_0;
+       end
+       ICG u\_icg (.clk(clk), .en(sync\_req\_1), .clk\_out(gclk));     
+
+       铁律五：可关断域内的状态机必须有安全默认态     
+
+       唤醒后的第一个状态必须是IDLE/RESET。状态机不允许存在"上电后可能进入的非法状态"。One-hot编码虽然面积大，但在低功耗场景下更安全——因为非法状态的检测更容易（所有bit为0就是非法态）。     
+
+       铁律六：Retention寄存器的使能信号必须来自AON域     
+
+       Save/Restore的控制信号绝不能来自被关断的域自身——否则就形成了"自己控制自己关断"的死锁。PMU发出的save/restore信号必须从Always-On域产生。     
+
+       铁律七：所有power-related信号必须有明确的复位值     
+
+       isolation\_enable、retention\_save、power\_switch\_ctrl等控制信号，在上电后必须有一个明确的默认值（通常是0/disabled状态）。这需要通过PMU中的寄存器在reset时初始化。如果这些信号在reset后的值是X（不确定），可能导致上电瞬间产生虚假的开关动作。     
+
+       10.     
+
+## 40.23 UPF验证流程——形式化验证与仿真验证
+
+     UPF文件写完了并不意味着万事大吉。UPF的正确性需要严格验证——错误的UPF可能导致综合出来的网表电源架构与预期不符，而这种错误往往要到芯片回来后才能发现。   
+
+![UPF验证与签核完整流程](low_power_AI_assets/image-20260915215738685.png)
+
+       图10：UPF验证与签核完整流程——形式化验证+仿真验证+物理验证三道关卡     
+
+### 40.23.1 形式化验证（Formal Verification）
+
+     形式化验证是UPF验证的第一道关卡。工具（如Synopsys UPF Validator、Cadence Conformal Low Power）会在数学层面证明UPF的完整性，检查项包括：   
+
+- **Domain完整性：**
+
+  所有逻辑元素是否都被分配到了某个Power Domain？是否存在"未分配"的悬空逻辑？
+- **Isolation完整性：**
+
+  每个Switchable/Retention域的所有输出端口是否都有对应的Isolation？Isolation信号的来源是否在Always-On域或独立供电域中？
+- **Level Shifter完整性：**
+
+  所有跨电压域的信号路径是否都有Level Shifter？Level Shifter的供电是否正确？
+- **Retention完整性：**
+
+  Retention寄存器的save/restore信号是否来自AON域？Retention rail是否连接到可靠的电源？
+- **Power Switch完整性：**
+
+  Power Switch的控制信号来源是否正确？Switch的输入/输出supply net是否与Domain映射一致？
+
+### 40.23.2 仿真验证（Simulation Verification）
+
+     形式化验证确保"结构正确"，但无法验证"行为正确"。仿真验证通过运行Power State Transition的testcase，确认电源切换在功能层面是正确的：   
+
+**关键Testcase：**
+
+       TC01: CPU域全速运行 → 进入Sleep → 唤醒 → 恢复全速
+       TC02: CPU域Sleep中 → GPU域独立运行 → CPU唤醒
+       TC03: 所有Switchable域同时关断 → 仅AON域运行 → 依次唤醒
+       TC04: Retention域进入Retention → 外部中断触发唤醒 → 验证状态保持
+       TC05: 关断序列中途被打断（异常处理）→ 验证系统不崩溃
+       TC06: 快速连续开关（glitch stress test）→ 验证无竞态
+       TC07: 不同Domain的并行切换 → 验证无交叉干扰     
+
+### 40.23.3 Signoff Checklist
+
+     在tapeout之前，低功耗设计必须通过以下signoff checklist：   
+
+**Checklist（共15项核心检查）：**
+
+       [1] UPF形式化验证 PASS（0 errors, 0 warnings）
+       [2] 所有Power Domain的Isolation覆盖率 = 100%
+       [3] 所有跨域路径的Level Shifter覆盖率 = 100%
+       [4] Power Switch关断时序与Isolation激活时序无冲突
+       [5] Retention save/restore序列仿真验证 PASS
+       [6] 所有glitch testbench仿真验证 PASS
+       [7] IR Drop分析（active mode）max drop 小于 10% VDD
+       [8] IR Drop分析（standby mode）max drop 满足漏电指标
+       [9] EM（Electromigration）分析所有走线电流密度合规
+       [10] Power Switch的fuse ring布局满足电流均匀性
+       [11] Always-On域面积占比 小于 3%
+       [12] 所有低功耗状态转换的功耗数据已与PMU团队对齐
+       [13] 综合网表与UPF的一致性验证 PASS
+       [14] Gate-level仿真覆盖所有Power State Transition
+       [15] 低功耗编码规范7条铁律的lint检查 PASS     
+
+       11.     
+
+## 40.24 功耗估算——从前端估算到签核级分析
+
+     功耗估算贯穿整个芯片设计流程。不同阶段的精度要求和可用工具截然不同。理解每个阶段的估算方法，是做好低功耗设计的基础。   
+
+### 40.24.1 前端架构级估算（精度 +/- 30%）
+
+     在RTL编写之前，架构师需要估算芯片的总功耗预算。这个阶段没有网表、没有布局信息，只能用**活动因子估算法**：   
+
+       P\_estimated = sum(P\_module\_i) for all modules
+
+       P\_module\_i = alpha\_i \* C\_i \* V\_i^2 \* f\_i + P\_leak\_i
+
+       alpha\_i: 模块i的平均活动因子（经验值）
+         CPU core: 0.15-0.25
+         GPU: 0.20-0.35
+         Memory controller: 0.05-0.10
+         Bus interconnect: 0.03-0.08
+         IO interface: 0.02-0.05
+       C\_i: 模块i的等效负载电容（基于面积估算）
+       P\_leak\_i: 模块i的漏电功耗（基于工艺库数据）     
+
+### 40.24.2 RTL级功耗分析（精度 +/- 20%）
+
+     RTL编写完成后，可以通过**RTL仿真 + 功耗分析工具**获得更精确的功耗数据。流程是：   
+
+2. 用VCS/ModelSim运行RTL仿真，生成VCD（Value Change Dump）或FSDB波形文件
+4. 将VCD/FSDB导入功耗分析工具（如Synopsys PrimePower / Cadence Joules）
+6. 工具根据波形中的实际翻转活动计算每个模块的动态功耗
+8. 结合工艺库的漏电数据计算漏电功耗
+
+     这个阶段的关键是**仿真场景的代表性**。如果仿真的testcase不能代表芯片的真实使用场景（比如只跑了CPU-intensive场景而没跑idle场景），功耗数据就没有参考价值。通常需要定义"典型应用场景（Typical Use Case）"矩阵，覆盖至少5-10个关键场景。   
+
+### 40.24.3 签核级IR Drop分析（精度 +/- 5%）
+
+     到了物理设计阶段，功耗估算升级为**IR Drop分析**——这是signoff级别的金标准。IR Drop分析考虑的是电源网络中实际流过的电流在金属走线电阻上产生的电压降：   
+
+**IR Drop的物理本质：**
+
+       V\_drop = I\_local \* R\_power\_grid
+
+       其中I\_local是某个功能模块从power grid汲取的瞬时电流，
+       R\_power\_grid是从电源PAD到该模块的电源走线电阻。
+
+**两类IR Drop：**
+       Static IR Drop：基于平均电流的稳态分析，用于评估power grid的规划
+       Dynamic IR Drop：基于瞬时电流的时域分析，捕捉开关瞬间的大电流尖峰
+
+**签核标准：**
+       Static IR Drop 小于 VDD \* 5%（典型值）
+       Dynamic IR Drop 小于 VDD \* 10%（典型值）
+       超标意味着需要增加power strap密度或增加decap cell     
+
+### 40.24.4 EM（Electromigration）分析
+
+     EM分析关注的是金属走线中流过的电流密度是否超过工艺允许的上限。电流密度过高会导致金属原子被电子"搬运"，长期累积形成开路或短路，导致芯片寿命缩短。   
+
+**EM签核标准（以7nm工艺为例）：**
+
+       平均电流密度（DC average）: 小于 1.5 MA/cm^2
+       峰值电流密度（RMS peak）: 小于 3.0 MA/cm^2
+       Power Switch的fuse ring区域: 需要特殊规则，因为这里集中了大量电流
+
+       EM违规的修复手段：加宽金属走线、增加通孔数量、增加power strap密度。但这些都是面积和布线资源的消耗——这就是为什么低功耗设计必须与物理设计协同进行。     
+
+       12.     
+
+## 40.25 总结——低功耗是全链路系统工程
+
+     写到这里，我们已经从ICG的U形曲线追到了IR Drop的金属物理，从漏电的三条路径追到了UPF的形式化验证。最后，让我们把这些知识点串联成一条完整的链路：   
+
+**架构阶段：**确定功耗预算 → 划分Power Domain → 选择低功耗策略（ICG + Power Gating + DVFS）
+
+**RTL阶段：**编写低功耗友好代码 → 插入ICG → 标注跨域信号 → RTL仿真 + 功耗估算
+
+**UPF阶段：**编写UPF → 定义Power Domain/Switch/Isolation/Retention/Level Shifter → 形式化验证
+
+**综合阶段：**UPF驱动综合 → 插入Isolation Cell/Level Shifter/Power Switch → 功耗分析
+
+**物理设计阶段：**Power Plan → Power Strap规划 → IR Drop分析 → EM分析 → Decap/Filler优化
+
+**签核阶段：**Gate-level仿真验证Power State → IR Drop/EM签核 → UPF一致性检查 → Tapeout     
+
+     低功耗设计从来不是某一个角色的工作——它是架构师、前端工程师、验证工程师、后端工程师、PMU设计师共同完成的系统工程。UPF是这个系统工程的"法律文件"，它把各方的约定固化成可执行的规范。   
+
+**UPF之所以是"硬骨头"，不是因为它本身有多难，而是因为它要求你理解整个低功耗设计的全貌。**你必须同时理解物理（漏电机制）、电路（ICG/Power Switch结构）、架构（Power Domain划分）、协议（UPF语法）、工具（形式化验证/仿真验证）、物理设计（IR Drop/EM）——这六个维度的知识缺一不可。   
+
+     如果你读到这里，发现自己对某个环节还不够深入——那正好，这篇文章的目的就是帮你定位自己的知识盲区。在低功耗设计这条路上，没有人能一开始就通吃所有环节。但每一次深入一个环节，你对整个系统的理解就更完整一层。   
+
+**核心要点回顾**
+
+       ICG插入率存在U形曲线，Sweet Zone在60-80%
+       漏电有三条路径：Subthreshold/Gate/Junction
+       Power Domain分三种：Always-On/Switchable/Retention
+       Isolation时序必须早于Power Switch关断
+       Level Shifter首选Target-side放置
+       Glitch的根源是信号路径延迟不匹配
+       UPF是低功耗设计的法律文件
+       UPF验证需要形式化+仿真+物理验证三道关卡
+       功耗估算从架构级到签核级精度递进
+       低功耗是全链路系统工程，不是某个角色的私事       
+
+       穷尽到知识的荒原之后你会发现——
+       UPF不是一个文件格式，而是一套完整的低功耗设计方法论。       
+
+       芯智说 · 数字IC设计实战进阶系列
+关注芯智说，获取更多工程实战经验
+
+---
+
+# 41. 综合项目实战
+
+> 来源：https://mp.weixin.qq.com/s/zvvF-mC6iYubnO1W6OfLVw
+> 作者：扬帆远航0727
+> update 2026/11/29 16 : 24
+> **已截图**
+
+> 基于Cortex-M0的SoC从RTL到GDS完整低功耗设计流程：UPF编写 → 综合 → 功耗分析 → 物理实现 → 签核
+
+## 41.1 项目目标
+
+基于ARM Cortex-M0的SoC，含SRAM、GPIO、UART、Timer模块。
+
+| 目标 | 指标 |
+| --- | --- |
+| 动态功耗降低 | ≥40% |
+| 静态功耗降低 | ≥60% |
+
+**模块电压域规划**：
+
+| 模块 | 电压域 | 功耗策略 |
+| --- | --- | --- |
+| Cortex-M0 | VDD\_CORE (0.8V) | DVFS |
+| SRAM | VDD\_MEM (0.9V) | 电源门控 |
+| GPIO/UART/Timer | VDD\_IO (1.2V) | 时钟门控 + 保持寄存器 |
+
+> **教训**：SRAM保持电压设得太低会导致数据丢失，加0.1V余量才解决。
+
+## 41.2 完整流程五步
+
+### 41.2.1 第一步：编写UPF文件
+
+```
+# 定义电源域
+create_power_domain PD_CORE -elements {u_cortex_m0}
+create_power_domain PD_MEM  -elements {u_sram}
+create_power_domain PD_IO   -elements {u_gpio u_uart u_timer}
+
+# 定义电源网络
+create_supply_net VDD_CORE -domain PD_CORE
+create_supply_net VDD_MEM  -domain PD_MEM
+create_supply_net VDD_IO   -domain PD_IO
+create_supply_net VSS      -domain {PD_CORE PD_MEM PD_IO}
+
+# 定义电源开关（电源门控）
+create_power_switch SW_SRAM -domain PD_MEM \
+  -input_supply_port  {in  VDD_MEM_IN} \
+  -output_supply_port {out VDD_MEM_SW} \
+  -control_port      {sleep sram_sleep_n} \
+  -on_state  {on_state  in {!sleep}} \
+  -off_state {off_state {sleep}}
+
+# 定义保持寄存器
+set_retention -domain PD_MEM -retention_power_net VDD_MEM_RET -elements {u_sram}
+```
+
+> 💡 **经验**：UPF不要一次性写完。先写电源域和电源网络跑语法检查，没问题再加电源开关和保持寄存器。
+
+### 41.2.2 第二步：RTL综合与UPF集成
+
+```
+read_verilog {top.v cortex_m0.v sram.v gpio.v uart.v timer.v}
+link
+
+load_upf top.upf           # ⚠️ 必须先读UPF，工具才知道哪些模块属于哪个域
+
+create_clock -period 10 [get_ports clk]
+set_clock_gating_style -sequential_cell latch -positive_edge_logic {and}
+compile_ultra -gate_clock -retime
+
+write_file -format verilog -output top_synth.v
+save_upf top_synth.upf
+```
+
+> ⚠️ **避坑**：第一次做综合时忘了加 `load_upf`，综合出来的网表没有电平转换器，后仿真直接报错。从那以后再也不敢漏掉这步。
+
+### 41.2.3 第三步：功耗分析与报告
+
+```
+read_verilog top_synth.v
+read_sdc top_synth.sdc
+load_upf top_synth.upf
+set_switching_activity -period 10 -toggle_rate 0.2 [all_inputs]
+report_power -analysis_effort high -output_file power_report.rpt
+```
+
+**功耗报告示例**：
+
+| 模块 | 动态功耗 | 静态功耗 | 总功耗 |
+| --- | --- | --- | --- |
+| Cortex-M0 | 12.3mW | 0.8mW | 13.1mW |
+| SRAM | 5.6mW | 1.2mW | 6.8mW |
+| GPIO/UART/Timer | 3.2mW | 0.4mW | 3.6mW |
+| **总计** | **21.1mW** | **2.4mW** | **23.5mW** |
+
+> **结果**：动态功耗从35mW降到21.1mW（-40%✅），静态功耗从6mW降到2.4mW（-60%✅），目标达成。
+
+### 41.2.4 第四步：物理实现与GDS输出
+
+```
+init_design -netlist top_synth.v -sdc top_synth.sdc -upf top_synth.upf
+
+create_floorplan -core_utilization 0.7
+place_power_switch   -domain PD_MEM -switch_cell SW_SRAM
+place_isolation_cell -domain PD_CORE -isolation_net iso_enable
+
+place_opt
+clock_opt
+route_opt
+
+write_stream -format gds -output top.gds
+```
+
+> ⚠️ **避坑**：电源开关尺寸选小了会导致IR Drop严重，芯片低电压模式下直接崩溃。尺寸一定要留够余量。
+
+### 41.2.5 第五步：签核功耗分析
+
+```
+read_parasitics -format spef top.spef    # ⚠️ 必须用带寄生参数的网表
+read_upf top_synth.upf
+set_operating_conditions -analysis_type on_chip_variation
+report_power -voltage 0.8 -temperature 25 -output final_power.rpt
+```
+
+> ⚠️ **避坑**：签核用综合后的网表做，误差可达20%以上。流片回来功耗比预期高30%不是梦。
+
+## 41.3 全流程关键原则
+
+1. **UPF尽早验证**
+
+   ：RTL阶段就跑语法检查
+2. **功耗分阶段分析**
+
+   ：不要等到最后才发现问题
+3. **电源网络完整性 > 面积**
+
+   ：物理实现时优先保证电源完整性
+
+---
+
+# 42. 低功耗设计未来趋势
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNDEzNTEzNg==&mid=2247485560&idx=1&sn=97d9ac628e3fcb0dcaf6faacc657adf9&chksm=f0a23f77c7d5b661d5cd5e637b4e2f0b65f86f1e788a55410663f7d4bdc940e931b9d4ebedda&cur_album_id=4593598138716045316&scene=190#rd
+> 作者：扬帆远航0727
+> update 2026/11/29 16 : 25
+> **已截图**
+
+> 近阈值计算 / 自适应体偏置 / AI驱动的功耗优化，三大方向融合展望
+
+## 42.1 近阈值计算（NTC）
+
+把供电电压降到接近晶体管阈值电压的区域（正常1.0V → 近阈值0.4~0.5V）。
+
+**核心权衡**：
+
+| 指标 | 变化 |
+| --- | --- |
+| 电压 1.0V → 0.5V | 动态功耗降为原来的 **25%** |
+| 延迟 | 增加约 **3~5倍** |
+| 适用场景 | 性能不敏感、功耗极度敏感（IoT、可穿戴） |
+
+**主要挑战——工艺偏差**：近阈值区晶体管电流对阈值电压变化极其敏感，同一片晶圆上不同芯片延迟可能差两倍。
+
+**解决方案**：
+
+```
+# 近阈值设计的时序裕量策略
+# 1. 使用自适应时钟生成器
+# 2. 关键路径增加冗余
+# 3. 采用体偏置补偿
+# 4. 芯片内置延迟监测环，实时反馈调整
+```
+
+> 💡 **建议**：近阈值设计必须配合自适应电压调节，别固定电压跑到底。
+
+## 42.2 自适应体偏置（ABB）
+
+通过动态改变衬底电压来调节晶体管阈值电压，补偿工艺和温度变化。
+
+**原理**：高温（漏电大）→ 正向体偏置降阈值提性能；低温（漏电大）→ 反向体偏置升阈值降漏电。
+
+```
+always @(*) begin
+if (temperature > 85) begin
+        body_bias_code = 4'b0011;  // 正向体偏置，提性能
+endelseif (temperature < 0) begin
+        body_bias_code = 4'b1100;  // 反向体偏置，降漏电
+endelsebegin
+        body_bias_code = 4'b0000;  // 标准偏置
+end
+end
+```
+
+**实测效果**：
+
+| 工况 | 无ABB | 有ABB | 改善 |
+| --- | --- | --- | --- |
+| 低温(-40°C) | 漏电12μA | 漏电4μA | ↓67% |
+| 高温(125°C) | 频率800MHz | 频率950MHz | ↑19% |
+| 典型(25°C) | 功耗100mW | 功耗82mW | ↓18% |
+
+> ⚠️ **避坑**：体偏置电压范围太大会导致闩锁效应。体偏置电压不要超过电源电压的±0.3V。
+
+## 42.3 AI驱动的功耗优化
+
+**AI能做什么**：
+
+| 应用 | 传统方法 | AI方法 |
+| --- | --- | --- |
+| DVFS优化 | 查表，毫秒级响应 | 预测负载，微秒级响应 |
+| 电源门控策略 | 人工设定 | 学习工作负载模式自动决策 |
+| 时钟门控粒度 | 手动分析 | AI自动识别可门控寄存器 |
+
+> ⚠️ **AI模型不能太大**：见过有人把ResNet搬进芯片做功耗优化，模型本身功耗比省下来的还多。建议用决策树或小型MLP，参数量控制在**10K以内**。
+
+**挑战**：
+
+- 训练数据难获取，不同应用场景差异大
+- 模型泛化能力，换个场景就翻车
+- AI加速器本身也要功耗，小芯片可能得不偿失
+
+> 💡 **建议**：先从简单场景开始，比如只优化一个模块的时钟门控策略，验证效果后再扩展。
+
+## 42.4 三大方向融合趋势
+
+未来低功耗芯片架构：
+
+```
+近阈值计算（基础低功耗模式）
+    + 自适应体偏置（补偿工艺/温度变化）
+    + AI引擎（实时决策高性能/低功耗切换）
+```
+
+→ 待机功耗降到**纳瓦级**，峰值性能不牺牲
+
+---
+
+# 43. 何以低功耗 —— （1）电是如何从电源到达晶体管的
+
+> 来源：https://mp.weixin.qq.com/s/8iEYZ5Hg6bBaIPT-R0Ktlg
+> 作者：桔里猫
+> update 2026/11/29 16 : 28
+> **已截图**
+
+低功耗问题一直是芯片里最重要、但很容易变成玄学的问题。这个系列我们从基础研究开始研究低功耗。
+
+第一章，从科普开始，芯片是如何供电的。先把怎么供电的搞清楚。先搞一张供电的逻辑图。电源一般是这么连接的。
+
+## 43.1 供电逻辑
+
+先给个 bird view。从整体上看看电源网络长啥样。
+
+![](low_power_AI_assets/image-20260915215738686.png)
+
+主要是 5 个层级，外部电源 PMIC ,然后通过 PCB 走线，然后通过封装的拐角给到芯片。芯片内部是 PDN（power delivery network）网络，通过 PDN 网络，再给到各个电源域。再通过 DLDO(不一定有），再通过局部 MTCMOS, 最后给到逻辑 cell。
+
+至此，首先从大的层面我们对芯片供电有了一个简单的概念。接下来我们逐个步骤讲。
+
+## 43.2 外部电源与 PMIC
+
+外部电源没什么好讲的。离芯片十万八千里。但是 PMIC 还是有要了解的。这是 TI 一个 PMIC 的示意框图。一般 PMIC 会提供多路通道。
+
+![](low_power_AI_assets/image-20260915215738687.png)
+
+比如上面就有 3 个 BUCK, 和 4 个 LDO。简单比较一下 BUCK 和 LDO。
+
+![](low_power_AI_assets/image-20260915215738688.png)
+
+实际上图里也标了，buck 适合大电流，LDO 适合小的。buck 大电流实际上有一定代价的。换个图应该能讲清楚，buck 需要接电感。所以实际操作还是按需选择。
+
+![](low_power_AI_assets/image-20260915215738689.png)
+
+buck 主要是通过控制电源开关频率来调节电压的。如下图，sw\_node 是方波，到输入就成了正线。通过调节占空比可以调节电压。LDO 是通过放大器来反馈调节电压的。下面两张图介绍了基本原理。知道即可。
+
+1.buck
+
+![](low_power_AI_assets/image-20260915215738690.png)
+
+2.ldo
+
+![](low_power_AI_assets/image-20260915215738691.png)
+
+## 43.3 封装
+
+这一节没什么东西要讲。主要就是路上要插入去耦电容。电容相当于一个蓄水池，整流供电用的。
+
+![](low_power_AI_assets/image-20260915215738692.png)
+
+大致上是这个样子。
+
+## 43.4 片上电源网络
+
+这个网络长什么样子做过后端的应该比较清楚。我们先从抽象的开始讲。
+
+![](low_power_AI_assets/image-20260915215738693.png)
+
+大致上是这个样子的。首先会有一圈电源环，power ring。然后从 power ring 牵出若干 power strip。这些 power strip 经过横竖电源网络，一层一层连接到最下层（M1）, stdcell 直接把自己的 VDD 和 VSS 怼到 M1 上即可。如果更实际一点，电源网络长这样。
+
+比如这样子。PLL 和 TSP 不是一个电。
+
+![](low_power_AI_assets/image-20260915215738694.png)
+
+然后加上电源环。
+
+![](low_power_AI_assets/image-20260915215738695.png)
+
+![](low_power_AI_assets/image-20260915215738696.png)
+
+注意上图实际上加了三类电源环。首先在 core 区域加个大的电源环。然后左上角加 vss, 右下角加 tsp。之所以看到三条是因为命令里有三个电：vdd\_lp\_s, vss, vdd。
+
+接下来就是用命令加 power stripe。比如我们先加 TSP 区域。
+
+![](low_power_AI_assets/image-20260915215738697.png)
+
+![](low_power_AI_assets/image-20260915215738698.png)
+
+最终该加的 stripe 都加上。不贴命令了。蓝色的一般是最底层 M1 的线。标准单元可以直接连接到 M1 的线上。VIA innovus 可以使用命令打上。
+
+![](low_power_AI_assets/image-20260915215738699.png)
+
+## 43.5 片上电源管理
+
+这一步骤我们讲片上电源管理。主要是 MTCMOS，以及 DLDO。DLDO 用来调节局部电压，MTCMOS 用来关断电源。
+
+我们先来讲 MTCMOS,  实际上叫 MTCMOS 有点不准确，但是工作中大家就这么叫了。正确的叫法应该是 power switch。
+
+如图，基本的控制 cell。有个控制信号，和一个大的晶体管。这个管子代替了原来 M1 到 M2 的 VIA。通过控制信号开关来决定 vdds rail 上的电压。
+
+![](low_power_AI_assets/image-20260915215738700.png)
+
+一般来讲，我们按列添加这个 mtcmos。添加好了长这样。这样就保证这个区域的电能被 mtcmos 给关掉。mtcmos 中间可以塞下 stdcell。可以看到，控制信号是串在一起的，信号要传播，所以上下电不是瞬时的。
+
+![](low_power_AI_assets/image-20260915215738701.png)
+
+用这段命令可以插入 mtcmos.
+
+![](low_power_AI_assets/image-20260915215738702.png)
+
+指定 offset, 就能一列一列往里插。
+
+实际上工具也可以支持减少部分 mtcmos。用 checkboard 的方式。主要还是 PI/powerEM 和利用率的一种折中。不作过多赘述。
+
+![](low_power_AI_assets/image-20260915215738703.png)
+
+当然，你也可以直接关 ring 而不是 power strip。这时候用到这种 cell。
+
+![](low_power_AI_assets/image-20260915215738704.png)
+
+最终效果长这个样子的。
+
+![](low_power_AI_assets/image-20260915215738705.png)
+
+接下来讲 DLDO。用来片上快速调节电压的。原理比较简单。通过控制 PMOS array 导通的数量，来控制输出电压。导通越多电压越大。一般来讲对功耗控制要求比较高的组件会有 DLDO。
+
+![](low_power_AI_assets/image-20260915215738706.png)
+
+## 43.6 最终标准单元乃至晶体管看到的电
+
+最后一级，我们看标准单元。直接用反相器来看。我们来个拆解的图。
+
+![](low_power_AI_assets/image-20260915215738707.png)
+
+如上图所示，标准单元有两条金属，一个叫 VDD, 一个叫 VSS， 搭在上面介绍的 power stripe 上即可。从内部来看，VDD 会接在 n 井以及管子的一段。上面是俯视图，换个解剖图再看看。
+
+![](low_power_AI_assets/image-20260915215738708.png)
+
+我们再往细致里看。VDD 接 PMOS source 端是为了提供工作电压，给 source 和 D 端压差。
+
+同时 VDD 会在 n 井接一份。这个东西不接会 latch up。原理如下
+
+![](low_power_AI_assets/image-20260915215738709.png)
+
+不接会在原来的源区和 nwell 之间产生一个 pn 节且导通，造成比较大的电流。实际工程中，一方面为了节省面积，不一定每个 cell 都会提供和 n 井或者衬底链接的点，一方面，也为了减少电阻，专门有 tapcell 做链接 nwell 到 VDD，以及衬底到 vss 的活。
+
+如下图，隔段距离我们要加个 well-tap cells。主要也是加强对衬底以及 nwell 的电源连接。防止出现上述 latch up 效应。
+
+![](low_power_AI_assets/image-20260915215738710.png)
+
+## 43.7 总结
+
+至此，我们把电怎么从电源送到晶体管科普了一下。相信很多人应该没成体系的想过电是怎么送过来的。本篇文章偏物理实现，下篇文章我们从偏逻辑设计的角度讲低功耗。
+
+---
+
+# 44. 何以低功耗 —— （2）一个具体案例讲UPF
+
+> 来源：https://mp.weixin.qq.com/s/zIm4qIvdI9UoRP0wop4N3g
+> 作者：桔里猫
+> update 2026/11/29 16 : 29
+> **已截图**
+
+写这篇文章的时候突然想起王团长给许三多说过的一句话：想要和得到之间还有两个字，那就是要做到。
+
+这篇我们讲讲如何做到低功耗。所谓 UPF, The Unified Power Format。描述低功耗的文件。有了这个文件，你的 RTL 才能带上低功耗特征。你手机续航里至少 30% 的功劳看你 UPF 给不给力。
+
+我们从开天辟地讲起。
+
+1. 为什么需要 UPF
+
+我贴一段简单的 verilog 代码。你会发现，rtl 只能描述电路的功能。而真正对电的描述并不在 rtl 里。
+
+```
+```
+module top (inputlogic clk,inputlogic rst_n,inputlogic en,inputlogic[31:0] data_in,outputlogic[31:0] data_out);always_ff @(posedge clk ornegedge rst_n)beginif(!rst_n)             data_out <= '0;elseif(en)             data_out <= data_in;endendmodule
+```
+```
+
+那真正对电的描述在哪儿呢？在 UPF 里。
+
+假如我们想让不同电路供电电压不同该怎么做？假如我们部分电路想断电该怎么做？这些东西都需要有文件来描述。
+
+UPF（Unified Power Format）是一种用于描述集成电路电源意图的标准格式。它描述设计中的电源域、供电网络、电源状态以及低功耗设计策略，使 EDA 工具能够据此进行分析、检查和实现。
+
+后面主要是描述清楚电源域的电源之间的关系。
+
+理解 UPF，首先需要建立一个基本认识：电源域、供电网络和电源状态是不同层次的概念，它们共同构成 UPF 的电源模型。
+
+1.1 Power Domain：定义电源域
+
+Power Domain 用于指定设计中哪些实例属于同一个电源域。划分电源域的主要依据是供电条件、工作电压及电源控制需求。
+
+![](low_power_AI_assets/image-20260915215738711.png)
+
+例如，一个 SoC 可以划分为 Always-On Domain 和 CPU Domain。前者使用常开电源，后者使用可关断电源。
+
+```
+```
+create_power_domain PD_AON -elements {u_aon}create_power_domain PD_CPU -elements {u_cpu}
+```
+```
+
+这里，-elements 指定相应电源域包含的设计实例。
+
+需要注意，Power Domain 定义的是设计对象的电源归属，并不意味着该域的供电网络已经建立，也不意味着 iso, power off 等功能已经实现。
+
+此外，Power Domain 与 RTL 模块并不一定是一一对应的关系。一个模块内部可能包含多个电源域，而一个电源域也可能包含多个设计实例。
+
+1.2 Supply Network：描述供电关系
+
+确定电源域之后，还需要描述这些电源域使用什么电源，以及电源在设计中如何组织。
+
+UPF 中几个容易混淆的概念是：
+
+| 对象 | 主要作用 |
+| --- | --- |
+| Supply Port | 表示供电接口 |
+| Supply Net | 表示供电网络对象 |
+| Supply Set | 将相关供电网络按电源角色组织起来 |
+| Supply Pin / PG Pin | 表示单元上的电源或地端口 |
+
+例如，VDD\_AON 可以表示 Always-On 域使用的电源网络，VDD\_CPU 可以表示 CPU 域的主供电网络。
+
+最最不能搞混的是 supply set 和 supply net， set 一般是包含 vdd 和 vss 完整的一组电源。
+
+1.3 Supply Set：组织供电角色
+
+Supply Set 用于将相关供电网络组织成具有明确电源角色的供电集合，常见角色包括 Power 和 Ground。
+
+例如：
+
+```
+```
+create_supply_set SS_AON \    -function {power VDD_AON} \    -function {ground VSS}
+```
+```
+
+这个示例将 VDD\_AON 指定为电源角色，将 VSS 指定为地角色。
+
+Supply Set 的意义在于，它让工具能够以供电角色为基础描述和分析电源关系，而不必仅依赖网络名称。
+
+1.4 Power State：描述电源状态
+
+电源网络除了需要知道连接关系，还需要描述在不同工作模式下处于什么状态。
+
+例如，CPU Domain 可能具有以下状态：
+
+- ON：主电源有效，CPU 可以正常工作。
+- OFF：主电源关闭，CPU 不再处于正常供电状态。
+- Retention 相关状态：主电源关闭，但指定的状态保持电路仍由相应电源供电。
+
+UPF 可以通过电源状态描述来表达这些条件，并用于相关的低功耗分析与检查。
+
+总结起来：
+
+| 概念 | 核心问题 |
+| --- | --- |
+| Power Domain | 哪些设计实例属于这个电源域？ |
+| Supply Net / Supply Set | 这个域使用什么供电网络，供电角色如何定义？ |
+| Power State | 这些供电对象在不同工作模式下处于什么状态？ |
+| Low-Power Strategy | 在特定供电条件下，需要采取什么低功耗措施？ |
+
+2. 四个低功耗的基础器件
+
+接下来讲 4 个低功耗的基础器件。整个低功耗实现，实际上就是在网表或者版图上插入下面几类 cell 来实现的低功耗意图。
+
+ISO
+
+首先是 ISO。isolation cell。很简单，逻辑关电的瞬间你不知道他会输出啥东西。所以需要一个钳位 cell, 保证输出稳定。直接理解为它是一个与门即可。此处留一个易错题，这个 isolation cell 供电应该在关电源域还是常开电源域。
+
+![](low_power_AI_assets/image-20260915215738712.png)
+
+level shift
+
+简单理解。它是个变压器 cell。原理如下图。你实际上并不需要了解内部工作原理。但是既然讲了，就略微提提。
+
+![](low_power_AI_assets/image-20260915215738713.png)
+
+下面 IN 是低压输入。这个会链接在差分的 MN1 和 MN2 两个管子上。决定 MN1 MN2 两个管子哪个会被导通。导通的一侧电压会被拉倒 0。比如 IN=0, MN2 导通，Q2=0, MP1 导通，Q1 得到高电压，再经过反相器，out 就得到 0。
+
+我这里描述的是低压到高压的，反向不加 levelshift 虽然可能不会出现功能问题，但会影响低压电路稳定性。所以只要电频转换，都应该加上 level shifter。
+
+Power Switch Cells
+
+这个上篇文章讲过。通俗的叫法是 MTCMOS。就是这么一个 cell。要插入在后端版图上。
+
+![](low_power_AI_assets/image-20260915215738714.png)
+
+Alaways on/retention cell
+
+![](low_power_AI_assets/image-20260915215738715.png)
+
+主要是这两类，他俩会链接备用电源。左面寄存器上电后能把值恢复出来。右面由于不掉电，功能一直会正常。此处有个小小的误区，always on 区域的逻辑不一定使用 always on cell 搭建的。此处知识说明有这种 always on cell。
+
+3. UPF 在流程中是什么位置？
+
+![](low_power_AI_assets/image-20260915215738716.png)
+
+看这张图，UPF 在 RTL 有了以后就要有。属于描述 RTL 的策略文件。此时验证同事会拿 RTL 和 UPF 做功能仿真，保证你的 UPF 描述的功能没问题。
+
+然后把 RTL 以及 UPF 同时喂给综合工具，以前是 design compiler, 后面是 fusiton compiler, 或者你自己用的什么工具。这一步会根据 UPF 描述，添加上 level shift/iso 等低功耗 cell。（注意，mtcmos 不是这个阶段添加的，mtcmos 是个后端 cell!）
+
+然后 UPF+netlist 会经过检查。检查完以后交付后端。后端吃这个 UPF, 做好 mtcmos, 各种控制信号的串链，然后吐出一个网表，再次做检查。
+
+4. 一个小的案例讲 UPF
+
+UPF 语法难度基本没有，就是略杂。所以最快学会的办法是直接看个现实的例子。
+
+![](low_power_AI_assets/image-20260915215738717.png)
+
+比如这个是一个常见的 SOC。有两个 CPU, 一个 DISPLAY PHY, 一个 AO。还算比较经典。
+
+我们一点一点把所有的 UPF 给做出来。
+
+4.1 CPU
+
+首先做 CPU。为了结构清晰，我们从三个文件描述 CPU。
+
+![](low_power_AI_assets/image-20260915215738718.png)
+
+这三文件是标准文件里比较推荐的写法。逐步细化。是一种思想，你要不想分成三个文件完全没问题。
+
+- Constraints：CPU 可以关电，输出要隔离，部分状态要保持。
+- Configuration：在 SoC A 中，CPU 使用哪种电源配置低功耗模型怎样应用到 CPU 实例。
+- Implementation：SoC A 采用什么电源开关如何连接虚拟电源、隔离单元选哪个库单元。
+
+实际上是为了项目更换容易。也可以理解为 constraints 是需求，configuration 是集成配置，implementation 是实现。需求只要是 CPU 都比较通用，configuration 是一个系列的 cpu 这样，implementation 只有本次实现用。
+
+怎么分文件不是重点，我们主要看文件里的内容。
+
+[cpu\_constraints.upf]
+
+首先定义 power domain。由于 CPU 都支持 rentition。所以有定义两个 supply。注意这个地方 primary 是固定的句柄，不能随意改动，主电源。后面的可以改，比如 ret，你换成 cat 也一样的。有时候为了简便，primary 后面还会加上具体的 net, 这个案例中为了分层好继承，这个地方不加 net。
+
+![](low_power_AI_assets/image-20260915215738719.png)
+
+接下来定义钳位。有些信号要钳位成 0，有些要 1，我们把 1 的单拎出来。下面这两句应该比较简单，通过给 port 添加-clamp\_value attributes 的方式指定钳位值。
+
+![](low_power_AI_assets/image-20260915215738720.png)
+
+![](low_power_AI_assets/image-20260915215738721.png)
+
+然后定义 CPU 的 power states。add\_power\_state 定义一个对象在什么条件下处于什么电源状态，哪些状态是合法的。UPF 标准里，对 power domain, supply set, supply net 和 supply port 都可以指定电源状态，但一般情况下前两个用的比较多。power domain 和 supply set。
+
+![](low_power_AI_assets/image-20260915215738722.png)
+
+通过电源的状态推导一个 CPU 状态。我们 CPU 主要支持 ON, RET, OFF 三种状态。这是个比较抽象的描写。通过 PDCPU ret 和 primary 两个电源的状态就能判断 PDCPU 的状态。
+
+还要再多嘴一句，综合行为在哪儿加 iso, levelshift 等等都是其他指令，并不是根据状态自动推断的。状态只是告诉你低功耗的语义描述，以及做检查的时候排除一些不必要的情况。
+
+[configuration UPF]
+
+![](low_power_AI_assets/image-20260915215738723.png)
+
+这里主要描述端口行为。注意，此处 create\_logic\_port 添加的是 upf 的逻辑端口，并不是说网表中会凭空增加一个叫 lp\_lsleep 的端口，一般我们在 rtl 中会写一个叫 lp\_lsleep 的端口，和 upf 的逻辑端口 map 起来。
+
+![](low_power_AI_assets/image-20260915215738724.png)
+
+接下来定义 retention strategy。这个比较简单，说明了 retention 怎么连接。
+
+![](low_power_AI_assets/image-20260915215738725.png)
+
+![](low_power_AI_assets/image-20260915215738726.png)
+
+然后处理 cpu 里的 memory。
+
+![](low_power_AI_assets/image-20260915215738727.png)
+
+memory 有两个电源，vddp，vddc。一般为了低功耗会用双轨 memory。所以有两个电压。
+
+![](low_power_AI_assets/image-20260915215738728.png)
+
+由于 memory 是一个比较成熟的东西，所以直接调用 memory power model。此处用 supply\_map 实现了 power set 的连接，比如把 PDCPU.mem\_vddp 连接到 ss\_vddpe （这个 memory 模型后面会讲）
+
+![](low_power_AI_assets/image-20260915215738729.png)
+
+然后定义 memory 的状态。
+
+![](low_power_AI_assets/image-20260915215738730.png)
+
+然后用底层 memory 的状态再 update 顶层的状态。此处是 update。原来只定义了三个状态，此处细化为了 5 个。描述了 L1MEMS 状态和 PDCPU 状态的推导关系。
+
+![](low_power_AI_assets/image-20260915215738731.png)
+
+然后把各个 supply set 的状态定义。代表了各电源状态是如何从各个控制信号状态推导出来的。注意下面 primary net 定义了两遍，状态不重复的。ON/OFF/ON.NOM/ON.OD/ON.UD。同样，一大堆的状态描述，方便做验证的。
+
+![](low_power_AI_assets/image-20260915215738732.png)
+
+[Implementation UPF]
+
+最后，就来到了实现。此处 create\_supply\_port 创建了一个电源端口，create\_supply\_net 创建了 net。这些东西 RTL 里是没写的，UPF 实现的往表里也没接，后端会吃 UPF，真正把电源连上。
+
+![](low_power_AI_assets/image-20260915215738733.png)
+
+![](low_power_AI_assets/image-20260915215738734.png)
+
+通过上面的 create\_supply\_set, 我们把真正的 net 和逻辑的 supply set 给关联起来了。
+
+然后定义图里可关断的部分。power switch。这句话实际上描述了电源的链接关系。PDCPU.aon.power 网络通过一个 switch, 连接在了 primary power 网络上。
+
+![](low_power_AI_assets/image-20260915215738735.png)
+
+然后把 memory 电连上。此处实际上不太真实，真实的案例中 vddp vddc 一般接不通的电源。下文都接到 VCPU 上了。
+
+![](low_power_AI_assets/image-20260915215738736.png)
+
+然后定义三种状态的电压。0.7v 是正常电压，1.05 超频状态，0.6v 处于低频状态。
+
+注意，这个地方添加的 state 属性是 supply\_expr, 在 configuration 里添加的是 logic\_expr, 一个描述的是供电状态，一个描述的是供电逻辑条件。我们自己写的时候实际上不用非要这么拆开。写在一起也没问题。这个电压值可以被综合工具用来插入 levelshifter 选型。
+
+![](low_power_AI_assets/image-20260915215738737.png)
+
+最后我们定义各个端口两侧电源，主要是驱动端口的逻辑（driver\_supply）和端口驱动的逻辑(receiver\_supply)都是什么电源。这个例子里端口两侧点源都一样的，实际上不一样也有可能。
+
+![](low_power_AI_assets/image-20260915215738738.png)
+
+![](low_power_AI_assets/image-20260915215738739.png)
+
+4.2 MPCORE
+
+接下来描述 CORE 顶层。顶层集成了两个 CPU. 主要是这个东西。
+
+![](low_power_AI_assets/image-20260915215738740.png)
+
+对于 MPCORE 来说，这是个顶层，不需要最细节的 implement.
+
+![](low_power_AI_assets/image-20260915215738741.png)
+
+[mpcore\_constraints]
+
+和 CPU 内部一样，首先定义 power domain 和钳位值。
+
+![](low_power_AI_assets/image-20260915215738742.png)
+
+然后两个 cpu 我们已经写好了。这里 load 进来就行。
+
+![](low_power_AI_assets/image-20260915215738743.png)
+
+然后定义 rentention elements. 这个地方不要眼睛开花了觉得和 cpu 里的 rentention list 是一个，以为写重了。这个地方中间是 u\_core\_noram, 前面是 u\_cpu\_noram。
+
+![](low_power_AI_assets/image-20260915215738744.png)
+
+然后就是定义状态。这里状态定义了两遍。实际上会取一个交集。从逻辑上讲，当然可以把所有条件写进同一个状态表达式。但这样分步写更加清洗。
+
+1. 先描述 MPCORE 自身的供电状态。
+2. 再把 CPU0 的状态约束加入 MPCORE 的 RET 和 OFF。
+3. 最后把 CPU1 的状态约束也加入这两个状态。
+
+![](low_power_AI_assets/image-20260915215738745.png)
+
+总而言之，上面的一大通状态描述描述的是这么个状态。
+
+![](low_power_AI_assets/image-20260915215738746.png)
+
+[configuration]
+
+这一步首先是集成的活。把顶层的控制信号定义好，和底层连起来。
+
+![](low_power_AI_assets/image-20260915215738747.png)
+
+然后是一些公共配置。is\_soft\_macro 说的是 CPU 指定成一个 macro,作为一个边界，外部的定义不会影响内部，内部的也不会影响外部。 (soft 说明实际上子模块也是综合出来）。第二句此处展示了禁用 PDMPCORE 的 RET 状态。只是在这套配置下禁用，换套可能就打开。
+
+![](low_power_AI_assets/image-20260915215738748.png)
+
+接下来，和定义 L1 TAG memory 类似，把 TAG2 memory 定义好。
+
+![](low_power_AI_assets/image-20260915215738749.png)
+
+接下来定义 power domain 和 power net 的 states.
+
+![](low_power_AI_assets/image-20260915215738750.png)
+
+最后，添加上在本级的 iso. 注意为啥是 input, 此时两个 cpu 是 soft macro, 从 MPCORE 角度看就是 input。当 lp\_isocpu0 为低的时候启用 iso。受 isolation\_sense 影响的。具体钳位值钳到多少前面已经定义过了。如果前面没定义，这个地方也可以指定一个 clamp\_value.
+
+![](low_power_AI_assets/image-20260915215738751.png)
+
+4.3 Dislay controller
+
+接下来是 display controller 的 UPF。主要是这一部分。
+
+![](low_power_AI_assets/image-20260915215738752.png)
+
+[constraint]
+
+套路一样，没有特殊的东西。不细讲了。主要是 power domain, 钳位值以及 state 的定义。
+
+![](low_power_AI_assets/image-20260915215738753.png)
+
+[config]
+
+config 里主要是调了一个 phypwrmodel.
+
+![](low_power_AI_assets/image-20260915215738754.png)
+
+4.4 顶层
+
+终于，我们开始最顶层了。为了你方便读文章，顶层的图我再贴一遍。
+
+![](low_power_AI_assets/image-20260915215738755.png)
+
+依旧，我们按 constraints, config, implementation 来写。
+
+[constraint]
+
+这一段比较常规，依旧直接贴上来。定义 PD, load 子模块 upf, 描述顶层状态。
+
+![](low_power_AI_assets/image-20260915215738756.png)
+
+[config]
+
+集成这块儿和前面一样。为了完整性还是贴上来。
+
+![](low_power_AI_assets/image-20260915215738757.png)
+
+[Implementation]
+
+![](low_power_AI_assets/image-20260915215738758.png)
+
+这段定义 port 和 net。注意下 ss\_vcpu, 用了 set, 定义了一个共地。
+
+接下来定义两个 power switch。需要注意的是 MPCORE 这个 switch 图里画的是在 PDMPCORE 里面。实际上实现在了顶层。
+
+![](low_power_AI_assets/image-20260915215738759.png)
+
+接下来把 power 关联到实际的 port，连接关系也连接好。
+
+![](low_power_AI_assets/image-20260915215738760.png)
+
+继续把 ISO 定义好。具体的控制信号，极性，前面已经定义好了，这个地方主要定义的是 iso 需要插在啥地方。
+
+![](low_power_AI_assets/image-20260915215738761.png)
+
+下面就是涉及到不同电压域的 level shifter 了。指定好每个 level shifter 的源目的以及 location。综合的时候会自动插上 level shifter cell。此处再次强调一下，level\_shifter 和 iso 是真的会插入到网表里的，务必保证所有命令都是正确的。
+
+![](low_power_AI_assets/image-20260915215738762.png)
+
+最后把实际各个电源网络的 supply 状态定义好。
+
+![](low_power_AI_assets/image-20260915215738763.png)
+
+一点收尾工作，标明电压的活动范围,适配 DVFS 等。
+
+![](low_power_AI_assets/image-20260915215738764.png)
+
+终于，这个比较全面的例子一层一层被写完了。
+
+4.5 最后，回归一下引用的两个 model
+
+他俩更像是一个函数。此处有两个基础组件，RAM 和一个硬核的 PHY. 有了前面的基础，应该很容易看懂，我标上了重要的语句。
+
+![](low_power_AI_assets/image-20260915215738765.png)
+
+下面是 phy 的描述。大致的含义我标在了上面。
+
+![](low_power_AI_assets/image-20260915215738766.png)
+
+5. 总结
+
+花费很多篇章，以一个实际案例，讲了 UPF 怎么用，不知道你有没有耐心看完。UPF 是低功耗从纸面迈向真正实现的第一步，有了UPF，设计才算真正完整了。下篇文章接着讲低功耗。

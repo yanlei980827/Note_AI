@@ -13,10 +13,17 @@
 　　[2.3 Borrow 不是万能药：hold、skew 与占空比的代价](#23-borrow-不是万能药holdskew-与占空比的代价)  
 　　[2.4 工程实践：什么时候借、借多少](#24-工程实践什么时候借借多少)  
 [3. 建立/保持时间到底怎么来的？从触发器内部结构讲透](#3-建立保持时间到底怎么来的从触发器内部结构讲透)  
+[4. Setup 和 hold，看的不是同一个沿](#4-setup-和-hold看的不是同一个沿)  
 
 <!-- toc-end -->
 
 ---
+
+# 专栏汇总
+## STA 
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=Mzk0MTMxNzQwMg==&action=getalbum&album_id=4751959466286546949&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FGrmfn8BoJ3xFOir1khAQKQ&mid=2247483997&idx=1&nolastread=1#wechat_redirect
+
+
 
 # 1. STA中 timing path、startpoint/endpoint、path group是什么
 
@@ -426,3 +433,230 @@ timing() {
 setup/hold 不是两个需要背下来的定义，而是一条从晶体管到 STA 的因果链：传输门和反相器的延迟，决定了主节点能不能建立压差；正反馈的时间常数，决定了建立需要多久；时钟和数据的赛跑，决定了窗口；最后才是 STA 里的两个不等式。
 
 理解了这条链，你就不会再把 hold 违例当成“降频就能过”的小问题，也不会在面试里只背一句“数据要稳定”。
+
+---
+
+# 4. Setup 和 hold，看的不是同一个沿
+
+> 来源：https://mp.weixin.qq.com/s/Grmfn8BoJ3xFOir1khAQKQ
+> 作者：青禾
+> update 2026/11/29 16 : 17
+> **已截图**
+
+launch / capture edge 的配对关系，沿配错了，arrival 和 required 算得再准也没用
+
+单周期路径，setup 配 launch 沿 N → capture 沿 N+1；hold 配 launch 沿 N → capture 沿 N。多周期时，setup 到 N+k，hold 到 N+k-1，hold 不再和 launch 同沿。沿的编号由 clock waveform、相位、反相、generated clock 和 multicycle 一起决定。先确认这对沿，再算 arrival/required；沿错了，slack 再漂亮也是假的。
+
+▍ 01　slack 不对，先别怀疑数据
+
+同一路径，setup 报 -0.10，hold 报 +0.60。工程师第一反应是“data 太长”，于是去加流水、换单元；但 hold 这么松，反而说明数据并不慢，问题可能出在 capture 沿用错了。
+
+`report_timing` 里 launch clock 和 capture clock 两列，就是沿关系的入口。很多人只看 arrival/required，跳过这两列，直接开始修路径。
+
+沿关系不是细节，是第一性问题：它决定 required 用哪个时间点。沿错了，公式越熟，错得越自信。
+
+▍ 02　一条时钟，两种配对
+
+先看一条 50% 占空比的时钟。上升沿编号 0、1、2，下降沿编号 0.5、1.5；每个周期有两个有效边沿，但触发器只认其中一个。
+
+![](STA_assets/image-0046.png)
+
+图 1　同一串时钟沿：setup 用 N → N+1，hold 用 N → N，multicycle 用 N → N+k
+
+单周期路径的默认配对是：
+
+• **setup：**launch 沿 N，capture 沿 N+1；数据有一个完整周期传播。
+
+• **hold：**launch 沿 N，capture 沿 N；数据不能在同一个沿之后太早变化。
+
+如果 capture 寄存器是下降沿触发，它的有效沿是 0.5、1.5；setup 的 capture 就不是“N+1 的上升沿”，而是“同周期的下降沿”。沿的编号必须跟着有效沿走。
+
+“N”是第几个有效沿，不是第几拍。一个周期只有一个上升沿和一个下降沿，半周期路径会在同一个周期里用到两个沿；这时还按“拍”数，就会数错。
+
+举个具体的：周期 2ns，上升沿在 0、2，下降沿在 1、3。launch 是上升沿 0；如果 capture 也是上升沿，setup 看 2，hold 看 0；如果 capture 是下降沿，setup 看 1，hold 也要按下降沿的有效沿去看，不能因为周期是 2ns 就把 capture 放到 2。
+
+▍ 03　沿的编号由什么决定
+
+同一张网表，换一个 clock 定义，沿的编号就可能变：
+
+• **waveform：**`create_clock -waveform {0 0.5}` 定义了 0 上升、0.5 下降；改 waveform 就改了沿的位置。
+
+• **相位：**capture clock 滞后 90°，下一个有效沿从 T 变成 0.25T；相位不是“延后一点”，是换了一个沿。
+
+• **反相：**反相或下降沿触发器，有效沿平移半个周期；同一个时钟，capture 沿可能落在 0.5T。
+
+• **generated clock：**divide-by-2 的 generated clock，下一个沿是 2T；写 `-edges` 时还可以选任意边沿。
+
+• **latency：**source/network latency 只改时间，不改编号；它让沿变晚，但不会把 N 变成 N+1。
+
+把 latency 和 edge index 分开看：前者改 arrival/required 的数值，后者改用哪两个沿。两件事都错，数字会差得离谱。
+
+waveform 和 latency 经常被混在一起：waveform 决定沿在周期里的位置，latency 决定整条时钟晚到多少。前者改配对，后者改数值；90° 相位可能让 setup 从 1.0T 变成 0.25T，而 0.1ns latency 只是把两个沿都往后推 0.1ns。
+
+▍ 04　四种关系
+
+把常见的配对关系列成表：
+
+| 关系 | launch | capture | 典型场景 | 约束方式 |
+| --- | --- | --- | --- | --- |
+| 单周期 setup | N | N+1 | 普通 reg2reg | 默认 |
+| 单周期 hold | N | N | 普通 reg2reg | 默认 |
+| 半周期 | 上升 N | 同周期下降 | 反相时钟 / 半周期路径 | 由 waveform 决定 |
+| 多周期 | N | N+k | 慢数据 / 多拍运算 | set\_multicycle\_path |
+| 异步 | 无固定 | 无固定 | CDC | clock groups / false path |
+
+半周期那一行的 hold，仍在同一对有效沿上检查；具体 capture 沿由 waveform 和工具决定，不要手算成 N+1。
+
+表里最容易被忽略的是半周期和异步：半周期不是“半个周期一定更松”，它可能让 setup 少一半时间；异步不是“沿对不上”，而是根本没有稳定的沿关系，不能套 N+1。
+
+▍ 05　默认配对为什么不同
+
+setup 用 N+1，是因为数据需要一个完整周期从 launch 传到 capture；hold 用 N，是因为要保证同一个沿捕获时，数据不会在沿后太早变化。
+
+反过来说：setup 用 N，required 少一个周期，会出现假违例；hold 用 N+1，hold 多一个周期，真违例会消失。前者让你白修，后者让你漏修。
+
+这套默认配对有三个前提：同一个时钟、同一个有效沿、单周期。打破任何一个，配对就要重算。
+
+默认配对是工具按这三个前提推出来的约定，不是物理定律。波形、例外、multicycle 任何一项变了，工具会重新选沿；你要做的是确认它选的对不对。
+
+▍ 06　多周期：hold 不是永远同沿
+
+多周期不是把 setup 和 hold 一起乘 N。setup 到 N+k，hold 到 N+k-1。
+
+例如 k=2：launch 在 0，setup 的 capture 在 2T，hold 的 capture 在 1T。hold 检查的是 1T 那个沿，不是 0；如果只把 setup 改成 2、hold 没跟着改，还停在 0，就会过约束，报一堆假 hold。
+
+只写 `-setup 2` 不写 `-hold 1`，不同工具/版本的默认行为可能不同；显式写两条，再在报告里确认。hold 写成 N 会过约束，写成 N-2 会过乐观。
+
+```
+# k=2：setup 两拍，hold 一拍
+set_multicycle_path 2 -setup -to [get_pins u_dsp/P_reg*/D]
+set_multicycle_path 1 -hold  -to [get_pins u_dsp/P_reg*/D]
+```
+
+对象要换成你的路径；重点是 setup 和 hold 两条都写，并在报告里确认 capture 沿真的落在 1T。
+
+多周期的 hold 是 setup capture 的前一拍，不是 launch 的同一拍；这也是为什么只改 setup 的 multicycle，hold 的 slack 会跟着变。
+
+▍ 07　相位、反相、generated clock 的坑
+
+同一个 launch 沿，换一个 capture clock，下一个沿就变了：
+
+![](STA_assets/image-0047.png)
+
+图 2　同一个 launch 沿，base / +90° / 反相 / 二分频的下一个 capture 沿
+
+• **base：**下一个沿在 1.0T，标准单周期。
+
+• **+90°：**下一个沿在 0.25T，required 直接少 0.75T。
+
+• **反相：**下一个沿在 0.5T，变成半周期路径。
+
+• **二分频：**下一个沿在 2.0T，如果还按 T 算，required 会差一个周期。
+
+两个时钟同频但不同源，不算同步；不能假设固定沿关系，应该用 clock groups 或 false path。
+
+generated clock 要注意 `-source` / `-edges`：source 指向主时钟的源，edges 才按主时钟的波形数；source 指错，`-divide_by 2` 可能从错误的沿开始分频，capture 沿整体偏移，整条路径的 required 都错。
+
+▍ 08　一个例子：下降沿被当成上升沿
+
+500MHz、T=2ns，launch 是上升沿 0，data 1.6ns，clk-Q 0.1ns，setup 0.05ns，uncertainty 0.05ns。
+
+capture 是下降沿 1.0ns：
+
+```
+arrival  = 0.1 + 1.6 = 1.7
+required = 1.0 - 0.05 - 0.05 = 0.9
+slack    = 0.9 - 1.7 = -0.8
+```
+
+如果误以为 capture 是下一个上升沿 2.0ns：
+
+```
+required = 2.0 - 0.05 - 0.05 = 1.9
+slack    = 1.9 - 1.7 = +0.2
+```
+
+同一条路径，从 -0.8 变成 +0.2，只因为沿取错。这不是工具误差，是配对错误；如果按 +0.2 签核，硅上就会带着 -0.8ns 的违例。
+
+所以看到负 slack，先确认 capture 触发器的有效沿，再去怀疑 data path。
+
+hold 的沿不要用 setup 的沿替代：setup 看的是“下一拍”，hold 看的是“同一对有效沿”；如果 capture 是下降沿，hold 也要按下降沿的有效沿去检查，不能因为 setup 用了 2.0 就把 hold 也放到 2.0。
+
+▍ 09　报告里怎么确认沿
+
+按这个顺序查，不要用 slack 反推沿：
+
+![](STA_assets/image-0048.png)
+
+图 3　从 launch 沿到 capture 沿的五步核对流程
+
+• **第 1 步：**launch clock 是哪一个，上升沿还是下降沿；
+
+• **第 2 步：**capture clock 是哪一个，有效沿在哪；
+
+• **第 3 步：**两个时钟同源吗？相位、反相、分频关系是什么；
+
+• **第 4 步：**单周期、半周期还是多周期；
+
+• **第 5 步：**套配对，回报告核对 launch/capture 两列。
+
+如果报告不显示 edge，就用 clock waveform 和触发器的触发沿自己推。别用 slack 反推沿——那等于用结论证明前提。
+
+如果只显示 clock 名字，不显示 edge，就看 clock waveform 和触发器类型；如果连 clock 名字都相同，确认是不是同一个 clock object，同名不同源是经典坑。
+
+还要检查 exception：multicycle、false path、clock groups 会不会改掉默认配对。例外写错，沿关系也会错。
+
+▍ 10　常见错误
+
+边沿关系这块，错误很集中：
+
+• **setup 用同沿：**setup 也用同一个沿，required 少一个周期，假违例。
+
+• **hold 用下一沿：**hold 也用下一个沿，hold 多一个周期，真违例被盖掉。
+
+• **下降沿当上升沿：**capture 是下降沿触发，却按上升沿算。
+
+• **相位当整周期：**90° 相位当成 full cycle，required 多算 0.75T。
+
+• **分频沿取错：**divide-by-2 的下一个沿还取 T，少算一个周期。
+
+• **multicycle 只设一半：**多周期只写 setup，不写 hold。
+
+• **generated 定义错：**generated clock 的 `-source` / `-edges` 指错。
+
+• **异步当同步：**异步时钟当同步，硬套 N+1。
+
+• **不看报告头：**只看 slack，不看 launch/capture 两列。
+
+▍ 11　面试回答
+
+这道题常以“setup 和 hold 有什么区别”开头，面试官想听的是沿配对，而不是公式。
+
+**30 秒版**　单周期路径，setup 是 launch N → capture N+1，hold 是 launch N → capture N；多周期时 setup 到 N+k，hold 到 N+k-1。沿的编号由 waveform、相位、反相、generated clock 决定；沿配错，slack 就没有意义。
+
+**2 分钟版**　先讲默认：setup 需要一个完整周期传播，所以看下一个 capture 沿；hold 看同一个 capture 沿，防止数据在沿后太早变化。再讲变化：下降沿触发器把有效沿挪半周期；90° 相位把下一个沿挪到 0.25T；二分频把下一个沿挪到 2T；多周期把 setup 挪到 N+k、hold 挪到 N+k-1。最后讲核对：报告里先看 launch/capture 两列，再看 exception 有没有改配对。
+
+常见追问与答题要点：
+
+| 追问 | 回答要点 |
+| --- | --- |
+| setup 和 hold 为什么不用同一个沿？ | setup 看数据最晚到达，hold 看数据最早变化；一个用下一沿，一个用同沿。 |
+| 多周期的 hold 为什么是 N+k-1？ | hold 要卡在 setup capture 的前一拍，不能跟着 setup 一起乘 k。 |
+| 下降沿触发器怎么配？ | 用 falling edge 作为 capture 沿，setup 可能是半周期，具体看 waveform。 |
+| 90° 相位差怎么算？ | 下一个 capture 沿在 0.25T，required 相应减少。 |
+| 二分频的 capture 沿在哪？ | 下一个沿是 2T，不是 T；用 generated clock 的 waveform 确认。 |
+| 报告里先看什么？ | launch clock / capture clock 两列，再看 multicycle/false path。 |
+
+▍ 12　收尾
+
+沿配对是 first-order 问题，公式是 second-order。先问哪两个沿，再问 required 是多少。
+
+单周期：setup N→N+1，hold N→N；多周期：setup N→N+k，hold N→N+k-1。把这两行记住，再去处理相位、反相和分频。
+
+下次看到 slack 不对，先看报告头的 launch/capture，再看 capture 触发器是上升沿还是下降沿。沿对了，数字才有意义。
+
+沿关系错了，后面所有 arrival/required 都是错的；沿关系对了，再去算 OCV、CPPR、SI，才有意义。
+
+关联阅读：[建立/保持时间到底怎么来的？从触发器内部](https://mp.weixin.qq.com/s?__biz=Mzk0MTMxNzQwMg==&mid=2247483966&idx=1&sn=858bde8cfc0ea6ab4116be527a254f77&scene=21#wechat_redirect) [时序违例怎么修？setup/hold 修复手段](https://mp.weixin.qq.com/s?__biz=Mzk0MTMxNzQwMg==&mid=2247483964&idx=1&sn=e043fd61c1a5a77af4afe01f118ea76a&scene=21#wechat_redirect)
+
+如果这篇对你有帮助，欢迎收藏、转发给正在看时序报告的同事。

@@ -274,6 +274,45 @@
 　　[24.7 典型 P2P 应用场景](#247-典型-p2p-应用场景)  
 　　[24.8 P2P 系统架构要点](#248-p2p-系统架构要点)  
 　　[24.9 参考资料](#249-参考资料)  
+[25. BAR、MMIO 与 Memory TLP（PCIe学习系列-04）](#25-barmmio-与-memory-tlppcie学习系列-04)  
+　　[25.1 BAR、MMIO 与 Memory TLP](#251-barmmio-与-memory-tlp)  
+　　[25.2 / BAR 是什么](#252-bar-是什么)  
+　　[25.3 / BAR 位于哪里](#253-bar-位于哪里)  
+　　[25.4 / Memory BAR 与 I/O BAR](#254-memory-bar-与-io-bar)  
+　　　　[25.4.1 Memory BAR](#2541-memory-bar)  
+　　　　[25.4.2 I/O BAR](#2542-io-bar)  
+　　[25.5 / 32-bit 和 64-bit BAR](#255-32-bit-和-64-bit-bar)  
+　　　　[25.5.1 32-bit BAR](#2551-32-bit-bar)  
+　　　　[25.5.2 64-bit BAR](#2552-64-bit-bar)  
+　　[25.6 / 系统如何探测 BAR 大小](#256-系统如何探测-bar-大小)  
+　　　　[25.6.1 先看一个 4 KiB 例子](#2561-先看一个-4-kib-例子)  
+　　　　[25.6.2 为什么写全 1 能判断大小](#2562-为什么写全-1-能判断大小)  
+　　　　[25.6.3 用公式证明](#2563-用公式证明)  
+　　　　[25.6.4 64-bit BAR：必须合并两个 DWORD](#2564-64-bit-bar必须合并两个-dword)  
+　　[25.7 / 探测 BAR 时为什么要禁用译码](#257-探测-bar-时为什么要禁用译码)  
+　　[25.8 / BAR 的大小、对齐与 HBM 后端](#258-bar-的大小对齐与-hbm-后端)  
+　　　　[25.8.1 Endpoint 必须实现什么机制](#2581-endpoint-必须实现什么机制)  
+　　　　[25.8.2 HBM 本身需要实现 BAR 吗](#2582-hbm-本身需要实现-bar-吗)  
+　　　　[25.8.3 BAR 窗口为什么不必等于 HBM 容量](#2583-bar-窗口为什么不必等于-hbm-容量)  
+　　　　[25.8.4 如果 HBM 容量不是 2 的幂](#2584-如果-hbm-容量不是-2-的幂)  
+　　[25.9 / Prefetchable 表示什么](#259-prefetchable-表示什么)  
+　　　　[25.9.1 Non-Prefetchable](#2591-non-prefetchable)  
+　　　　[25.9.2 Prefetchable](#2592-prefetchable)  
+　　[25.10 / 系统如何分配 BAR 地址](#2510-系统如何分配-bar-地址)  
+　　[25.11 / CPU 写 BAR 空间时发生什么](#2511-cpu-写-bar-空间时发生什么)  
+　　[25.12 / Memory Write TLP](#2512-memory-write-tlp)  
+　　[25.13 / CPU 读 BAR 空间时发生什么](#2513-cpu-读-bar-空间时发生什么)  
+　　[25.14 / 一次 Read 可能返回多个 Completion](#2514-一次-read-可能返回多个-completion)  
+　　[25.15 / BAR 访问与配置空间访问不同](#2515-bar-访问与配置空间访问不同)  
+　　　　[25.15.1 配置空间访问](#25151-配置空间访问)  
+　　　　[25.15.2 BAR/MMIO 访问](#25152-barmmio-访问)  
+　　[25.16 / BAR 与 DMA 也不同](#2516-bar-与-dma-也不同)  
+　　[25.17 / 一个完整操作示例](#2517-一个完整操作示例)  
+　　[25.18 / 常见调试现象](#2518-常见调试现象)  
+　　　　[25.18.1 BAR 显示为零](#25181-bar-显示为零)  
+　　　　[25.18.2 BAR 有地址但访问失败](#25182-bar-有地址但访问失败)  
+　　　　[25.18.3 设备不能 DMA](#25183-设备不能-dma)  
+　　[25.19 / 本节结论](#2519-本节结论)  
 
 <!-- toc-end -->
 
@@ -6720,3 +6759,977 @@ PCIe P2P 表面上讨论的是两个 Device 能不能直接传数据，落到完
 [6] AMD HIP Runtime Documentation, `PeerToPeer Device Memory Access`.
 
 转载授权：欢迎全文转载，无需授权；请保留作者「烓围玮未」及来源「微信公众号：芯片设计进阶之路（x\_chip）」，不得冒充原创或歪曲原意。
+
+---
+
+# 25. BAR、MMIO 与 Memory TLP（PCIe学习系列-04）
+
+> 来源：https://mp.weixin.qq.com/s/5rSK0IagrZAHKQySPLk2_Q
+> update 2026/11/29 16 : 37
+
+PCIe 学习系列 / 04
+
+## 25.1 BAR、MMIO 与 Memory TLP
+
+ 
+
+本节主要依据《PCI Express Base Specification Revision 5.0 Version 1.0》第 2.1、2.2.7、2.3.1.1 和 7.5.1.2.1 节；Resizable BAR 补充参考第 7.8.6 节。
+
+本章容量统一使用二进制单位：1 KiB = 1024 Byte，1 MiB = 2^20 Byte，1 GiB = 2^30 Byte。地址示例假设 CPU 物理地址与 PCIe 总线地址数值一致；实际平台可能在 Host Bridge 中进行地址转换。
+
+## 25.2 / BAR 是什么
+
+BAR 是 Base Address Register，位于 Function 的配置空间中。
+
+它用来告诉系统：
+
+- 设备需要多大的地址空间；
+- 需要 Memory Space 还是 I/O Space；
+- 使用 32-bit 还是 64-bit 地址；
+- 该空间是否可以 Prefetch；
+- 系统最终把这段空间放在哪个地址。
+
+BAR 本身不是设备数据存储区，而是设备地址窗口的描述和基地址寄存器。
+
+BAR：从系统地址到设备资源
+
+```
+配置空间中的 BAR
+        │
+        │ 指定系统地址范围
+        ▼
+0x80000000～0x80000FFF
+        │
+        │ 被 Endpoint 译码
+        ▼
+设备内部寄存器或存储空间
+```
+
+例如，一个设备需要 4 KiB 控制寄存器空间。系统可能给它分配：
+
+```
+BAR0 Base = 0x80000000
+BAR0 Size = 0x1000
+```
+
+于是设备响应：
+
+```
+0x80000000～0x80000FFF
+```
+
+## 25.3 / BAR 位于哪里
+
+Type 0 Header 用于普通 Endpoint，拥有六个 DWORD 位置：
+
+| 配置空间偏移 | BAR |
+| --- | --- |
+| 0x10 | BAR0 |
+| 0x14 | BAR1 |
+| 0x18 | BAR2 |
+| 0x1C | BAR3 |
+| 0x20 | BAR4 |
+| 0x24 | BAR5 |
+
+但这不一定表示有六个独立 BAR，因为一个 64-bit BAR 会占用连续两个 DWORD。
+
+例如：
+
+64-bit BAR 占用两个连续 DWORD
+
+```
+BAR0 + BAR1 → 一个 64-bit BAR
+BAR2        → 一个 32-bit BAR
+BAR3 + BAR4 → 另一个 64-bit BAR
+BAR5        → 未实现
+```
+
+Type 1 Header 用于 Bridge/Port，只有 0x10 和 0x14 两个 BAR DWORD 位置。
+
+## 25.4 / Memory BAR 与 I/O BAR
+
+BAR bit 0 决定地址空间类型。
+
+### 25.4.1 Memory BAR
+
+```
+bit 0 = 0
+```
+
+结构为：
+
+Memory BAR：字段分布
+
+```
+bit 31:4 → Base Address
+bit 3    → Prefetchable
+bit 2:1  → Memory Type
+bit 0    → 0（Memory Space）
+```
+
+其中：
+
+- bit 0：固定为 0；
+- bit 2:1：Memory BAR 类型；
+- bit 3：Prefetchable；
+- bit 31:4：基地址的一部分。
+
+Memory Type 常用编码：
+
+| bit 2:1 | 含义 |
+| --- | --- |
+| 00b | 32-bit Memory BAR |
+| 10b | 64-bit Memory BAR |
+
+### 25.4.2 I/O BAR
+
+```
+bit 0 = 1
+```
+
+I/O BAR 始终为 32-bit，主要用于兼容传统 PCI 或 Legacy Endpoint。原生 PCI Express Endpoint 不得依赖操作系统为其分配 I/O BAR 资源，通常使用 Memory BAR。
+
+## 25.5 / 32-bit 和 64-bit BAR
+
+### 25.5.1 32-bit BAR
+
+一个 DWORD 保存地址位和属性位：
+
+```
+BAR0 = 0x80000000
+```
+
+它可映射到 4 GiB 以下的地址空间。
+
+### 25.5.2 64-bit BAR
+
+连续两个 BAR DWORD 组合：
+
+```
+BAR0：地址低 32 位和属性
+BAR1：地址高 32 位
+```
+
+例如系统分配地址：
+
+```
+Base Address = 0x00000012_80000000
+```
+
+若它是 Prefetchable 64-bit Memory BAR：
+
+```
+BAR0 = 0x8000000C
+BAR1 = 0x00000012
+```
+
+BAR0 低 4 bit 的 0xC 表示：
+
+0xC：64-bit 与 Prefetchable 属性
+
+```
+bit 0   = 0    Memory Space
+bit 2:1 = 10b  64-bit BAR
+bit 3   = 1    Prefetchable
+```
+
+读取 BAR 基地址时，需要先清除属性位：
+
+```
+BAR0地址部分 = BAR0 & 0xFFFFFFF0
+```
+
+然后与 BAR1 组合：
+
+组合 64-bit BAR 基地址
+
+```
+Base =
+    ((uint64_t)BAR1 << 32)
+  | (BAR0 & 0xFFFFFFF0);
+```
+
+## 25.6 / 系统如何探测 BAR 大小
+
+这里先回答一个关键问题：**系统探测 BAR Size，测到的是 PCIe 地址窗口大小，不是下游 HBM 的物理容量。**
+
+对普通固定大小 BAR，软件通过“写全 1，再读回来”的方式，观察哪些地址位可编程、哪些地址位固定为 0，从而计算窗口大小。Resizable BAR 还提供显式的大小能力和选择字段，后面单独说明。
+
+### 25.6.1 先看一个 4 KiB 例子
+
+基本流程是：
+
+1. 禁用对应地址空间的译码；
+2. 保存 BAR 原值，并识别 BAR 类型；
+3. 向 BAR 地址寄存器写入全 1；
+4. 读回 BAR；
+5. 清除属性位；
+6. 在正确的地址位宽内按位取反，再加 1；
+7. 得到所需窗口大小；
+8. 恢复或重新分配 BAR，再恢复译码。
+
+对 32-bit Memory BAR：
+
+32-bit Memory BAR：掩码计算
+
+```
+uint32_t mask = readback & 0xFFFFFFF0u;
+uint32_t size = ~mask + 1u;
+```
+
+例如，读回的地址掩码是：
+
+大小探测：4 KiB
+
+```
+Mask = 0xFFFFF000
+
+~Mask + 1（32-bit 运算）
+= 0x00001000
+= 4 KiB
+```
+
+这说明设备需要一段大小为 4 KiB、基地址按 4 KiB 自然对齐的地址空间。
+
+注意：只有识别为已实现的 Memory BAR 后，才能按相应位宽计算大小；不能把未实现的 BAR 或 64-bit BAR 的高 DWORD 单独套进这个公式。
+
+### 25.6.2 为什么写全 1 能判断大小
+
+假设 BAR 窗口大小为：
+
+```
+S = 2^k Byte
+```
+
+因为基地址必须按 S 自然对齐，所以它的低 k 位必然为 0。地址进入设备后，高位负责判断是否命中窗口，低位负责定位窗口内的位置：
+
+高位判断命中，低位生成偏移
+
+```
+高位 Address[W-1:k] → 与 BAR Base 比较
+低位 Address[k-1:0] → 窗口内部 Offset
+```
+
+以 1 MiB 的 32-bit Memory BAR 为例：
+
+1 MiB BAR：可写地址位与固定零位
+
+```
+Size = 1 MiB = 2^20 Byte
+
+BAR[31:20]：可读写的基地址高位
+BAR[19:4] ：固定读回 0
+BAR[3:0]  ：只读属性位
+```
+
+向 BAR 写全 1 后，可写的地址高位变成 1，固定的地址低位仍然是 0，属性位保持原值。清除属性位后：
+
+大小探测：1 MiB
+
+```
+Mask = 0xFFF00000
+
+~Mask + 1（32-bit 运算）
+= 0x00100000
+= 1 MiB
+```
+
+软件不是在试写 HBM，也不是向整个设备存储空间填充全 1。**全 1 写入的是配置空间里的 BAR 寄存器。**
+
+### 25.6.3 用公式证明
+
+在 W 位无符号地址运算中，大小为 S = 2^k 的窗口，其地址掩码为：
+
+为什么取反加 1 能得到大小
+
+```
+M = ~(S - 1)          （限定在 W 位）
+
+Size = (~M + 1) mod 2^W
+     = S
+```
+
+例如 16 KiB：
+
+大小探测：16 KiB
+
+```
+S     = 0x00004000
+S - 1 = 0x00003FFF
+Mask  = 0xFFFFC000
+
+~Mask + 1 = 0x00004000
+           = 16 KiB
+```
+
+“按位取反”必须限定在正确位宽内。32-bit BAR 用 32-bit 无符号运算，64-bit BAR 用 64-bit 无符号运算；不能在无限精度整数中直接取反而不处理位宽。
+
+### 25.6.4 64-bit BAR：必须合并两个 DWORD
+
+假设 BAR0/BAR1 共同构成一个 64-bit、Prefetchable、16 GiB 的 BAR：
+
+16 GiB BAR：完整大小与掩码
+
+```
+Size = 0x00000004_00000000
+Mask = 0xFFFFFFFC_00000000
+```
+
+向两个 DWORD 都写入全 1 后，读回值为：
+
+16 GiB BAR：两个 DWORD 的读回值
+
+```
+BAR0 = 0x0000000C
+BAR1 = 0xFFFFFFFC
+```
+
+BAR0 的 0xC 是属性，清除后再与 BAR1 组合：
+
+64-bit Memory BAR：先组合再计算
+
+```
+uint64_t mask =
+    ((uint64_t)bar_high << 32)
+  | (bar_low & 0xFFFFFFF0u);
+
+uint64_t size = ~mask + UINT64_C(1);
+```
+
+于是：
+
+大小探测：16 GiB
+
+```
+Mask = 0xFFFFFFFC_00000000
+Size = 0x00000004_00000000
+     = 16 GiB
+```
+
+只看低 DWORD，会看到地址部分全为 0，却丢失高 DWORD 携带的大小信息。这就是不能把低 DWORD 的零掩码直接判成“BAR 未实现”的原因。
+
+## 25.7 / 探测 BAR 时为什么要禁用译码
+
+探测前，应通过 Command Register 禁用对应地址空间的译码：
+
+```
+Memory Space Enable = 0
+I/O Space Enable    = 0
+```
+
+写入全 1 只是探测操作，不应让设备使用临时 BAR 值响应正常访问。关闭 Memory Space 译码不会禁止配置空间访问，因此软件仍能读写 BAR。
+
+安全流程是：
+
+BAR 探测：先关闭译码
+
+```
+保存 Command
+      ↓
+清除对应的 Memory/I/O Space Enable
+      ↓
+保存原 BAR，识别 32/64-bit 类型
+      ↓
+写全 1、读回、计算大小
+      ↓
+恢复原值或写入分配后的地址
+      ↓
+恢复适当的 Command 位
+```
+
+对 64-bit BAR，低、高 DWORD 都要保存、探测和恢复。下面是已经确认 BAR 类型后的示意伪代码：
+
+64-bit BAR 探测伪代码
+
+```
+old_low  = cfg_read32(BAR0);
+old_high = cfg_read32(BAR1);
+
+cfg_write32(BAR0, 0xFFFFFFFFu);
+cfg_write32(BAR1, 0xFFFFFFFFu);
+
+raw_low  = cfg_read32(BAR0);
+raw_high = cfg_read32(BAR1);
+
+cfg_write32(BAR0, old_low);
+cfg_write32(BAR1, old_high);
+
+mask = ((uint64_t)raw_high << 32)
+     | (raw_low & 0xFFFFFFF0u);
+size = ~mask + UINT64_C(1);
+```
+
+这段代码省略了外层 Command 保存/恢复、配置访问错误处理和系统资源管理，不是可直接用于运行中设备的驱动实现。
+
+对于正在运行的设备，随意改写 BAR 可能导致驱动访问错误地址、设备失联或数据损坏。因此 BAR 探测一般发生在系统枚举和资源分配阶段，由系统软件统一管理。
+
+## 25.8 / BAR 的大小、对齐与 HBM 后端
+
+BAR 地址空间必须满足：
+
+- 大小为 2 的幂；
+- 基地址按大小自然对齐。
+
+例如：
+
+```
+BAR Size = 4 KiB
+合法 Base：0x80000000、0x80001000
+非法 Base：0x80000800
+```
+
+如果 BAR 大小为 16 MiB：
+
+```
+Base 必须按 16 MiB 对齐
+Base 低 24 位必须为 0
+```
+
+这种设计让设备只需要比较地址高位，匹配后，低位直接作为设备内部 Offset。
+
+### 25.8.1 Endpoint 必须实现什么机制
+
+对于大小为 2^k 的固定 Memory BAR，设备前端需要保持三件事一致：
+
+| 机制 | 对应行为 |
+| --- | --- |
+| BAR 配置寄存器 | 保存基地址高位；窗口内偏移对应的地址位固定读 0；属性位返回固定值 |
+| 地址译码 | 判断请求是否命中 BAR；正常译码受 Memory Space Enable 控制 |
+| Offset 生成 | 取得窗口内部偏移，并检查后端实际有效范围 |
+
+忽略其他门控条件时，命中比较可以概念化为：
+
+BAR 地址命中：掩码比较
+
+```
+(RequestAddress & SizeMask)
+==
+(BARBase       & SizeMask)
+```
+
+命中后：
+
+```
+Offset = RequestAddress - BARBase
+       = RequestAddress[k-1:0]
+```
+
+软件能正确探测大小，依赖的是 BAR 读回掩码与实际地址译码采用相同的窗口大小。如果寄存器报告 16 GiB，后端却仅保留 32-bit Offset，就可能把高地址错误地绕回低地址。
+
+### 25.8.2 HBM 本身需要实现 BAR 吗
+
+不需要。HBM 通常并不知道 PCIe BAR 的存在。BAR 由 PCIe Endpoint 前端实现，HBM 是后端存储资源。
+
+典型路径是：
+
+Endpoint 到 HBM 的数据路径
+
+```
+PCIe Memory TLP
+   ↓
+Endpoint：BAR Hit + Offset
+   ↓
+TLP 到 AXI / 内部总线桥接
+   ↓
+地址映射、仲裁与范围检查
+   ↓
+HBM Controller
+   ↓
+HBM
+```
+
+各模块职责可以这样区分：
+
+| 模块 | 主要职责 |
+| --- | --- |
+| PCIe 前端与桥接逻辑 | 解析请求、检查 BAR、处理 Byte Enable，并生成需要的 Completion |
+| 地址映射逻辑 | 将 BAR Offset 转成后端 HBM 地址，检查越界 |
+| HBM Controller | 处理 HBM 通道、Bank、时序、刷新与数据访问 |
+| HBM | 实际存储数据 |
+
+HBM 后端还要通过桥接逻辑满足 PCIe 访问语义：
+
+- 写请求按 First/Last DW Byte Enable 更新有效字节；
+- 读请求正确返回数据、Requester ID、Tag、Byte Count 等 Completion 信息；
+- 单个 Completion 不能超过 MPS，拆分位置遵守 RCB 规则；
+- 处理写缓冲、顺序、背压和时钟域跨越，按设计需要支持并发请求。
+
+如果 HBM 接口不支持相应的细粒度字节写，可以使用 Controller 提供的写掩码，或者在桥接逻辑中做 Read-Modify-Write。采用后者时，还必须协调 CPU、DMA 等并发访问，避免“读旧值、合并、写回”覆盖其他访问的新数据。
+
+PCIe Hard IP、桥接 IP 和用户逻辑之间怎样分工，取决于具体 IP 接口。不能默认所有 Hard IP 都自动完成 HBM 地址映射或全部 Completion 生成。
+
+### 25.8.3 BAR 窗口为什么不必等于 HBM 容量
+
+**方式一：直接映射整个 HBM。**
+
+假设设备有 16 GiB HBM，提供一个 16 GiB、64-bit、Prefetchable BAR：
+
+HBM：完整窗口映射
+
+```
+HBM Address = PCIe Address - BAR Base
+
+BAR Base     = 0x00000020_00000000
+PCIe Address = 0x00000020_12345678
+HBM Address  = 0x00000000_12345678
+```
+
+这需要有效的 34-bit Offset，方式直接，但占用较大的主机 MMIO 地址范围。
+
+**方式二：使用较小的 Aperture 窗口。**
+
+例如设备有 16 GiB HBM，只提供 256 MiB BAR，再用控制寄存器选择当前可见的区段：
+
+HBM：256 MiB Aperture 映射
+
+```
+HBM Address = WindowBase + BAR Offset
+
+WindowSelect = 0x12
+BAR Offset   = 0x00345678
+
+HBM Address = (0x12 << 28) + 0x00345678
+            = 0x00000001_20345678
+```
+
+这里一个区段大小为 2^28 Byte。WindowSelect = 0x12 表示第 18 个区段。
+
+这种方式节省 MMIO 空间，但驱动必须同步窗口切换与读写，处理并发和 Posted Write 的完成关系，避免切换后仍有旧窗口访问在途。
+
+**方式三：Resizable BAR。**
+
+设备声明支持的若干 2 的幂大小，例如 256 MiB、1 GiB、4 GiB、8 GiB、16 GiB；系统软件选择其中一个受支持的大小。
+
+改变大小时，软件必须先清除 Memory Space Enable，再选择大小、重新编程 BAR 基地址，确认资源分配和上游窗口有效后恢复访问。硬件的 BAR 读回掩码和实际译码范围必须同步反映新大小。
+
+实现可以一直保留最大宽度的 Offset 数据通路，再按当前大小限制有效位和地址范围，不必真的动态改变寄存器或总线的物理位宽。
+
+Resizable BAR 不会自动替设备设计 HBM 映射。如果当前窗口小于 HBM 容量，仍需定义它映射哪一部分，以及是否可以切换。
+
+### 25.8.4 如果 HBM 容量不是 2 的幂
+
+例如设备有 24 GiB HBM，不能直接声明一个 24 GiB 的普通 BAR。可以选择：
+
+- 用一个 32 GiB BAR，前 24 GiB 映射 HBM，剩余范围做合法的未实现区域处理；
+- 用两个 64-bit BAR，分别映射 16 GiB 和 8 GiB；
+- 使用较小 Aperture 窗口访问全部容量。
+
+设备必须检查有效范围，不能让空洞或越界地址绕回有效 HBM。Resizable BAR 本身仍选择 2 的幂窗口大小，也不会自动解决 24 GiB 的映射问题。
+
+## 25.9 / Prefetchable 表示什么
+
+Memory BAR 的 bit 3 是 Prefetchable。
+
+### 25.9.1 Non-Prefetchable
+
+典型用途是控制寄存器：
+
+```
+Doorbell
+Status
+Interrupt Control
+Command Register
+错误状态寄存器
+```
+
+这些位置可能具有读副作用、不容忍写合并，或者有严格的访问宽度和顺序要求。例如读取状态寄存器可能顺便清除状态，因此不能随意预取或重复读取。
+
+### 25.9.2 Prefetchable
+
+典型用途是：
+
+- GPU Frame Buffer；
+- 设备本地大容量内存；
+- 没有读副作用的连续数据区。
+
+正常情况下，若一个区域读取没有副作用、读取时不依赖 Byte Enable 返回所有字节，并能容忍 Host Bridge 合并写入，就应当标记为 Prefetchable。对原生 PCIe Endpoint，Prefetchable BAR 还应支持 64-bit 地址。
+
+HBM 普通数据区通常符合这些条件；控制寄存器则适合放在另一个较小的 Non-Prefetchable BAR 中。
+
+控制寄存器与 HBM 分开映射
+
+```
+BAR0：控制寄存器，Non-Prefetchable
+BAR2：HBM 数据窗口，64-bit、Prefetchable
+```
+
+Prefetchable 并不表示 PCIe Switch 会擅自读取后续数据，也不自动等于 CPU 可以缓存该区域；平台和驱动仍需选择正确的映射属性。
+
+## 25.10 / 系统如何分配 BAR 地址
+
+假设两个设备提出以下要求：
+
+```
+设备 A BAR0：4 KiB，Non-Prefetchable
+设备 B BAR0：16 MiB，Prefetchable，64-bit
+```
+
+系统可能分配：
+
+系统分配的 BAR 地址范围
+
+```
+设备 A BAR0：
+0x80000000～0x80000FFF
+
+设备 B BAR0：
+0x00000010_00000000
+～
+0x00000010_00FFFFFF
+```
+
+资源分配程序必须保证：
+
+- 各 BAR 不重叠；
+- 满足自然对齐；
+- 32-bit BAR 位于可表示的地址范围；
+- 64-bit BAR 正确写入低、高两个 DWORD；
+- 上游 Bridge 的相应地址窗口覆盖下游 BAR。
+
+对于存在 Switch 的系统：
+
+上游每一级桥的地址窗口
+
+```
+CPU
+ │
+Root Port 地址窗口
+ │
+Switch Upstream Port 地址窗口
+ │
+Switch Downstream Port 地址窗口
+ │
+Endpoint BAR
+```
+
+每一级桥都要配置覆盖目标 BAR 的相应 Memory 或 Prefetchable Memory 窗口；不能只给 Endpoint 写入 BAR 地址。
+
+## 25.11 / CPU 写 BAR 空间时发生什么
+
+假设 Endpoint 的 BAR0 被分配为：
+
+```
+BAR0 Base = 0x80000000
+BAR0 Size = 4 KiB
+```
+
+设备内部定义：
+
+```
+Offset 0x000：Device Control
+Offset 0x004：Device Status
+Offset 0x100：Doorbell
+```
+
+驱动先通过操作系统接口映射 BAR，再按平台规定执行 MMIO 写。用伪代码表示：
+
+MMIO 写访问伪代码
+
+```
+mmio_base = map_bar(BAR0);
+mmio_write32(mmio_base + 0x100, 1);
+```
+
+这里的 CPU 映射地址与 BAR 系统物理地址是不同概念；不能在通用驱动中把物理地址直接强转成指针访问。
+
+完整路径是：
+
+CPU 写 Doorbell：地址转换路径
+
+```
+CPU 经映射写入，目标物理地址 0x80000100
+        ↓
+Host Bridge 识别为 PCIe MMIO
+        ↓
+生成 Memory Write TLP
+  Address = 0x80000100
+  Data    = 0x00000001
+        ↓
+Root Port / Switch 按地址转发
+        ↓
+Endpoint 发现地址命中 BAR0
+        ↓
+内部 Offset = 0x80000100 - 0x80000000
+            = 0x100
+        ↓
+设备写入 Doorbell 寄存器
+```
+
+因此 BAR 完成了这层转换：
+
+```
+系统物理地址 → 设备内部寄存器偏移
+```
+
+## 25.12 / Memory Write TLP
+
+Memory Write Request 包含：
+
+Memory Write TLP：Header 与数据
+
+```
+TLP Header
+├─ Fmt / Type
+├─ Length
+├─ Requester ID
+├─ Tag 字段
+├─ First/Last DW Byte Enable
+└─ Address
+
+Data Payload
+└─ 要写入设备的数据
+```
+
+Memory Write 属于 Posted Request：
+
+```
+Requester ── Memory Write TLP ──→ Completer
+```
+
+正常情况下，接收设备不返回 Completion。这里的 Tag 字段不用于等待对应的写 Completion。
+
+优点是 Requester 不必等待每次写操作的事务层响应。代价是软件不能单凭 CPU 写指令结束就认为数据已经到达最终设备；处理 Doorbell、复位和严格顺序寄存器时，需要遵守平台和驱动规定的内存屏障及刷新方法。内存屏障也不一定等价于清空所有 Posted Write。
+
+## 25.13 / CPU 读 BAR 空间时发生什么
+
+驱动通过已建立的 MMIO 映射读取：
+
+```
+value = mmio_read32(mmio_base + 0x004);
+```
+
+Host Bridge 生成 Memory Read Request：
+
+MMIO 读：请求与返回
+
+```
+CPU
+ │
+ ▼
+Memory Read Request
+Address = 0x80000004
+ │
+ ▼
+Endpoint
+读取内部 Status 寄存器
+ │
+ ▼
+Completion with Data
+Data = 寄存器值
+ │
+ ▼
+CPU
+```
+
+Memory Read Request 本身不携带数据。成功读取的结果通过 Completion with Data 返回。
+
+与 Posted Write 相比，读操作需要等待往返结果：
+
+```
+Request 发送
+   + Fabric 传播
+   + 设备处理
+   + Completion 返回
+```
+
+所以驱动通常应避免大量细碎的 MMIO Read。
+
+## 25.14 / 一次 Read 可能返回多个 Completion
+
+较大的 Memory Read Request 不一定只返回一个 Completion。
+
+例如，在请求地址、MPS 和拆分边界都允许的情况下：
+
+一次 Read 对应多个 Completion
+
+```
+Memory Read Request：请求 512 Byte
+
+Completion 1：128 Byte
+Completion 2：128 Byte
+Completion 3：128 Byte
+Completion 4：128 Byte
+```
+
+拆分受以下因素影响：
+
+- Max Payload Size；
+- Read Completion Boundary；
+- 请求地址；
+- Completer 的实现。
+
+对于同一个请求，多个 Completion 必须按递增地址顺序返回。若请求全部成功，返回的数据合计满足原始请求；若返回错误 Completion，请求可能在未返回全部数据时终止。
+
+RCB 约束的是允许拆分的位置，不表示每个 Completion 最多只能有一个 RCB 大小。一个 Completion 可以覆盖多个 RCB 区间，但仍须满足 MPS 和拆分规则。
+
+单个 Memory Request 不允许跨越 4 KiB 边界。Requester 必须主动拆分跨 4 KiB 的访问。
+
+## 25.15 / BAR 访问与配置空间访问不同
+
+这是非常容易混淆的地方。
+
+### 25.15.1 配置空间访问
+
+配置空间访问
+
+```
+ECAM 地址
+   ↓
+Configuration Read/Write TLP
+   ↓
+设备 Configuration Space
+```
+
+用途：
+
+- 读取 Vendor ID；
+- 配置 BAR；
+- 设置 Command；
+- 遍历 Capability。
+
+### 25.15.2 BAR/MMIO 访问
+
+BAR/MMIO 访问
+
+```
+BAR 分配的系统地址
+   ↓
+Memory Read/Write TLP
+   ↓
+设备工作寄存器或设备内存
+```
+
+用途：
+
+- 控制设备；
+- 读写状态；
+- 操作 Doorbell；
+- 访问设备本地内存。
+
+简化理解：
+
+```
+配置空间：配置和发现设备
+BAR 空间：真正操作设备
+```
+
+## 25.16 / BAR 与 DMA 也不同
+
+CPU 通过 BAR 访问 Endpoint：
+
+```
+CPU → Endpoint
+```
+
+设备进行 DMA 时，方向可能相反：
+
+```
+Endpoint → Host Memory
+```
+
+访问主机内存的 DMA TLP 使用驱动提供的设备可见 DMA 地址，不是目标设备自身的 BAR 地址。启用 IOMMU 时，这个地址通常是 IOVA，经过转换才得到主机物理地址。
+
+设备要主动发起 DMA，通常需要：
+
+- Command.Bus Master Enable = 1；
+- 驱动分配或映射 DMA Buffer；
+- 获得设备可使用的 DMA 地址；
+- 在使用 IOMMU 的系统上建立正确映射；
+- 将 DMA 地址写入设备寄存器；
+- 通过 Doorbell 启动操作。
+
+所以：
+
+```
+BAR：主机怎样找到设备
+DMA 地址：设备怎样找到主机内存
+```
+
+## 25.17 / 一个完整操作示例
+
+假设某 NVMe 控制器：
+
+完整操作示例：设备参数
+
+```
+BDF       = 03:00.0
+BAR0 类型 = 64-bit、Non-Prefetchable
+BAR0 大小 = 16 KiB
+```
+
+系统枚举和资源配置：
+
+1. 禁用 Memory Space Enable，并保存原始配置；
+2. 向 BAR0/BAR1 写全 1；
+3. 读回并计算得到 16 KiB；
+4. 分配 0x90000000～0x90003FFF；
+5. BAR0 写入 0x90000004；
+6. BAR1 写入 0x00000000；
+7. 设置 Memory Space Enable；
+8. 驱动准备好 DMA 资源后，按需设置 Bus Master Enable。
+
+随后驱动通过映射访问 BAR 内 Offset 0x1000：
+
+```
+0x90000000 + 0x1000 = 0x90001000
+```
+
+Host Bridge 生成地址为 0x90001000 的 Memory TLP，设备匹配 BAR 后得到内部 Offset 0x1000。
+
+## 25.18 / 常见调试现象
+
+### 25.18.1 BAR 显示为零
+
+可能原因：
+
+- 尚未完成资源分配；
+- BAR 未实现；
+- 设备枚举失败；
+- 桥窗口资源不足；
+- 固件没有为设备分配空间。
+
+判断时要先识别 32/64-bit 类型：64-bit BAR 的某个 DWORD 地址部分为零，不代表整个 BAR 未实现。
+
+### 25.18.2 BAR 有地址但访问失败
+
+检查：
+
+- Command.Memory Space Enable 是否为 1；
+- 上游 Bridge 的相应地址窗口是否覆盖 BAR；
+- BAR 大小和对齐是否正确；
+- 设备是否仍处于复位状态；
+- Link 是否训练成功、数据链路是否可用，低功耗退出是否正常；
+- 访问 Offset 是否由设备实现；
+- CPU 页表和 MMIO 映射属性是否正确。
+
+### 25.18.3 设备不能 DMA
+
+检查：
+
+- Bus Master Enable；
+- IOMMU 映射；
+- DMA 地址宽度；
+- 描述符地址和长度；
+- Cache Coherency；
+- Doorbell 写入顺序。
+
+## 25.19 / 本节结论
+
+- BAR 描述设备需要的 I/O 或 Memory 地址窗口。
+- BAR 不是设备实际数据，而是系统地址到设备内部资源的映射入口。
+- Type 0 Header 提供六个 BAR DWORD 位置。
+- 一个 64-bit BAR 占用两个连续 BAR DWORD。
+- 系统通过写全 1、读回地址掩码来探测普通固定 BAR 大小。
+- BAR 大小必须是 2 的幂，基地址按大小自然对齐。
+- BAR Size 探测依赖 Endpoint 的寄存器语义和地址译码，不是 HBM 容量检测。
+- HBM 可以通过完整 BAR、较小 Aperture 或设备定义的可调整窗口暴露给主机。
+- Non-Prefetchable 常用于控制寄存器，Prefetchable 常用于无读副作用的大块设备内存。
+- CPU 写 BAR 通常产生 Memory Write TLP，没有事务层 Completion。
+- CPU 读 BAR 产生 Memory Read Request，成功时通过 Completion with Data 返回结果。
+- 配置空间访问、BAR MMIO 访问和 DMA 是三个不同概念。
+- Memory Space Enable 控制设备是否响应 BAR Memory Request。
+- Bus Master Enable 控制设备是否可以主动发起 DMA 等 Memory Request。
+
+下一篇
+
+下一步是第 5 步：TLP 的基本格式，包括 Fmt、Type、Length、Requester ID、Tag、Byte Enable、3DW/4DW Header，以及一个 Memory Read/Write TLP 的逐字段解析。

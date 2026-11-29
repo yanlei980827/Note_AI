@@ -174,6 +174,7 @@
 　　[17.5 一条命令捞全场：fsdbreport -find\_forces](#175-一条命令捞全场fsdbreport-find_forces)  
 　　[17.6 force debug 翻车现场速查](#176-force-debug-翻车现场速查)  
 　　[17.7 写在最后](#177-写在最后)  
+[18. Synopsys VCS编译选项总结](#18-synopsys-vcs编译选项总结)  
 
 <!-- toc-end -->
 
@@ -3482,3 +3483,105 @@ fsdbreport force.fsdb -find\_forces -s "/\*" -level 0 -o force\_list.txt
 ## 17.7 写在最后
 
 总结一下这一篇的三个动作：仿真加 +fsdb+force 让 FSDB 记住 force；波形上认紫色虚线和上下两个箭头；批量排查用 fsdbreport -find\_forces 捞清单。三个动作都不复杂，但没用过的人第一次遇到 force 相关的诡异问题，大概率要在前级电路里白白转上几个小时。
+
+---
+
+# 18. Synopsys VCS编译选项总结
+
+> 来源：https://mp.weixin.qq.com/s/DFyGawG7B2uFB9D8c8iS0g
+> 作者：cpu arch
+> update 2026/11/29 16 : 31
+
+在数字芯片设计中，常用的仿真工具有Mentor公司的Modelsim，Synopsys公司的VCS(Verilog Compiler Simulator)，还有Cadence的Incisive均可以对RTL代码进行仿真验证。
+
+VCS工具会将Verilog/SystemVerilog等文件进行编译，生成可执行文件simv，执行simv即可得到仿真结果。本文介绍常用的VCS仿真选项。
+
+-f filename
+
+指定文件列表的文件名（例如-f rtl.f），文件中可包括源代码文件的路径和名称等。
+
+-full64
+
+在64-bit模式下编译。
+
+-sverilog
+
+支持System Verilog。
+
+-top xxx
+
+指定顶层模块名。
+
++v2k
+
+支持Verilog-2001标准。
+
+-l filename
+
+指定记录VCS编译和运行信息的log文件名，例如vcs.log。
+
+-timescale=time\_unit/time\_precision
+
+在VCS命令行中，如果不包括`timescale的源代码文件在最前面，VCS会停止编译。使用-timescale选项为这些在前面且又没有`timescale的源文件指定timescale。例如-timescale=1ns/1ps。
+
+-o name
+
+指定编译生成的可执行文件的名称，默认是simv。
+
+-Mdir=directory
+
+指定一个目录让VCS存储编译产生的文件，默认是csrc。例如-Mdir=/sim。
+
+-xlrm itf\_xmr\_hc
+
+将顶层模块的interface unconnected报告为warning，而不是error。
+
+-h
+
+列举常用的选项和参数。
+
++error+n
+
+将编译时运行的NTB错误增加到N。
+
++define+macro\_name=value
+
+定义一个宏，与源文件中的`ifdef配合，=value是可选的。
+
++csdf+precompile
+
+在VCS编译源代码时预先SDF文件。
+
++notimingcheck
+
+编译时忽略时序检查。
+
++nospecify
+
+忽略specify块中定义的所有模块路径延迟和时序检查。这对于功能验证非常有用，可以加速仿真并专注于逻辑正确性。
+
++lint=PCWM
+
+开启lint检查Port connect width mismatch。
+
++lint=TFIPC-L
+
+开启lint检查Too few instance port connections。
+
++libext+extension
+
+让VCS在verilog库路径下搜索指定的扩展名文件，与-y配合。例如+libext+.sv+.v+.V+.vp。
+
+-assert svaext
+
+**启用SystemVerilog 断言（SVA）扩展。-assert svaext通常与-lca 选项搭配。例如，要启用过程式并发断言，通常需要同时添加-lca -assert svaext 两个选项。-lca作为功能“总闸”，而 -assert svaext 则专门打开SVA的扩展特性。**
+
+-ntb\_opts uvm-1.2
+
+使用uvm-1.2。
+
+参考：
+
+1. VCS User Guide
+
+2.[【EDA】 VCS一些仿真option整理（干货）](https://mp.weixin.qq.com/s?__biz=MzI0Nzc3ODA1Mg==&mid=2247484965&idx=1&sn=db1a1aaccf27ba93dcf93b14c84d2d20&scene=21#wechat_redirect)

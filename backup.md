@@ -204,3 +204,22 @@
 202 | 2026/11/29 11:56:29 | https://mp.weixin.qq.com/s/LQ_r5mdx4u9Wiq8kM5Tpmw | D:\Note_AI\low_power_AI.md
 203 | 2026/11/29 11:56:49 | https://mp.weixin.qq.com/s/7lcC-xE0aCO2O3Yq5Vcyjw | D:\Note_AI\low_power_AI.md
 204 | 2026/11/29 11:57:12 | https://mp.weixin.qq.com/s/lqL0HjVvyS7j44L0nSZhgg | D:\Note_AI\low_power_AI.md
+205 | 2026/11/29 13:31:33 | https://mp.weixin.qq.com/s/7lcC-xE0aCO2O3Yq5Vcyjw | D:\Note_AI\low_power_AI.md
+206 | 2026/11/29 13:32:00 | https://mp.weixin.qq.com/s/aQKlURgXQmM_NtRIphSq2Q | D:\Note_AI\low_power_AI.md
+207 | 2026/11/29 16:16:10 | https://mp.weixin.qq.com/s/aQKlURgXQmM_NtRIphSq2Q | D:\Note_AI\low_power_AI.md
+208 | 2026/11/29 16:20:04 | https://mp.weixin.qq.com/s/ruvGUjUE1fuUiP2v2xrp1Q | D:\Note_AI\low_power_AI.md
+209 | 2026/11/29 16:21:59 | https://mp.weixin.qq.com/s/P7hJPDbkXkpp55HEsGN3Dw | D:\Note_AI\SoC验证_AI.md
+210 | 2026/11/29 16:22:24 | https://mp.weixin.qq.com/s/P7hJPDbkXkpp55HEsGN3Dw | D:\Note_AI\SoC验证_AI.md
+211 | 2026/11/29 16:22:57 | https://mp.weixin.qq.com/s/Cjs6Ot02NmESxlBwwTktsA | D:\Note_AI\AI在芯片中的实际应用.md
+212 | 2026/11/29 16:23:17 | https://mp.weixin.qq.com/s/u6kmfSnRoBYfgx0iPlzb_A | D:\Note_AI\SoC相关知识_AI.md
+213 | 2026/11/29 16:23:43 | https://mp.weixin.qq.com/s/UIaIkAXUAGhhhBpLgArt0g | D:\Note_AI\网上 bug 记录_AI.md
+214 | 2026/11/29 16:24:09 | https://mp.weixin.qq.com/s/4H957f1gCYHNzU1NLpW8UQ | D:\Note_AI\SoC相关知识_AI.md
+215 | 2026/11/29 16:24:41 | https://mp.weixin.qq.com/s/zvvF-mC6iYubnO1W6OfLVw | D:\Note_AI\low_power_AI.md
+216 | 2026/11/29 16:25:55 | https://mp.weixin.qq.com/s?__biz=MzYzNDEzNTEzNg==&mid=2247485560&idx=1&sn=97d9ac628e3fcb0dcaf6faacc657adf9&chksm=f0a23f77c7d5b661d5cd5e637b4e2f0b65f86f1e788a55410663f7d4bdc940e931b9d4ebedda&cur_album_id=4593598138716045316&scene=190#rd | D:\Note_AI\low_power_AI.md
+217 | 2026/11/29 16:29:09 | https://mp.weixin.qq.com/s/8iEYZ5Hg6bBaIPT-R0Ktlg | D:\Note_AI\low_power_AI.md
+218 | 2026/11/29 16:29:34 | https://mp.weixin.qq.com/s/zIm4qIvdI9UoRP0wop4N3g | D:\Note_AI\low_power_AI.md
+219 | 2026/11/29 16:31:28 | https://mp.weixin.qq.com/s/DFyGawG7B2uFB9D8c8iS0g | D:\Note_AI\VCS_VERDI_AI.md
+220 | 2026/11/29 16:35:50 | https://mp.weixin.qq.com/s/WMTeavQkwbX3b5vRWUooLQ | D:\Note_AI\SoC相关知识_AI.md
+221 | 2026/11/29 16:37:05 | https://mp.weixin.qq.com/s/5rSK0IagrZAHKQySPLk2_Q | D:\Note_AI\PCIe_AI.md
+222 | 2026/11/29 16:37:27 | https://mp.weixin.qq.com/s/4CCwh4Zb9NOwlNw8bR2IFA | D:\Note_AI\AI在芯片中的实际应用.md
+223 | 2026/11/29 16:38:00 | https://mp.weixin.qq.com/s/1AK04D4TWuUrZh9YbbT02w | D:\Note_AI\SOC设计_AI.md
