@@ -13,6 +13,32 @@
 　　[1.8 从 Workload 反推 SoC](#18-从-workload-反推-soc)  
 　　[1.9 References](#19-references)  
 　　　　[1.9.1 引用链接](#191-引用链接)  
+[2. Tcl不是只会写脚本——用自动化把自己从重复劳动中解放出来](#2-tcl不是只会写脚本用自动化把自己从重复劳动中解放出来)  
+　　[2.1 Tcl 为什么成了 EDA 的通用语言](#21-tcl-为什么成了-eda-的通用语言)  
+　　[2.2 三个底层特性，决定你写出来的是脚本还是程序](#22-三个底层特性决定你写出来的是脚本还是程序)  
+　　　　[2.2.1 特性一：一切皆字符串](#221-特性一一切皆字符串)  
+　　　　[2.2.2 特性二：方括号替换，花括号不替换](#222-特性二方括号替换花括号不替换)  
+　　　　[2.2.3 特性三：list 是唯一的容器](#223-特性三list-是唯一的容器)  
+　　[2.3 Collection 和 List 混用，是脚本崩掉的头号原因](#23-collection-和-list-混用是脚本崩掉的头号原因)  
+　　[2.4 DC 自动化：把六个环节拆成可重跑的 proc](#24-dc-自动化把六个环节拆成可重跑的-proc)  
+　　[2.5 PrimeTime：让 STA 报告自己出结论](#25-primetime让-sta-报告自己出结论)  
+　　[2.6 五个高频坑，每一个都对应一次真实的调试时间](#26-五个高频坑每一个都对应一次真实的调试时间)  
+　　　　[2.6.1 坑一：用 foreach 遍历 collection](#261-坑一用-foreach-遍历-collection)  
+　　[2.7 错：拿到的是句柄字符串，属性命令作用不上 foreach c \[get\_cells -hier \*reg\*\] {     puts \[get\_attribute $c ref\_name\] }  # 对：专用遍历命令 foreach\_in\_collection c \[get\_cells -hier \*reg\*\] {     puts \[get\_attribute $c ref\_name\] }](#27-错拿到的是句柄字符串属性命令作用不上-foreach-c-get_cells-hier-reg-puts-get_attribute-c-ref_name-对专用遍历命令-foreach_in_collection-c-get_cells-hier-reg-puts-get_attribute-c-ref_name)  
+　　　　[2.7.1 坑二：用 llength 数 collection](#271-坑二用-llength-数-collection)  
+　　　　[2.7.2 坑三：花括号里写变量替换](#272-坑三花括号里写变量替换)  
+　　　　[2.7.3 坑四：路径拼字符串不做转义](#273-坑四路径拼字符串不做转义)  
+　　[2.8 错：路径里有空格时直接崩 set f \[open $out\_dir/$design.rpt w\]  # 对：用 file join 组装 set f \[open \[file join $out\_dir "${design}.rpt"\] w\]](#28-错路径里有空格时直接崩-set-f-open-out_dirdesignrpt-w-对用-file-join-组装-set-f-open-file-join-out_dir-designrpt-w)  
+　　　　[2.8.1 坑五：脚本没有退出码](#281-坑五脚本没有退出码)  
+　　[2.9 Python 管调度，Tcl 管工具](#29-python-管调度tcl-管工具)  
+　　[2.10 一套能活过三个项目的框架长什么样](#210-一套能活过三个项目的框架长什么样)  
+　　[2.11 这笔账怎么算](#211-这笔账怎么算)  
+　　[2.12 写在最后](#212-写在最后)  
+[3. System Level Test，开机后还测什么？](#3-system-level-test开机后还测什么)  
+　　[3.1 系统环境给测试增加了什么](#31-系统环境给测试增加了什么)  
+　　[3.2 一项负载怎样真正筛到问题](#32-一项负载怎样真正筛到问题)  
+　　[3.3 失败要能复核，也要能归因](#33-失败要能复核也要能归因)  
+　　[3.4 什么测试值得留在产线](#34-什么测试值得留在产线)  
 
 <!-- toc-end -->
 
@@ -672,3 +698,230 @@ https://hailo.ai/hailo-files/hailo-10h-product-brief-en/[9]
 [8]*https://www.ambarella.com/news/ambarella-unveils-full-software-stack-for-autonomous-and-semi-autonomous-driving-optimized-for-its-cv3-ad-central-ai-domain-controller-family/*
 
 [9]*https://hailo.ai/hailo-files/hailo-10h-product-brief-en/*
+
+---
+
+# 2. Tcl不是只会写脚本——用自动化把自己从重复劳动中解放出来
+
+> 来源：https://mp.weixin.qq.com/s/JBKoYT_AJhSFVqtlzHN7bQ
+> 作者：芯智说
+> update 2026/11/29 10 : 41
+
+芯智说 · 数字IC设计实战 第10篇
+
+
+     从"工具操作工"到"流程设计者"   
+
+![手动与脚本耗时对比](MISC_AI_assets/image-0009.png)
+
+     综合一轮 6.4 小时，其中真正需要工程师判断的部分不到 40 分钟。剩下的时间，你在等工具跑完、在把报告从文本里一行行抄进表格、在把同一套约束改十二遍只因为换了工艺角。   
+
+     这不是效率问题，是分工问题——你把该交给机器的那部分，自己做了。   
+
+     Tcl 在 IC 行业被误解得很深。很多人把它当成"跑流程的胶水语言"，写出来的脚本就是一堆命令按顺序排列。但 Tcl 真正的价值不在语法，在于它是所有主流 EDA 工具的共同控制层——你写的不是脚本，是把工具的行为重新定义了一遍。   
+
+**核心判断：**自动化的门槛从来不是 Tcl 语法，而是你有没有想清楚"这个流程里哪些环节是可以被判定的"。能被判定的环节，才能被脚本接管。     
+
+## 2.1 Tcl 为什么成了 EDA 的通用语言
+
+     这不是历史偶然。EDA 工具需要一个嵌入式脚本引擎，要求三件事：能调用 C 函数、能处理字符串、能快速嵌入。Tcl 三样都满足，而且解释器极小，容易嵌进商业工具而不影响启动速度。   
+
+     结果就是今天这个格局——Synopsys 的 DC、PT、ICC2、VCS，Cadence 的 Genus、Innovus，Siemens 的 Calibre，全部内嵌 Tcl 解释器。你在 DC 里学的 foreach\_in\_collection，在 PT 里是同一套语义；你在 PT 里学的 get\_attribute，在 Innovus 里换个名字但逻辑一样。   
+
+![Tcl在EDA生态中的位置](MISC_AI_assets/image-0010.png)
+
+     这意味着一个现实：你为一个工具写的自动化框架，迁移到另一个工具的成本，主要不在语法，而在工具私有命令的差异。把流程逻辑和工具命令分开写，框架就能跨项目、跨工具活下来。这一点后面第九节会展开。   
+
+## 2.2 三个底层特性，决定你写出来的是脚本还是程序
+
+     大部分人的 Tcl 水平停在一个平台上不去，不是不会命令，是没理解这三个特性。理解之后，排错顺序都会变。   
+
+![Tcl三大底层特性](MISC_AI_assets/image-0011.png)
+
+### 2.2.1 特性一：一切皆字符串
+
+     Tcl 没有类型系统。变量里存的是字符串，列表也是字符串，命令返回的还是字符串。所谓"类型"只是命令层面的约定——lindex 把字符串当列表解释，expr 把它当数值解释。   
+
+     这带来一个直接后果：**类型错误不会在赋值时报，只会在用的时候报**。所以 Tcl 脚本排错，第一件事永远是 puts 出变量实际内容，而不是猜类型。   
+
+### 2.2.2 特性二：方括号替换，花括号不替换
+
+     这是最高频的踩坑点。方括号内先执行命令、结果替换回原位；花括号内一切原样保留。同一个变量，两行代码两种结果：   
+
+set n 10 puts {value: $n}   # 输出 value: $n，变量不替换 puts "value: $n"   # 输出 value: 10
+
+     这条规则在写 if 条件时最容易翻车。Tcl 的 if 第二个参数按表达式求值，所以 if {$delay > $max\_delay} 里的花括号是对的——但如果你写成 if "$delay > $max\_delay"，替换发生在求值之前，字符串比较就会给你错误结果。   
+
+### 2.2.3 特性三：list 是唯一的容器
+
+     Tcl 没有数组、没有结构体、没有字典（Tcl 8.5 之后有 dict，但底层仍是字符串）。所有集合都落在 list 上。lappend 追加、lindex 取元素、lsort 排序，这三个命令覆盖了八成的数据处理场景。   
+
+     但 list 有个代价：**它存的是字符串副本**。一个十万单元的网表，如果全转成 list，内存会翻好几倍。这就是下一节要说的分水岭。   
+
+## 2.3 Collection 和 List 混用，是脚本崩掉的头号原因
+
+![Collection与List的区别](MISC_AI_assets/image-0012.png)
+
+     EDA 工具返回的设计对象不是字符串列表，而是 collection——工具内部的对象句柄集合。它不复制数据，只持引用，所以在大设计上内存和速度优势明显。但它也有自己的规矩：   
+
+**遍历**　只能用 foreach\_in\_collection，普通 foreach 拿到的是句柄字符串
+
+**计数**　只能用 sizeof\_collection，llength 的结果不可靠
+
+**过滤**　用 filter\_collection，转成 list 再筛等于自己给自己加内存压力
+
+     我在一个百万门级设计上做过对比：把 get\_cells -hier 的结果先转 list 再遍历，脚本峰值内存多占了约 2.1 GB，跑完多花 47 秒。改成全程 collection 操作，内存回到 300 MB 以内。这个差距在回归跑批时会成倍放大。   
+
+## 2.4 DC 自动化：把六个环节拆成可重跑的 proc
+
+![DC综合自动化的六个环节](MISC_AI_assets/image-0013.png)
+
+     一个能用的综合脚本，不是命令堆叠，而是六个独立环节。每个环节都能单独重跑，这一步是能不能在项目里长期活下来的分界。   
+
+proc run\_synth {design sdc out\_dir} {     file mkdir $out\_dir     set rpt "$out\_dir/rpt"     file mkdir $rpt      # 1 读入 RTL，glob 展开避免手写文件名     analyze -format verilog [glob ./rtl/\*.v]      # 2 展开并链接     elaborate $design     current\_design $design     link      # 3 加载约束     source $sdc      # 4 综合     set\_host\_options -max\_cores 8     compile\_ultra -gate\_clock -retime      # 5 报告，redirect 把输出直接写文件     redirect "$rpt/timing.rpt" { report\_timing -nworst 50 -max\_paths 50 }     redirect "$rpt/area.rpt"   { report\_area -hierarchy }     redirect "$rpt/power.rpt"  { report\_power -analysis\_effort high }     redirect "$rpt/qor.rpt"    { report\_qor }      # 6 输出网表与约束     write -format ddc     -hierarchy -output "$out\_dir/${design}.ddc"     write -format verilog -hierarchy -output "$out\_dir/${design}.vg"     write\_sdc -nosplit "$out\_dir/${design}.sdc"      puts "DONE $design" }
+
+     这里有两个细节值得单说。redirect 比 report\_timing > file 更可靠——后者在部分工具版本里会把 stderr 混进去，报告里出现莫名其妙的行。另一个是 -gate\_clock -retime 不要无脑加：retime 会改变寄存器边界，如果你的流程下游有形式验证或手工 ECO，边界移动会让对比结果对不上。   
+
+**一个容易被忽略的取舍：**不要追求"一条命令跑完全流程"。把六步拆开、每步留一个可单独调用的入口，比你写一个巨大的 main 有用得多。改约束的时候你只想重跑第 3 到第 5 步，不想等 RTL 重新 elaborate 一遍。     
+
+## 2.5 PrimeTime：让 STA 报告自己出结论
+
+![PrimeTime报告自动化](MISC_AI_assets/image-0014.png)
+
+     STA 报告是最典型的"人眼劳动"：一份 report\_timing 输出几百条路径，工程师要做的是找出哪些路径组在恶化、哪几条是新出现的违例。这个判断过程完全可以脚本化。   
+
+set\_app\_var sh\_enable\_page\_mode false set\_app\_var timing\_report\_unconstrained\_paths true  read\_verilog ./netlist/top.v current\_design top link\_design read\_sdc ./constraints/top.sdc update\_timing -full  # 取所有 setup 违例路径，用 collection 不转 list set vio [get\_timing\_paths -delay\_type max -slack\_lesser\_than 0 \          -max\_paths 1000 -nworst 1]  puts "setup violation paths: [sizeof\_collection $vio]"  set fp [open ./rpt/vio.csv w] puts $fp "slack,startpoint,endpoint,path\_group"  foreach\_in\_collection p $vio {     set slack [get\_attribute $p slack]     set sp    [get\_attribute [get\_attribute $p startpoint] full\_name]     set ep    [get\_attribute [get\_attribute $p endpoint]   full\_name]     set grp   [get\_attribute $p path\_group\_name]     puts $fp "$slack,$sp,$ep,$grp" } close $fp
+
+     输出的 CSV 可以直接喂给 Excel 或者 pandas，按路径组做透视，一眼看出哪个时钟域在恶化。这一步替代的是原来 40 分钟的手工摘抄，实际耗时 30 秒。   
+
+     更进一步是做版本对比：把上一版和这一版的 CSV 做差集，新增的违例路径单独列出来。这一步在 ECO 阶段特别有用——你不需要关心那些一直都在的违例，只需要盯新出现的。   
+
+## 2.6 五个高频坑，每一个都对应一次真实的调试时间
+
+![Tcl脚本的五个高频坑](MISC_AI_assets/image-0015.png)
+
+### 2.6.1 坑一：用 foreach 遍历 collection
+
+## 2.7 错：拿到的是句柄字符串，属性命令作用不上 foreach c [get\_cells -hier \*reg\*] {     puts [get\_attribute $c ref\_name] }  # 对：专用遍历命令 foreach\_in\_collection c [get\_cells -hier \*reg\*] {     puts [get\_attribute $c ref\_name] }
+
+     这个错误的诡异之处在于：不报错，但结果为空或者乱码。因为 foreach 把 collection 当成一个整体，只循环一次。   
+
+### 2.7.1 坑二：用 llength 数 collection
+
+set cells [get\_cells -hier \*buf\*] puts [llength $cells]            # 结果不可靠，可能是 1 puts [sizeof\_collection $cells]  # 正确
+
+### 2.7.2 坑三：花括号里写变量替换
+
+     前面说过，这里补一个实际后果：用花括号包起来的条件表达式如果忘了加 $，或者反过来在双引号里做数值比较，都会得到"看起来跑通了但结论是错的"结果。这类 bug 最难查，因为它不崩。   
+
+### 2.7.3 坑四：路径拼字符串不做转义
+
+## 2.8 错：路径里有空格时直接崩 set f [open $out\_dir/$design.rpt w]  # 对：用 file join 组装 set f [open [file join $out\_dir "${design}.rpt"] w]
+
+     项目路径里带空格、带中文、带括号的情况比你想象的多。用 file join 和 file normalize 是习惯问题，早养成早省事。   
+
+### 2.8.1 坑五：脚本没有退出码
+
+if {[catch {     source ./run\_synth.tcl } err]} {     puts stderr "FAILED: $err"     exit 1 } exit 0
+
+     没有退出码的脚本，在回归流水线里等于一颗定时炸弹：综合失败了，下游照样拿着上一版的网表往下跑，等你发现的时候已经过去两天。用 catch 包住主流程，失败就 exit 1，是最低成本的保险。   
+
+## 2.9 Python 管调度，Tcl 管工具
+
+![Python与Tcl的分工](MISC_AI_assets/image-0016.png)
+
+     到了多场景、多工具、多机并行的阶段，纯 Tcl 就开始难受了。Tcl 的字符串处理、并发、数据结构能力都偏弱，而这些恰好是 Python 的强项。   
+
+     合理的分工是：Python 负责任务编排、并行分发、结果汇总、告警通知；Tcl 只负责在工具里执行命令、操作设计对象、生成报告。两层之间用文件和返回值通信，不要在 Python 里模拟 Tcl 语义。   
+
+并行部分本身很短：用 `with ThreadPoolExecutor(max_workers=4) as ex` 建线程池，再用 `ex.map(run_corner, CORNERS)` 把四个工艺角一次性铺开，每个 run\_corner 只负责调一次 launch\_eda 并回收退出码。
+
+`launch_eda` 是一层很薄的封装，内部只做三件事：拉起工具进程、把标准输出和标准错误一起重定向到日志、返回退出码。换工具只需要改这一个函数，上层调度逻辑一行都不用动。   
+
+    这个模式下，Tcl 脚本变成"可执行单元"，Python 变成"调度器"。四个工艺角并行跑，总时间从串行的 25.6 小时压到 6.8 小时——前提是许可证数量够，这一点要先跟 IT 确认，不然并发会卡在 license 排队上。   
+
+## 2.10 一套能活过三个项目的框架长什么样
+
+![自动化框架的四层结构](MISC_AI_assets/image-0017.png)
+
+     绝大多数自动化脚本活不过一个项目，原因是它把配置、流程、检查、报告揉在一个文件里。换个项目改一个参数，要动全身。   
+
+     分层之后，改动只影响一层：换项目改配置层，换工具改流程层的命令封装，换验收标准改检查层。这个结构听起来很工程化，实际上就是四个目录的事。   
+
+**配置层**　工艺角、设计参数、工具路径。全部落在一个文件里，其他地方不写死
+
+**流程层**　步骤注册表、依赖检查、失败重试。每个步骤是一个 proc，有输入输出契约
+
+**检查层**　结果校验、阈值告警、版本差异对比。这一层决定脚本是"跑完了"还是"跑对了"
+
+**报告层**　汇总表、趋势图、归档。给人看的东西和给机器看的东西分开
+
+     检查层是最容易被跳过的一层，也是最值钱的一层。一个只跑不查的脚本，产出的是"看起来成功的产物"，比没有脚本更危险。   
+
+## 2.11 这笔账怎么算
+
+![自动化的投入产出曲线](MISC_AI_assets/image-0018.png)
+
+     以开头那条综合流程为例：手动一轮 6.4 小时，写脚本一次性投入约 9.5 小时（含调试），之后每轮 1.5 小时。每轮省 4.9 小时，复用不到两次就回本。   
+
+     但回本不是重点。真正的收益在三件事上：一是流程一致性，不同人跑出来的结果可比；二是可追溯，每轮的报告和日志都在，出问题能倒查；三是能力沉淀，脚本是新人的入职文档——他读一遍就知道这个项目怎么跑。   
+
+**一个提醒：**不要一开始就写框架。先把最痛的那一个环节写成脚本，跑通、用上三周、确认稳定，再抽第二层。上来就设计四层架构，通常的结果是框架写完项目结束了。     
+
+## 2.12 写在最后
+
+     Tcl 这门语言本身没什么可炫技的，它甚至算不上优雅。但它有一个别人替代不了的位置：它是你和 EDA 工具对话的唯一通道。   
+
+     会写 Tcl 的人很多，能把流程抽象成"可判定环节"的人很少。前者是技能，后者是能力。区别在于：前者让你跑得快一点，后者让你不必一直跑。   
+
+     下一篇会换个方向，聊点更靠近设计本身的东西。这个系列还没完，后面还有想写的题目，慢慢来。   
+
+可以立刻做的三件事
+
+**一、**翻出你这周手动做过三遍以上的操作，记下每一步的判定条件。有判定条件的那几步，就是第一个脚本的边界。
+
+**二、**把脚本里所有 llength 和 foreach 检查一遍，看有没有作用在 collection 上。
+
+**三、**给现有脚本加退出码。这一行改动，能省掉未来某次两天的排查。
+
+芯智说 · 数字IC设计实战
+
+---
+
+# 3. System Level Test，开机后还测什么？
+
+> 来源：https://mp.weixin.qq.com/s/t3oNalZYRxAy3tEoAqscLg?poc_token=HJCSC2ujP2PO8lDbLyt2ysBbpaq-Aq1P0bEAk2TD
+> 作者：DMXAI
+> update 2026/11/29 10 : 51
+
+设想一颗SoC装上测试板，系统正常启动，程序也顺利退出。这次运行没有报错，但如果某个运算单元只在特定数据和工作条件下偶尔算错，启动日志未必会留下痕迹。程序没有触发那条路径，或者没有核对计算结果，测试时间再长也可能漏掉它。
+
+系统级测试（System Level Test，SLT）让待测芯片在接近实际使用环境的板卡上运行负载，用于出厂或来料筛选。能开机只是第一步；还要设计负载和工作条件，让目标失效有机会出现，检查运算或接口结果，并把异常留成可复核的记录。DMXAI芯片验证
+
+## 3.1 系统环境给测试增加了什么
+
+晶圆测试和封装后的终测已经做了大量筛选。ATE可以运行扫描、存储器测试、参数测量和功能测试，也能针对部分路径做高速测试。到了SLT板上，芯片接上存储器和外设，运行较完整的软件负载；时钟、电源、温度和多个模块的活动会相互影响。有些问题只有这些条件凑在一起才会出现。
+
+但“更像真实系统”不等于自动获得更高的缺陷覆盖。系统软件未必能控制到某个内部节点；扫描测试能检查的制造缺陷，也不一定能靠运行应用程序发现。两类测试可能筛到同一缺陷，也各有难以触及的地方。SLT要补哪一块，得从具体风险往回推，而不是把已有的开机测试延长几小时。
+
+## 3.2 一项负载怎样真正筛到问题
+
+回到开头的假设：如果目标是处理器偶发算错，测试首先得让相关计算路径工作。对多核处理器，可以让每个核执行有已知答案的运算，例如对固定输入计算校验值，再换几组输入和操作序列。每组预期结果要在测试前独立确定，不能让待测处理器沿同一条计算路径再算一份，拿自己的结果当标准答案。频率、电压、温度则选在产品承诺的工作范围内，观察失效是否只在某些条件下出现。普通系统启动虽然也用到了处理器，却未必执行了能激发这个失效的操作。
+
+接着必须检查结果。一次运算返回了错误值，系统可能仍继续运行，程序也未必崩溃。采用已知答案的运算时，还得逐次核对输出和预期，才能发现程序没有报出的异常。Intel公开的DCDiag资料介绍了已知答案比较、跨核比较和逆变换等处理器错误检测方法。这些方法说明了软件怎样发现错误结果，不代表所有SoC的产线SLT都采用同一套程序。
+
+测试负载与判定方法要一起设计。若关注高速接口，就不能只记“链路建立成功”；接口若提供错误计数、重试或重新训练记录，还应在规定流量下检查这些事件。若关注计算结果，单看程序是否退出同样不够。运行了什么、在什么条件下运行，以及出现异常时留下什么证据，三者缺一项，SLT的筛选能力都会打折。
+
+![](MISC_AI_assets/image-0019.png)
+
+## 3.3 失败要能复核，也要能归因
+
+SLT一旦报错，不能只留下一个“Fail”。测试记录至少应能追到器件标识、板卡与插座、程序版本、输入数据、预期和实际结果，以及当时的频率、电压、温度。这样才能分辨同一器件是否在相近条件下反复出错，异常是否集中在某块板或某个测试站。
+
+复测时可以换板、换插座，或让对照器件跑同一负载，观察失败跟着谁走。这些动作有助于区分器件失效与测试环境问题，却不是“一次复测通过就算没事”：这类临界失效本来就可能间歇出现。若把板卡接触不良当作坏片，良率会被拉低；若把可重复的芯片错误当成测试噪声，筛选这关就失去了意义。
+
+## 3.4 什么测试值得留在产线
+
+候选负载进入量产流程前，可以在试生产阶段把ATE与SLT结果关联起来，分析哪些失败只在SLT出现、哪些只是重复报出已知问题，再结合失效分析调整负载和判定规则。同一负载一味延长运行时间，新增发现可能逐渐变少；时间不能直接当作覆盖率。
+
+扫描测试有针对故障模型的覆盖指标，SLT的长软件负载却很难用同一个百分比衡量。一项SLT负载要不要留在产线，得算一笔账：它能否提供前序测试没有得到的失效证据，误筛合格器件的风险有多大，报错能否复核，增加的测试时间和设备成本能否接受。

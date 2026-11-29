@@ -109,6 +109,71 @@
 [7. 【老刘炼芯】十款Synopsys芯片设计软件的部署](#7-老刘炼芯十款synopsys芯片设计软件的部署)  
 [8. Verdi 查看 task 内部变量](#8-verdi-查看-task-内部变量)  
 [9. VCS+Verdi 环境搭建](#9-vcsverdi-环境搭建)  
+[10. Verdi 快速查看 RTL 和 ENV 中的数组，别再一格一格数了（实操篇）](#10-verdi-快速查看-rtl-和-env-中的数组别再一格一格数了实操篇)  
+　　[10.1 写在最前](#101-写在最前)  
+　　[10.2 进门三件事：编译、dump、开窗](#102-进门三件事编译dump开窗)  
+　　[10.3 找到那个窗口：Tools → Memory/MDA](#103-找到那个窗口tools-memorymda)  
+　　[10.4 弹出窗口后需要的三个步骤：加进来、跳变化、跟光标](#104-弹出窗口后需要的三个步骤加进来跳变化跟光标)  
+　　[10.5 数据不用眼看：fsdbreport 报表](#105-数据不用眼看fsdbreport-报表)  
+　　[10.6 验证环境侧：事务条，队列的波形替身](#106-验证环境侧事务条队列的波形替身)  
+　　[10.7 翻车速查表](#107-翻车速查表)  
+　　[10.8 写在最后](#108-写在最后)  
+[11. Verdi 快速查看 RTL 和 ENV 中的数组，别再一格一格数了（方法篇）](#11-verdi-快速查看-rtl-和-env-中的数组别再一格一格数了方法篇)  
+　　[11.1 写在最前](#111-写在最前)  
+　　[11.2 波形里翻不到数组，先别怀疑工具](#112-波形里翻不到数组先别怀疑工具)  
+　　[11.3 波形的正确打开方式：Memory/MDA 窗口](#113-波形的正确打开方式memorymda-窗口)  
+　　[11.4 仿真别跑完：交互式看数组](#114-仿真别跑完交互式看数组)  
+　　[11.5 验证环境里的数组：有些天生进不了波形](#115-验证环境里的数组有些天生进不了波形)  
+　　[11.6 翻车速查表](#116-翻车速查表)  
+　　[11.7 写在最后](#117-写在最后)  
+[12. Verdi 看波形，窗口标题里的路径被 “...” 折叠了？一个勾选框搞定](#12-verdi-看波形窗口标题里的路径被-折叠了一个勾选框搞定)  
+　　[12.1 我先走了三条弯路](#121-我先走了三条弯路)  
+　　[12.2 真正的解法](#122-真正的解法)  
+　　[12.3 两个配套动作，让它好用](#123-两个配套动作让它好用)  
+　　[12.4 顺带两条通用经验](#124-顺带两条通用经验)  
+　　[12.5 一句话总结](#125-一句话总结)  
+[13. 验证环境的宏，在 Verdi 里现形](#13-验证环境的宏在-verdi-里现形)  
+　　[13.1 写在最前](#131-写在最前)  
+　　[13.2 `uvm\_info 展开后的真身](#132-uvm_info-展开后的真身)  
+　　[13.3 UVM 库自带的版本宏](#133-uvm-库自带的版本宏)  
+　　[13.4 +define+ 切 testbench 分支，怎么确认走对了哪条](#134-define-切-testbench-分支怎么确认走对了哪条)  
+　　[13.5 模拟器宏：每家一个暗号](#135-模拟器宏每家一个暗号)  
+　　[13.6 翻车速查表](#136-翻车速查表)  
+　　[13.7 写在最后](#137-写在最后)  
+[14. 用 Verdi 调试宏定义，真的不要太好用](#14-用-verdi-调试宏定义真的不要太好用)  
+　　[14.1 写在最前](#141-写在最前)  
+　　[14.2 宏的隐身术：波形里查不到的名字](#142-宏的隐身术波形里查不到的名字)  
+　　[14.3 悬停与 Expand Macro：按一下 M 键，宏原地展开](#143-悬停与-expand-macro按一下-m-键宏原地展开)  
+　　[14.4 Macro Utility：哪个分支真的编进了设计](#144-macro-utility哪个分支真的编进了设计)  
+　　[14.5 +define 与 KDB：改了宏没生效，先想想快照](#145-define-与-kdb改了宏没生效先想想快照)  
+　　[14.6 翻车速查表](#146-翻车速查表)  
+　　[14.7 写在最后](#147-写在最后)  
+[15. 没有验证环境，照样 Verdi 查看代码：一个 list 文件，让 Verdi 帮你看层次、查空驱空载](#15-没有验证环境照样-verdi-查看代码一个-list-文件让-verdi-帮你看层次查空驱空载)  
+　　[15.1 验证方法学 · Verdi 静态检查篇](#151-验证方法学-verdi-静态检查篇)  
+　　[15.2 写在最前](#152-写在最前)  
+　　[15.3 先说场景：代码到了，环境没到](#153-先说场景代码到了环境没到)  
+　　[15.4 list 文件：Verdi 的入场券](#154-list-文件verdi-的入场券)  
+　　[15.5 nTrace 逛层次：像逛目录一样逛代码](#155-ntrace-逛层次像逛目录一样逛代码)  
+　　[15.6 两种最便宜的错：空驱与空载](#156-两种最便宜的错空驱与空载)  
+　　[15.7 Driver 和 Load：点两下就见分晓](#157-driver-和-load点两下就见分晓)  
+　　[15.8 翻车速查表](#158-翻车速查表)  
+　　[15.9 写在最后](#159-写在最后)  
+[16. 两份波形差在哪：Verdi 多波形比对，从肉眼 diff 到一键扫全场](#16-两份波形差在哪verdi-多波形比对从肉眼-diff-到一键扫全场)  
+　　[16.1 写在最前](#161-写在最前)  
+　　[16.2 什么时候需要两份波形对打](#162-什么时候需要两份波形对打)  
+　　[16.3 肉眼级：一个窗口装下两份波形](#163-肉眼级一个窗口装下两份波形)  
+　　[16.4 信号级：Waveform Compare 让 Verdi 替你对](#164-信号级waveform-compare-让-verdi-替你对)  
+　　[16.5 全场级：nCompare 几条命令一锅端](#165-全场级ncompare-几条命令一锅端)  
+　　[16.6 多波形比对翻车现场速查](#166-多波形比对翻车现场速查)  
+　　[16.7 写在最后](#167-写在最后)  
+[17. 谁动了我的信号：波形上看不出的 force，Verdi 一眼看穿](#17-谁动了我的信号波形上看不出的-forceverdi-一眼看穿)  
+　　[17.1 写在最前](#171-写在最前)  
+　　[17.2 force 的隐身术：波形上分不清谁在驱动](#172-force-的隐身术波形上分不清谁在驱动)  
+　　[17.3 一个仿真开关：+fsdb+force](#173-一个仿真开关fsdbforce)  
+　　[17.4 Verdi 波形里的紫色暗号](#174-verdi-波形里的紫色暗号)  
+　　[17.5 一条命令捞全场：fsdbreport -find\_forces](#175-一条命令捞全场fsdbreport-find_forces)  
+　　[17.6 force debug 翻车现场速查](#176-force-debug-翻车现场速查)  
+　　[17.7 写在最后](#177-写在最后)  
 
 <!-- toc-end -->
 
@@ -2418,3 +2483,1002 @@ and12
 ![](VCS_VERDI_AI_assets/image-0132.png)
 
 ![](VCS_VERDI_AI_assets/image-0133.png)
+
+---
+
+# 10. Verdi 快速查看 RTL 和 ENV 中的数组，别再一格一格数了（实操篇）
+
+> 来源：https://mp.weixin.qq.com/s/RmCa9qMt5Zym85xKmkWJHg
+> 作者：芯中的视界
+> update 2026/11/29 10 : 52
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0134.jpg)
+
+[验证环境里的数组，别再一种用到底](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483824&idx=1&sn=bf1d71c28c2fa46a3ec384debd5429a8&scene=21#wechat_redirect)
+
+[Verdi 快速查看 RTL 和 ENV 中的数组，别再一格一格数了（方法篇）](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483847&idx=1&sn=217576afbba207652b88c74717a91917&scene=21#wechat_redirect)
+
+> 上一篇把「数组要怎么才能被看见」的几条路各点了一遍；这一篇是操作手册，每一步都写得可以照着敲——照着敲一遍，Verdi 看数组就从「现场翻菜单」变成肌肉记忆。
+
+## 10.1 写在最前
+
+先接上一篇。《Verdi 快速查看 RTL 和 ENV 里的数组，别再一格一格数了（方法篇）》回答的是「路有几条」；这一篇回答「Verdi 这条路怎么走到头」。
+
+我的观点：工具的价值在肌肉记忆，不在知识点。
+
+范围先划清：这一篇的主角是 RTL 和 验证环境侧的定形数组——memory、多维数组（MDA）。队列、动态数组这些运行时容器，上一篇已经说过它们天生进不了波形，这篇不重复；只在最后给一个 Verdi 侧的补偿视角，把验证环境的数据也接上。
+
+## 10.2 进门三件事：编译、dump、开窗
+
+Memory/MDA 窗口搜不到数组，九成的案子都翻在进门这三件事上。按顺序办：
+
+事一：编译开关。VCS 编译时要加上 -debug\_pp ；录 MDA 还需要 +memcbk——这条是官方文档写明的配套开关 [1]。编译开关没开，后面 dump 选项加得再全也是白搭。
+
+事二：dump 语句。两条路线按需选。
+
+全家桶路线：$fsdbDumpvars(0, "top\_tb", "+all")，memory、MDA、struct 一把全录。
+
+定点路线：只想录一个数组，用 $fsdbDumpMDA(depth, instance)——比如 $fsdbDumpMDA(1, dut.i\_pram)，只录这一个实例的二维数组值。
+
+```
+// 全家桶：memory、MDA、struct 一把全录
+initial begin  $fsdbDumpfile("sim.fsdb");  $fsdbDumpvars(0, tb_top, "+all");end// 定点：只录这一个数组，别的不陪跑initial begin  $fsdbDumpMDA(1, dut.i_pram);end
+```
+
+事三：开窗。仿真跑完，verdi -ssf sim.fsdb 直接上手。顺带一句老规矩：MDA 只有 FSDB 支持，VCD 不支持 [2]——上一篇有说过。
+
+## 10.3 找到那个窗口：Tools → Memory/MDA
+
+1、dump 办齐了，拉下数组相关信号，nWave 里看到的还是那根总线——正常，数组内容的家不在这。如下图所示：
+
+![](VCS_VERDI_AI_assets/image-0135.png)
+
+2、nWave 菜单栏 → Tools → Memory/MDA。注意它的归属——这个窗口是 nWave 的配套，不是独立工具；它跟着波形会话走，重跑仿真后的刷新逻辑也归 nWave 一套管。
+
+![](VCS_VERDI_AI_assets/image-0136.png)
+
+![](VCS_VERDI_AI_assets/image-0137.png)
+
+为什么藏这么深？我的理解：它的默认场景本来就小众——大多数 debug 看单信号就够，数组的快照视图是给「内容型数据」准备的侧厅。用得少，所以不占主界面。
+
+![](VCS_VERDI_AI_assets/image-0138.jpg)
+
+那个窗口藏在 nWave 的 Tools 菜单里
+
+## 10.4 弹出窗口后需要的三个步骤：加进来、跳变化、跟光标
+
+窗口开了是张空表。三招把它用起来，才是王道：
+
+第一招：信号图标，把数组加进来。
+
+1. 打开之后先点窗口里的信号图标：
+
+![](VCS_VERDI_AI_assets/image-0139.png)
+
+2. 从层次树里把 memory 捞进来，内容按地址一行一行展开。两个通用快捷键：源码里选中信号按 Ctrl+W 直接拉进波形；波形里按 G 就是 get signal。
+
+![](VCS_VERDI_AI_assets/image-0140.png)
+
+3. 加完数组信号，如下图所示：
+
+![](VCS_VERDI_AI_assets/image-0141.png)
+
+第二招：Display Range 箭头，跳到上/下一处变化。点 Display Range 左边的两个箭头，一键落到上一处或下一处 memory 值变化的地方 。箭头按两下，直接到改写现场。
+
+![](VCS_VERDI_AI_assets/image-0142.png)
+
+第三招：Sync Cursor Time，窗口跟着光标走。Time 菜单里勾上 Sync Cursor Time，窗口就同步显示 nWave 光标所指时刻的数据。勾上之后，光标停在哪个时刻，窗口里就是哪个时刻的数组快照——左边波形看时序，右边窗口看数组内容，两个视图对同一根时间轴说话。
+
+1、点击 Time --> Sync Cursor Time
+
+![](VCS_VERDI_AI_assets/image-0143.png)
+
+2、 0ns 时数组状态：
+
+![](VCS_VERDI_AI_assets/image-0144.png)
+
+3、nwave 中光标变化后，数组状态：
+
+![](VCS_VERDI_AI_assets/image-0145.png)
+
+再送一个小招：波形里双击 struct 可以原地展开——packed struct 也是定形数组的一家子，成员一个个看，不用整根总线一起扛。
+
+## 10.5 数据不用眼看：fsdbreport 报表
+
+窗口虽好，有两类活它干不了。一是量太大——几千行地址、几十万次变化的深 buffer，窗口翻页翻到眼花；二是要进脚本——回归完了想拿数组数据做比对，鼠标点出来的值进不了 pipeline。这时候把数据从 Verdi 里请出来，用报表。
+
+fsdbreport 就是干这个的：「使用 fsdbreport 成功之后会生成一个 report.txt 文件，里面记录了目标信号的所有值」。它不打开 Verdi、不加载波形，一条命令把值随时间的变化史落成文本 ：
+
+```
+# 时间窗内，目标信号的所有值
+fsdbreport sim.fsdb -s /system/addr -bt 1000ps -et 2000ps# 总线只看切片fsdbreport sim.fsdb -s "/system/addr[7:4]"# 条件采样：只在 clock 为高时记账fsdbreport sim.fsdb -strobe "/system/clock==1" -s /system/data
+```
+
+报表拿到手，diff、grep、喂给 python 随意——回归环境里批量核对数组内容，比人肉点窗口快一个量级，还不容易错。
+
+窗口和报表之外，还有一条懒人路：nTrace 里查看 mem 数据，把 MEM 信号拖至窗口，即可打开。
+
+![](VCS_VERDI_AI_assets/image-0146.png)
+
+![](VCS_VERDI_AI_assets/image-0147.jpg)
+
+单个地址的变化史：拖进窗口就能看
+
+## 10.6 验证环境侧：事务条，队列的波形替身
+
+[验证环境里的队列，别只会 push 和 pop](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483794&idx=1&sn=0f992b21fb8a68cf0b1fd0a13db2e8ba&scene=21#wechat_redirect)
+
+队列篇说过：scoreboard 的期望值队列天生进不了波形，dump 选项表里没有它们的名字。但 Verdi 给验证环境留了一条专用通道——事务条（transaction bar）。
+
+原理一句话：事务在跑的过程中被录进 FSDB，nWave 里就以彩色横条的形式显示在原始信号波形的上方——什么时刻发生了什么事务，点开横条，面板里字段值全有（addr、data、strb、resp……）。这里只强调它的数据视角：队列里排队等对账的那些事务对象，波形看不见，事务条看得见——事务条就是队列在波形世界的替身。
+
+```
+// env/test 里：全组件打开记录
+uvm_config_db#(uvm_object_wrapper)::set(  this, "*", "recording_detail", UVM_FULL);// tb_top 里：照常 dump，事务条自动出现在 nWave$fsdbDumpfile("sim.fsdb");$fsdbDumpvars(0, tb_top);$fsdbDumpon;
+```
+
+还有一条格式底线：UVM 事务数据只有 FSDB 支持，VCD 不支持 [1]——事务条刚需的团队，波形格式从第一天就别选错。
+
+## 10.7 翻车速查表
+
+| 现象 | 第一怀疑 | 怎么修 |
+| --- | --- | --- |
+| Memory/MDA 窗口搜不到数组 | dump 没带 +all，或编译没开 +memcbk / -debug\_pp | 查 dump 语句和 vcs 命令行 |
+| FSDB 疯长，其实只想看一个数组 | 全家桶把不相干的都录了 | 换 $fsdbDumpMDA(1, 实例路径) 定点录 |
+| 几百行地址里找哪行被改写 | 还在肉眼翻 | Display Range 箭头跳上/下一处变化 |
+| 窗口内容不跟波形光标走 | 没开同步 | Time → 勾上 Sync Cursor Time |
+| 重跑仿真后，Verdi 里的信号布局全没了 | 关掉重开，白费一次布局 | File → Reload FSDB，组、进制、颜色、marker 全保留 |
+| 事务条一条都不出现 | recording\_detail 没设 UVM\_FULL | env 里 set 到 "\*"，dump 别关 [1] |
+
+## 10.8 写在最后
+
+这一篇把 Verdi 看数组的操作顺序梳理清楚：
+
+进门三件事——编译开关、dump 选项、verdi -ssf；
+
+窗口三招——加进来、跳变化、跟光标；
+
+数据量大了——走 fsdbreport 报表；
+
+验证环境的事务流——交给事务条。
+
+照着敲一遍，下次 debug 不用再一行一行看了。
+
+参考： [1] Synopsys Verdi Guide（EcrioniX）
+
+---
+
+# 11. Verdi 快速查看 RTL 和 ENV 中的数组，别再一格一格数了（方法篇）
+
+> 来源：https://mp.weixin.qq.com/s/g0aN65IbVVDA0dWUTfZ1qA
+> 作者：芯中的视界
+> update 2026/11/29 10 : 53
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0148.jpg)
+
+[验证环境里的数组，别再一种用到底](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483824&idx=1&sn=bf1d71c28c2fa46a3ec384debd5429a8&scene=21#wechat_redirect)
+
+[验证环境里的队列，别只会 push 和 pop](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483794&idx=1&sn=0f992b21fb8a68cf0b1fd0a13db2e8ba&scene=21#wechat_redirect)
+
+[验证环境的宏，在 Verdi 里现形](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483816&idx=1&sn=2522d09ffa6a1da429081ee99c7d7cb2&scene=21#wechat_redirect)
+
+> 看单个信号，波形是万能的；看数组，很多人就只会打印了。RTL 里的 memory 在 nWave 里只剩一根总线，验证环境里的期望值队列更是连波形都进不去。其实工具给数组留了一整套专用通道——dump 选项、专用窗口、交互式查看，一路都有安排，只是开关默认没开、菜单藏在深处。这一篇把 RTL 侧和验证环境侧的数组查看一次说全，顺带告诉你哪些数组天生看不见，趁早死心。
+
+## 11.1 写在最前
+
+芯片里的数据很少以单比特形态活着：寄存器堆、深 buffer、参考模型、scoreboard 的对账表——全是数组。数组看不清，等于拿着手电筒进仓库，只照得亮门口一格。
+
+看数组翻车，九成不是 Verdi 不行，而是三个环节各有一道门没推开：dump 没带它、窗口没开对、类型天生进不了波形。这一篇按这个顺序排查，四条路走完，数组在你的环境里就没有黑箱了。
+
+## 11.2 波形里翻不到数组，先别怀疑工具
+
+第一道门在 dump。$fsdbDumpvars 默认不录数组和存储器——只录普通的 wire 和 reg。想让 memory、多维数组（MDA）进 FSDB，dump 时得加 +all 或 +mda：
+
+```
+initial begin
+  $fsdbDumpfile("sim.fsdb");  $fsdbDumpvars(0, tb_top, "+all", "+mda");end
+```
+
+tcl 脚本里写 fsdbDumpvars 0 "top\_tb" "+all" 也一样，只是少了分号。选项展开讲三条：
+
+"+all" 是全家桶：memory、MDA、packed array、struct、union、packed structure 一把全带，单独的 "+mda"、"+struct" 都被它覆盖。只想录 packed 维度可以省空间用 "+mda+packedOnly"，代价是 unpacked 索引进不来——后面查数组的某一行就查不成了。
+
+编译侧有配套开关：VCS 用户录 MDA 时可能需要编译选项 +memcbk，官方文档写明了这一条。dump 选项加得再全，编译开关没开，照样录不进去。
+
+格式认准 FSDB：多维数组只有 FSDB 支持，VCD 不支持 [1]。拿着 VCD 想看数组，方向从根上就错了。
+
+![](VCS_VERDI_AI_assets/image-0149.jpg)
+
+数组想进 FSDB，先领进门证
+
+## 11.3 波形的正确打开方式：Memory/MDA 窗口
+
+dump 带上了数组，nWave 里还是只看到一根总线？正常——数组内容的家不在这。Verdi 为数组开了专用窗口：nWave 菜单 Tools → Memory/MDA 。
+
+用法三步，都是这个窗口的精髓：
+
+第一步，Get Signals 把数组加进窗口。打开窗口后先点信号图标，把要看的 memory 从层次树里捞进来，内容按地址一行一行展开，哪行是啥一目了然。
+
+第二步，用 Display Range 左边的两个箭头。它们一键跳到上一处 / 下一处数组值变化的地方——几百行的寄存器堆被改写了哪行，箭头按两下就到位，比在波形里肉眼翻高效一个量级。
+
+第三步，Time 菜单里勾上 Sync Cursor Time。勾上之后窗口跟着 nWave 的光标走：光标停在哪个时刻，窗口里显示的就是那个时刻的数组快照。看波形猜写入时序，和看数组确认写入内容，从此在两个窗口里同步进行。
+
+![](VCS_VERDI_AI_assets/image-0150.jpg)
+
+Memory/MDA 窗口：光标走到哪，数组看到哪
+
+## 11.4 仿真别跑完：交互式看数组
+
+有些问题等不到仿真结束：初始化灌进寄存器堆的值对不对，跑一半就想确认。这时候别盯着 FSDB，用交互式仿真，DVE 和 Verdi 都支持。
+
+Verdi 的路子有个坑：同样在源码里选中数组，右键 Debug Memory → Show Memory Contents，确认几步弹窗后 memory 窗口出来。坑在于交互式里 run 一段时间后，窗口不会自动刷新——得按原步骤重新加载一次，才能看到新值。
+
+![](VCS_VERDI_AI_assets/image-0151.jpg)
+
+交互式：仿真没跑完，数组先看为敬
+
+## 11.5 验证环境里的数组：有些天生进不了波形
+
+UVM 环境里数组用得更凶：reference model 的期望值、scoreboard 的对账队列、一批 cfg 配置。
+
+这一侧先泼冷水：dump 选项表承诺的是 memory、MDA、packed array、struct、union——全是编译期就定形的东西。队列、动态数组这类运行时才长出来的容器，选项表里根本没有它们的名字；与其赌工具的隐藏行为，不如直接换路。
+
+两条路按伤害排序：
+
+第一路，交互式。Verdi 的 testbench debug 本来就是为 SVTB/UVM 准备的：完整源码支持，能逐步执行复杂的 testbench 代码，配合交互式仿真控制分析类成员 [2]。断点停在出错那一刻，展开对象看数组成员，比翻 log 快。
+
+第二路，打印兜底。`uvm\_info 加 foreach 循环，或者用 UVM printer 把整个对象 sprint 出来。上一篇刚讲过 `uvm\_info 展开后的真身——消息丢失先查实参位，这里正是它的用武之地。
+
+还有一个真正的盲区要记牢：稀疏数组，比如 reg [7:0] memory [bit[63:0]] 这种关联数组写法——工具明确不支持查看，DVE 和 Verdi 的交互式都看不了。这种别较劲，直接回到打印。
+
+![](VCS_VERDI_AI_assets/image-0152.jpg)
+
+稀疏数组：工具留的盲区，打印兜底
+
+## 11.6 翻车速查表
+
+| 现象 | 第一怀疑 | 怎么确认 |
+| --- | --- | --- |
+| Memory/MDA 窗口里搜不到数组 | dump 没带 +mda/+all，或编译没开 +memcbk | 查 tb 里的 $fsdbDumpvars 选项和 vcs 命令行 |
+| nWave 里数组只剩一根总线 | 没打开专用窗口 | Tools → Memory/MDA，Get Signals 加进来 |
+| 几百行地址里找哪行被改写 | 在肉眼看 | Display Range 箭头跳上/下一处变化 |
+| 窗口内容不跟波形光标走 | 没开同步 | Time → 勾上 Sync Cursor Time |
+| 交互式里 memory 值不更新 | Verdi 窗口不自动刷新 | 重新 Show Memory Contents 加载一次 |
+| 关联数组/队列怎么都看不到 | 天生进不了波形 | 回到打印：`uvm\_info + foreach |
+
+## 11.7 写在最后
+
+数组是验证工程师每天的对手：寄存器堆、cache、流水 buffer、参考模型，全是它。看不清数组就 debug，等于仓库摸黑。
+
+四条路排个优先级：能后仿就后仿——dump 选项加对，Memory/MDA 窗口用熟；跑一半要确认就交互式；动态容器老老实实打印；稀疏数组直接死心。
+
+下一篇出完整 Verdi 查看数组使用的示例！
+
+参考：
+
+[1] Synopsys Verdi Guide（EcrioniX）
+
+[2] Verdi 自动化调试系统（Synopsys 官网）
+
+---
+
+# 12. Verdi 看波形，窗口标题里的路径被 “...” 折叠了？一个勾选框搞定
+
+> 来源：https://mp.weixin.qq.com/s/M8klnthkuCo6A4SCuyDQ7w
+> 作者：芯片设计验证
+> update 2026/11/29 10 : 54
+> **已截图**
+
+做仿真回归时，经常要同时开好几个 nWave 窗口，对照不同 case 的波形。Verdi 会在窗口标题里显示当前加载的文件路径，但只要目录层级一深，中间就会被折叠成一串省略号：
+
+```
+/project/..。/a_test/verilog.vf
+```
+
+中间被吃掉的很多时候是关键信息；只剩末尾一截，基本等于没显示。
+
+## 12.1 我先走了三条弯路
+
+**第一条：以为它是信号层次路径。**
+
+去按 `H`（View → Hierarchical Name）。结果发现那是管左侧信号名列表的——把 `cnt` 变成 `top.u_dut.u_cnt.cnt` 那种完整层次名，对标题栏毫无作用。这是 Verdi 里两个最容易混淆的“路径”：**信号层次路径**归 H 键管，**文件路径**归标题栏管，是两回事。
+
+**第二条：以为是窗口不够宽。**
+
+Undock、最大化、拉宽，省略号纹丝不动。因为它压根不是“显示不下”，是 Verdi **主动截断**的。
+
+**第三条：上网搜答案，差点掉坑。**
+
+搜到一篇看起来很专业的回答：去 Preferences → General → Window Title 改显示格式，还给出了一个可以写进 `novas.rc` 的配置键。写得有模有样，差点照改——后来确认这是 AI 生成的内容，那个配置键查无出处，纯编造。往 rc 文件里手写来路不明的键，轻则不生效，重则配置损坏。
+
+## 12.2 真正的解法
+
+`Tools → Preferences`，顶部搜索框输入 `title`，找到这一项：
+
+> **Truncate File Path in Window Title**（位于 Docking and Framework → Miscellaneous 下）
+
+**取消勾选**，标题立刻恢复完整路径。
+
+这个选项名本身就把话说透了：File Path 被 **Truncate** 了——是 Verdi 的一个主动行为，所以才有开关可关。
+
+## 12.3 两个配套动作，让它好用
+
+**1. 持久化，别换个目录就丢。**
+
+这个勾选状态会随设置写进运行目录下的 `novas.rc` （对应code: truncateFilePathInTitleBar = FALSE）。
+
+Verdi 按下面的优先级读配置：
+
+```
+-rcFile 启动参数 > $NOVAS_RC > ./novas.rc > ~/novas.rc > $VERDI_HOME/etc/novas.rc
+```
+
+固化成全局默认：
+
+```
+cp ./novas.rc ~/novas.rc
+export NOVAS_RC=~/novas.rc      # csh: setenv NOVAS_RC ~/novas.rc
+```
+
+**2. 完整路径太长，多窗口会互相挤。**
+
+取消截断后，路径深的 case 标题非常长，开三四个窗口时标题栏反而更难认。两个解法：
+
+```
+# 给标题加个短前缀，一眼认出 case
+verdi -f ./verilog.vf -ssf ./wave.fsdb -preTitle "a_test" &
+```
+
+或者用 `Windows → Dock to New Container` 给每个容器命名，按 case 分组管理窗口。
+
+治本的办法是别让路径那么长：用相对路径或软链接打开波形和文件列表，标题自然清爽。
+
+## 12.4 顺带两条通用经验
+
+**Preferences 顶部有搜索框。** 找开关别在左侧树里一层层翻，直接搜 `title`、`path`、`font` 这类关键词，一秒定位。这次就是靠它找到的。
+
+**别信“看起来很专业”的搜索结果。** 那篇让改 rc 的答案是 AI 编的，格式越像教程越要留个心眼——动手改配置文件之前，先验证键名是否真的存在于官方文档。
+
+---
+
+## 12.5 一句话总结
+
+> **Tools → Preferences → 搜 `title` → 取消勾选 `Truncate File Path in Window Title`。**
+
+标题完整路径，从此告别 `...`。
+
+---
+
+# 13. 验证环境的宏，在 Verdi 里现形
+
+> 来源：https://mp.weixin.qq.com/s/k9Opj1yNXmCj0xhV3396mQ
+> 作者：芯中的视界
+> update 2026/11/29 11 : 01
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0153.png)
+
+[用 Verdi 调试宏定义，真的不要太好用](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483784&idx=1&sn=0c2c3307eae8ed78a00245ffc5104b42&scene=21#wechat_redirect)
+
+> 上一篇写了 RTL 侧的宏：波形里只有 32 没有 WIDTH，用 Expand Macro 原地展开就能看清真身。这次换个角度——验证环境（testbench/UVM）里宏用得比 RTL 还凶，`uvm\_info 一天写几百遍，UVM 库自己就是宏堆出来的。宏看着顺手，出事的时候也一样不讲道理：消息莫名不打印、版本分支走错、+define+ 设了没生效。这一篇，把验证环境侧的宏放进 Verdi 里，让它现出原形。
+
+## 13.1 写在最前
+
+`define 是预处理阶段的一刀文本替换，展开完就消失，编译过的代码里不再有宏的名字。上一篇说过 KDB 不存宏，改宏必重编。所以观察宏最好的姿势不是脑补，是打开预处理之后的代码。
+
+验证环境侧的宏有个特点：大部分不是你写的，是UVM库写的。你写 `uvm\_info、`uvm\_error 用得飞起，展开后长什么样，多数人没看过。真到消息丢失、行为诡异的时候，脑子里全是浆糊。
+
+这一篇用三个真实问题串起来：`uvm\_info 展开后的真身、UVM 库自带的版本宏、+define+ 切分支怎么确认走对了。看的是 UVM 2020-3.2 的库源码（accellera 官方仓库）[1]，Verdi 操作沿用上一篇那套：选中代码，M 键展开，不再重复讲。
+
+## 13.2 `uvm\_info 展开后的真身
+
+先写一句日常的：
+
+```
+// 现在要打印这条消息
+`uvm_info("CMD_SEQ", "sending cfg write", UVM_HIGH)
+```
+
+仿真跑完，这条消息死活不出来。第一反应是 verbosity 不够——对了一半。M 键展开，看到真身：
+
+```
+// `uvm_info 的定义（uvm_message_defines.svh，节选）
+`define uvm_info(ID, MSG, VERBOSITY) \   begin \     if (uvm_report_enabled(VERBOSITY, UVM_INFO, (ID))) \       uvm_report_info((ID), (MSG), (VERBOSITY), \                       uvm_file(), uvm_line(), "", 1); \   end
+```
+
+注意几个细节。`uvm\_info(ID, MSG, UVM\_HIGH) 三个参数没有"宏参数自动绑定"这种东西——展开就是逐个替换。ID、MSG、VERBOSITY 原样填进 uvm\_report\_info 的对应实参位。这就是为什么宏用错了编译器只会报一个很陌生的错：报错位置在展开后的 uvm\_report\_info，不在你写的 `uvm\_info。
+
+uvm\_report\_info 还多带了几个实参：uvm\_file()、uvm\_line()。这两个也是宏，展开成 `\_\_FILE\_\_ 和 `\_\_LINE\_\_ [1]。所以每条 report 都自带出处，Verdi 里点开消息能看到 file/line；如果你从单测环境里"include"进来的文件路径乱了，line number 指错地方，多半是 include 路径在作怪。
+
+再看那句 if：`uvm\_info 的开销在报告对象这一层统一处理——verbosity 过滤、action 过滤都在 uvm\_report\_enabled 里完成 [1]。一句话总结展开后的形状：一个 begin 块，包着一个带判断的报告调用。M 键展开一次，看一眼 uvm\_report\_enabled 的实参位，ID 和 verbosity 有没有写反，一目了然。
+
+最经典的翻车：`uvm\_info 的第二、三个实参写反。宏按文本替换填坑，ID 位塞进了消息字符串，编译能过（或者报个莫名其妙的类型错）。展开一看实参位，坑里埋的是什么清清楚楚。
+
+## 13.3 UVM 库自带的版本宏
+
+第二个问题：跨项目、跨年代的环境。同事拷来一个老 VIP，注释写着"UVM 1.1 时代"。
+
+UVM 库的 src 目录下，uvm\_version.svh 有宏的身影：
+
+```
+`define UVM_VERSION_STRING "UVM 2020.3.2"
+`define UVM_MAJOR_REV 2020`define UVM_MINOR_REV 3// 你也可以在源码里看到完整版本号：// `UVM_VERSION_STRING 是一个字符串
+```
+
+还有三个更常见的，用来隔离老代码：
+
+```
+`ifdef UVM_POST_VERSION_1_2
+  // 新代码路径：1800.2 时代的写法`else  // UVM 1.2 时代的写法`endif
+```
+
+这类宏（UVM\_POST\_VERSION\_1\_1、UVM\_POST\_VERSION\_1\_2）在 UVM 2020 库里默认已定义 [1]。也就是说，老 VIP 里"为兼容 UVM 1.2 而写的代码，在 2020 库里默认被排掉，走的是 1800.2 新分支。行为对不对另说，你至少得知道当前库把哪些分支关掉了。
+
+![](VCS_VERDI_AI_assets/image-0154.png)
+
+![](VCS_VERDI_AI_assets/image-0155.png)
+
+上述示例所使用的较新版本：UVM-1.2
+
+只需在 Verdi 里确认两步：
+
+- nSchema/nEditor 打开 uvm\_version.svh(也可以在Verdi中直接搜索)，M 键看这几个宏的展开；
+- 再用 Macro Utility 跑一个报告（上一篇讲过的三个 log 工具），active 宏清单里直接搜 UVM\_POST\_VERSION——搜到了就是定义了，没搜到就是没定义。
+- ![](VCS_VERDI_AI_assets/image-0156.png)
+- ![](VCS_VERDI_AI_assets/image-0157.png)
+
+翻车点就在这：你嘴上说的"我们用 UVM 1.2"和编译时实际 `include 进来的库，未必是同一个库。
+
+## 13.4 +define+ 切 testbench 分支，怎么确认走对了哪条
+
+第三个问题最常见。testbench 里用宏切分支：
+
+```
+// 长测分支
+`ifdef LONG_TEST  // 发 4000 笔交易，封 24 小时`else  // 冒烟：发 10 笔就收工`endif
+```
+
+makefile/vcs 命令行上：vcs ... +define+LONG\_TEST。跑出来的 log 看着像长测，又不太像。宏分支这东西，走错不报错，只是悄悄走了另一条。
+
+上一篇的结论直接搬过来用，这里给完整闭环：
+
+第一步，命令行确认：vcs.log 里搜 +define+。
+
+第二步，代码里确认：打开写 `ifdef 的那个文件，找到这一行，Ctrl+D 看它上下有没有 `else；
+
+第三步，M 键展开 LONG\_TEST 附近那段代码——展开出来的内容如果包含 `else 分支的代码，说明 LONG\_TEST 没定义；展开出来是长测代码，才是真走了长测。
+
+第四步，KDB 一致性：fsdb 是用这份编译产物录的，KDB 也是；如果改了 +define+ 没重新编译，fsdb 和 KDB 描述的就是两个世界，看到的层次、信号，全是旧世界的。
+
+还有一个隐藏坑：UVM 库自身的默认配置也是用宏分割的。uvm\_macros.svh 里有一批 `ifndef 包着的配置宏（UVM\_MAX\_STREAMBITS 默认 4096、UVM\_DEFAULT\_TIMEOUT 默认 9200s 等），+define+ 可以在命令行上覆盖它们 [1]。覆盖生效与否，同样用第三步的展开法确认——默认值这个概念在宏的世界里不存在，只存在"这条编译命令上有没有 +define+"。
+
+![](VCS_VERDI_AI_assets/image-0158.png)
+
+![](VCS_VERDI_AI_assets/image-0159.png)
+
+![](VCS_VERDI_AI_assets/image-0160.png)
+
+## 13.5 模拟器宏：每家一个暗号
+
+最后一个冷知识，看库源码 uvm\_macros.svh 时常撞见(用过S家VIP也会经常撞见)：
+
+```
+// Questa 的暗号
+`ifdef MTI  // Questa 专属的路径`endif// VCS 的暗号`ifdef VCS  // VCS 专属的路径`endif
+```
+
+UVM 是通用库，三家模拟器各有暗号宏（MTI、VCS、INCA 等），UVM 靠这些宏在不同工具下编译出不同的内部实现。这些宏由模拟器编译时自动定义，不用你写 +define+。排查 UVM 库在不同模拟器下行为不一致的 bug 时，先 Macro Utility 搜一遍：哪些工具暗号是 active，库里对应的那段实现是不是你正在看的这段。
+
+![](VCS_VERDI_AI_assets/image-0161.png)
+
+![](VCS_VERDI_AI_assets/image-0162.png)
+
+## 13.6 翻车速查表
+
+| 现象 | 第一怀疑 | 在 Verdi 里怎么确认 |
+| --- | --- | --- |
+| `uvm\_info 消息不打印 | ID/MSG/verbosity 实参位写反 | M 键展开，看 uvm\_report\_enabled 实参位 |
+| 老 VIP 行为和文档对不上 | 版本分支宏（UVM\_POST\_VERSION\_1\_2）关掉了老代码 | Macro Utility 报告里搜 UVM\_POST\_VERSION，展开看走哪支 |
+| 长测分支跑了 10 笔就收工 | +define+ 没写进编译命令 | vcs.log 搜 +define+，展开 LONG\_TEST 处代码看真假 |
+| UVM 默认超时不是 9200s | UVM\_DEFAULT\_TIMEOUT 被命令行 +define+ 覆盖 | 展开库源码里的默认值，对比编译命令 |
+| 同环境不同模拟器行为不一致 | MTI/VCS/INCA 各编出不同实现 | Macro Utility 搜工具暗号宏，看走了哪段实现 |
+
+## 13.7 写在最后
+
+验证环境的宏和 RTL 的宏是同一个东西，但藏得更深：
+
+一半是你写的，
+
+一半是 UVM 库自带的，
+
+还有一半是模拟器偷偷定义的。
+
+三层混在一起，靠记忆猜永远猜不全。
+
+参考：
+
+[1] uvm-core 官方库源码 uvm\_message\_defines.svh / uvm\_version.svh / uvm\_macros.svh（accellera-official/uvm-core）
+
+[2] 上一篇《用 Verdi 调试宏定义，真的不要太好用》
+
+[3] Verification Academy UVM 1.2 版本资料
+
+---
+
+# 14. 用 Verdi 调试宏定义，真的不要太好用
+
+> 来源：https://mp.weixin.qq.com/s/qoJm7lwROQXiWiHs9FhExA
+> 作者：芯中的视界
+> update 2026/11/29 11 : 10
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0175.jpg)
+
+[没有验证环境，照样 Verdi 查看代码：一个 list 文件，让 Verdi 帮你看层次、查空驱空载](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483771&idx=1&sn=81cbc3277885f362e76aa2a28e135040&scene=21#wechat_redirect)
+
+> 上一篇聊了验证环境还没搭好时，怎么用一份 list 文件让 Verdi 先看层次、查空驱空载。这一篇回到更日常的场景：RTL 里满天飞的 `define 宏。波形里查不到、lint 报错指向展开后的代码、条件编译分支傻傻分不清——这些让人头大的时刻，Verdi 其实备了一整套专门的姿势。
+
+## 14.1 写在最前
+
+宏在 RTL 工程里的地位很微妙：人人都在用，却很少有人把它当成 debug 对象。参数宏 `define、条件编译 `ifdef、编译开关 +define+，三种形态搅在一起，出了问题第一反应大多是 grep——找到定义，人肉展开，逐层比对。
+
+这套手工流程，在嵌套宏和几十个分支面前很快就会失控。这篇把 Verdi 里跟宏相关的四件事摆开：宏内容怎么看、宏怎么原地展开、哪些条件编译分支真的编进了设计、以及为什么改了宏 Verdi 里却没变化。每件都有现成入口，按几下键盘的事。
+
+## 14.2 宏的隐身术：波形里查不到的名字
+
+宏是预处理指令，文本替换发生在编译最前面的一步。仿真数据库里躺着的，是替换之后的结果——代码写的是 assign a = `WIDTH + 1，波形里能看到的只有 32 + 1。想在波形窗口里搜宏名？永远搜不到。
+
+```
+`define WIDTH 32
+assign a = `WIDTH + 1;   // 预处理之后，只剩 32，没有 WIDTH`ifdef FPGA_PROT  assign clk = clk_pll;  // 分支一：真的编进去了吗？`else  assign clk = clk_rtl;  // 分支二：可能根本没编进来`endif
+```
+
+麻烦不止波形一处。lint 的报错常落在展开之后的位置，提示语里补一句 expanded from macro，你得自己反查回源码；条件编译更隐蔽——没编进去的分支，在源码里看着和编进去的没有任何区别。肉眼分辨，全靠脑补。
+
+![](VCS_VERDI_AI_assets/image-0176.jpg)
+
+## 14.3 悬停与 Expand Macro：按一下 M 键，宏原地展开
+
+最简单的姿势是把光标悬停在源码里的宏名上，Verdi 直接给出这个宏的定义内容。
+
+更进一步，选中宏，Source 菜单里点 Expand Macro——或者直接按M 键，宏在源码里原地展开；再按一下收起。嵌套宏一层套一层的，用展开标记旁的 +/- 逐层收放，展开到哪一层、收回到哪一层，自己说了算。
+
+展开出来的代码带着标注，顺着它 trace 信号、下钻层次都不受影响。还有一个容易被忽略的入口：View→Macro Folder，能把当前文件乃至整个设计里所有用到的宏列成一张清单——几百个文件的设计里宏到底有多少、谁在用谁，一眼摊开。
+
+![](VCS_VERDI_AI_assets/image-0177.jpg)
+
+## 14.4 Macro Utility：哪个分支真的编进了设计
+
+条件编译是另一个重灾区。`ifdef 层层嵌套，再加上命令行传进来的 +define+，光是"这行代码到底编没编进去"就够肉眼对半天。
+
+Verdi 的 Macro Utility 就是干这个的：Tools→vc apps→Utility 里打开 macro utility，三个报告工具，各自生成一份 log，把宏的使用情况、每个条件编译分支的 active / inactive 状态直接列出来。哪条路真编进了设计、哪条路只是躺在源码里，log 里一眼分明。
+
+![](VCS_VERDI_AI_assets/image-0178.png)
+
+![](VCS_VERDI_AI_assets/image-0179.png)
+
+参考图片
+
+![](VCS_VERDI_AI_assets/image-0180.jpg)
+
+## 14.5 +define 与 KDB：改了宏没生效，先想想快照
+
+最后一个问题最劝退：明明改了宏定义，或者加了一个 +define+，Verdi 里却纹丝不动。
+
+原因不玄：Verdi 浏览的 KDB 是预处理之后的快照，宏在 KDB 生成那一刻就已经全部展开——KDB 里根本不存宏。所以任何 `define 的修改、任何 +define+ 的增减，都必须重新编译 KDB，再用 verdi -kdb 打开，才会生效。
+
+```
+#宏、+define+ 有改动：先重编 KDB
+vcs -kdb -f flist.f +define+SIM_FAST# 再用新 KDB 打开 Verdiverdi -kdb &
+```
+
+跨个领域对照：C 那边用 gdb 调宏，也要 gcc -g3 把宏信息额外存进调试库，才有 macro expand 可用。一个道理：宏不进数据库，工具就都抓瞎。
+
+## 14.6 翻车速查表
+
+| 症状 | 解法 |
+| --- | --- |
+| 想知道宏展开成什么，在脑内人肉对 | 选中宏按 M 键原地展开，+/- 逐层收放 |
+| 设计里有哪些宏、谁在用，心里没数 | View→Macro Folder，当前文件或整个设计一张清单 |
+| `ifdef 分支多，分不清哪段编进去了 | Macro Utility 报告 active / inactive，log 一眼分明 |
+| 改了 `define / +define+，Verdi 没变化 | KDB 不含宏，重编 KDB 再 verdi -kdb |
+| 仿真和 Verdi 看到的行为对不上 | KDB 快照与编译选项不同步，核对 +define+ 一致后重编 |
+
+## 14.7 写在最后
+
+回看这一篇，其实是三招一念：
+
+看宏，Macro Folder；
+
+展宏，M 键；
+
+辨分支，Macro Utility；
+
+外加一条 KDB 心法——宏不进 KDB，改宏必重编。
+
+把这套姿势焊进肌肉记忆，宏再怎么隐身，也藏不过 Verdi 的眼睛。
+
+---
+
+# 15. 没有验证环境，照样 Verdi 查看代码：一个 list 文件，让 Verdi 帮你看层次、查空驱空载
+
+> 来源：https://mp.weixin.qq.com/s/h4TgkV9b74etfQLGBTLhcw
+> 作者：芯中的视界
+> update 2026/11/29 11 : 11
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0181.jpg)
+
+## 15.1 验证方法学 · Verdi 静态检查篇
+
+> 这一篇聊一个更"原始"的场景：验证环境八字还没一撇——没有 testbench、没有 driver、没有用例——RTL 代码却已经躺进了你的工作目录。别干等着，一个 list 文件加 Verdi，代码层次、空驱、空载，先看个七七八八。
+
+## 15.2 写在最前
+
+每个验证工程师大概都遇到过这样的局面：RTL 同事说"代码已经推到服务器了，环境你们先搭着"，然后一转头，环境要两周才能跑起来第一版用例。
+
+这两周里你能干什么？刷文档？等联调？其实有一件事现在就能做：把设计先看懂。而看懂设计不靠脑补，靠工具——Verdi 加一个 filelist，不需要任何验证环境，就能把代码层次、每个信号的驱动和负载，摊在桌面上。
+
+这篇讲的就是这套"没有环境的静态姿势"。它不能代替 lint，不能代替用例，但它能让你在环境就绪之前，对设计建立手感，还能顺手捞出一批低级但致命的连接问题。
+
+## 15.3 先说场景：代码到了，环境没到
+
+正常流程里，Verdi 是跟着仿真结果一起出场的：跑完 regression，挂上 fsdb，verdi -ssf 打开波形看信号。这套姿势的前提是——验证环境已经能跑。
+
+但 Verdi 本质上是一个"设计浏览器"。它浏览的是 KDB（编译数据库），而不是波形。波形只是它的一个视图。换句话说：只要能把设计编译出来，Verdi 就能用，跟有没有 testbench 一点关系都没有。
+
+而编译一个设计只需要两样东西：源文件清单（filelist，也就是常说的 list 文件）和顶层模块名。这两样，设计同事交付 RTL 的时候通常都有现成的——他们跑综合、跑 lint，用的就是同一份清单。
+
+## 15.4 list 文件：Verdi 的入场券
+
+list 文件就是一页路径清单，把所有 RTL 源文件和 include 目录列出来。综合脚本、lint 脚本、仿真脚本用的都是它，所以你几乎不用自己动手写，找到设计同事要一份就行。
+
+```
+// flist.f
++incdir+../rtl/include../rtl/soc_top.sv../rtl/core/core_top.sv../rtl/core/alu/alu.sv../rtl/bus/axi_adapter.sv../rtl/periph/uart/uart_top.sv...
+```
+
+拿它启动 Verdi，一行命令：
+
+```
+# 第一次：用 filelist 编译设计并打开 Verdi
+verdi -sverilog -f flist.f -top soc_top &# 之后：复用编译好的 KDB，秒开verdi -kdb soc_top.kdb &
+```
+
+注意这里没有任何仿真动作：不用 elaborate testbench，不用跑用例，自然也不需要验证环境。设计被编译成 KDB 数据库后，nTrace 直接打开，你可以像逛代码一样逛设计。
+
+![](VCS_VERDI_AI_assets/image-0182.jpg)
+
+一个 list 文件，三件事：看层次、查空驱、查空载
+
+一个 list 文件，能干三件事：看代码层次、查空驱信号、查空载信号。后面三节一件件来。
+
+## 15.5 nTrace 逛层次：像逛目录一样逛代码
+
+没有验证环境的时候，"看代码层次"最土的办法是拿 vim 一个文件一个文件翻，看到例化语句再手工跳过去——翻半小时，脑子里的结构图还是残缺的。
+
+Verdi 里这件事是图形化的。打开 nTrace 后，左上角就是设计的层次树：顶层模块在下，例化的子模块一级级往下排，跟文件管理器一个体验。点开任何一级，右边源码窗口直接跳到对应的例化位置。
+
+更要紧的是它跟 nSchema 的联动：nSchema 能把 RTL 画成原理图，模块之间的连接关系、每个端口的走向，一目了然。源码视图和原理图视图之间可以互跳（cross-probe），点哪追哪。
+
+这套东西不需要仿真数据撑腰。它的价值在于：环境还在搭的时候，你已经知道这个 SoC 有几个子系统、总线挂在哪、数据通路上有几个 FIFO——等环境就绪，你写的用例是踩在设计结构上的，不是踩在文档想象上的。
+
+## 15.6 两种最便宜的错：空驱与空载
+
+把设计加载进来之后，最值得先做的一件事是查信号连接。而信号连接问题里，最便宜也最常见的两类，是空驱和空载。
+
+空驱（undriven）：一个信号声明了、也被人用了，但没有任何逻辑驱动它。它在仿真里的值永远是 z 或者 x——不是出错，是"从头到尾没人管"。典型来源：例化时端口忘了连线、assign 写错了左值、复位逻辑漏了某一拍。
+
+空载（unloaded）：一个信号有驱动、有逻辑、也在勤勤恳恳地翻转，但没有任何下游用它。计算照做，功耗照耗，结果无人接收。它不报错，甚至不影响仿真结果——但它可能意味着你的连线画错了，本该接到 B 模块的输出悬空了；也可能真是一段预留逻辑，白烧面积。
+
+![](VCS_VERDI_AI_assets/image-0183.jpg)
+
+空驱：没人驱动，永远是 z；空载：算了半天没人用
+
+为什么说这两类错"最便宜"？因为它们的发现成本几乎为零——不需要用例踩到，不需要波形回溯，加载完设计点几下就能筛出来。而它们漏到后端的代价却不便宜：空驱信号流到综合，可能被优化成常量，问题被无声吞掉；空载逻辑流到功耗分析，就是一笔糊涂账（lint 工具对这类问题都有对应规则，比如 Verilator 的 lint 模式会给出 UNDRIVEN 一类警告 ）。
+
+对于独立模块，linting 本身就很简单：
+
+```
+verilator --lint-only -Wall 芯中的视界.v
+```
+
+--lint-only： 告诉 Verilator 进行 lint 但不生成任何仿真输出
+-Wall： 打开额外的风格检查
+
+分工上讲：lint 是签核工具，项目里程碑上跑一遍、出报告、走流程；Verdi 是工程师的手术刀，随用随查、当场定位。环境没好的这两周，恰好是手术刀的主场。
+
+## 15.7 Driver 和 Load：点两下就见分晓
+
+具体怎么查？nTrace 里每个信号都能问两个问题：谁驱动我（Driver），谁用我（Load）。
+
+在源码窗口或信号窗口里选中一个信号，点工具栏的 Driver 图标（快捷键 Ctrl+D），nTrace 会直接跳到驱动这个信号的源头语句；点 Load 图标（Ctrl+L），则高亮所有使用这个信号的地方。
+
+![](VCS_VERDI_AI_assets/image-0184.jpg)
+
+顺藤摸瓜：D 查驱动，L 查负载
+
+于是判断变得非常直白：
+
+- 选中一个输入端口，点Driver，没结果——这个端口没人驱动，空驱实锤；
+- 选中一个内部信号，点Load，没结果——这个信号算了半天没人用，空载实锤；
+- 配合 nSchema 的原理图视图，未连接的 pin 在图上直接可见，扫一眼就能挑出来 。
+
+顺手的查法是按模块过：从顶层开始，把每个模块的端口表拉出来，输入查 D、输出查 L，一个模块两分钟。第一遍扫下来，你不但收获一张问题清单，还顺带把整个设计的接口关系过了一遍——比读十遍文档都扎实。
+
+查出来的结果也别急着全报 bug：有些空载是设计有意预留的（下一版要接的模块），有些空驱是 tie-off 计划交给网表处理。判断权在设计手里，你的价值是把清单摆出来，让每个悬空点都被"知道"。
+
+## 15.8 翻车速查表
+
+| 症状 | 多半是 | 解法 |
+| --- | --- | --- |
+| verdi 打开后层次树是空的 | -top 指错，或 top 文件不在 list 里 | 核对 -top 名字；确认 flist 把顶层文件也列了 |
+| 点信号没反应、cross-probe 失效 | 设计不是用 -f 或 -kdb 加载的 | 用 -sverilog -f flist.f 或 -kdb 重新启动 |
+| 点 Driver 找不到驱动 | 端口只声明没驱动，空驱 | 回 RTL 补驱动；确属预留就注释说明 |
+| 点 Load 找不到负载 | 输出没人用，空载 | 核对下游连线；真是预留就登记在案 |
+| 改了代码，Verdi 里没变化 | KDB 还是旧快照 | 重新用 -f 编一遍，或重新加载 KDB 再看 |
+
+## 15.9 写在最后
+
+这篇讲的姿势很朴素：环境没好，不代表只能干等。找设计要一份 list 文件，verdi 一行命令把设计加载进来，先逛层次、再过端口，空驱空载两头一筛——两周的"空窗期"，其实够你把设计的骨架摸得很熟。
+
+---
+
+# 16. 两份波形差在哪：Verdi 多波形比对，从肉眼 diff 到一键扫全场
+
+> 来源：https://mp.weixin.qq.com/s/PuYeOHRtMbRCZLwuvYPzFg
+> 作者：芯中的视界
+> update 2026/11/29 11 : 47
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0185.jpg)
+
+仿真调试 · 多波形比对篇
+
+> 上一篇讲了 UVM 新加的 Polling API，让 DUT 信号一变就来喊你。这一篇再插播一个波形调试的实战话题：同一颗 DUT 跑了两遍，两份 FSDB 摆在面前，差异到底藏在上千个信号里的哪一格？肉眼逐行对线，对到天亮也未必对得完——其实 Verdi 早就备好了从同窗叠放到一键扫全场的整套工具链，只是大多数人的用法还停留在开两个窗口来回切。
+
+## 16.1 写在最前
+
+先看两个每天都在发生的场景。第一个：回归里一个 case 挂了，而你昨天刚改了一行 RTL。老板问的第一个问题永远是——改动前后，波形从哪个信号、哪个时刻开始不一样的？第二个：客户现场抓回来一份波形，你在本地环境里复现了一遍，复现得像不像，得拿信号级比对说话，不能靠「我感觉差不多」。
+
+这两个场景要的都是同一句话：第一处分叉在哪个信号、哪个时刻。分叉点上游全一致、下游开始不一致，问题就锁死在分叉附近。第一分叉点，是波形 debug 的黄金起点。
+
+麻烦在于，人眼干不了找分叉这个活：信号成百上千，时刻动辄百万级，肉眼扫一遍必漏；两次 run 的时间起点稍有偏差，逐行对线就全废了。这一篇讲三层姿势：把两份波形装进同一个窗口肉眼比对；用 nWave 的 Waveform Compare 做信号级精确比对；用 nCompare 在命令行里把全场信号一锅端。
+
+## 16.2 什么时候需要两份波形对打
+
+先把场景摆全，看看你手里那份工作是不是属于这一类：
+
+改RTL前后：改动最小化验证，要证明这次修改只影响预期范围，其余行为一个 bit 都没动；
+
+插ECO之后：综合后网表对 RTL 的等价性出了疑点，两边各跑一遍波形对比关键路径；
+
+不同 seed 或参数的两次 run：本该一致的配置跑出了不一样的结果，要定位从哪一步开始分道扬镳；
+
+客户现场 vs 本地复现：复现得像不像，比对报表说了算；
+
+golden run 当「波形级断言」用：预期行为应当一致的两遍仿真，任何差异都是 bug 嫌疑人。
+
+共同点只有一个：两份波形里藏着「本该一致却不一致」的东西，而它自己不会跳出来喊你。让机器找分叉，人只盯着分叉看，才是对的分工。
+
+## 16.3 肉眼级：一个窗口装下两份波形
+
+最朴素也最快的一招，是打开 Verdi 的时候把两份 FSDB 一起喂进去：
+
+verdi -dbdir simv.daidir -ssf run1.fsdb run2.fsdb
+
+![](VCS_VERDI_AI_assets/image-0186.jpg)
+
+源路径：https://ecrionix.org/tools/verdi/
+
+![](VCS_VERDI_AI_assets/image-0187.jpg)
+
+两组信号都会进 signal panel。接下来把两次 run 的同名信号挑出来，相邻行摆放，上下对照着看——pass run 和 fail run 的同一段行为差异，肉眼一眼就能扫出来或者进入 tool 中，选择 waveform compare 中的compare 2 signals（红色为diff部分，下一节要讲内容）。
+
+![](VCS_VERDI_AI_assets/image-0188.jpg)
+
+![](VCS_VERDI_AI_assets/image-0189.jpg)
+
+一个窗口装两份波形，同名信号相邻排，差异一眼可见
+
+一个不起眼但很救命的细节：开了多个 FSDB 之后，在源码窗口用 Ctrl + W 添加信号，加进去的是「主波形」。
+
+肉眼级的适用面很清楚：关键信号就那么几个、时间范围大致已知的时候，它最快。局限同样清楚：信号一多必漏；两次 run 的 dump 起点差几个 ns，逐行对线就看走眼；看到的差异说不清是值错了还是晚了一拍。
+
+## 16.4 信号级：Waveform Compare 让 Verdi 替你对
+
+肉眼对不动的，交给机器。在 nWave 里选中要比对的信号，Tools → Waveform Compare，Verdi 会逐时刻比对两份波形里对应信号的值，把差异直接标出来。这不是什么隐藏彩蛋，Synopsys 官方对 Verdi 的功能清单里写得明明白白：识别 FSDB 文件间不一致的高性能波形比较引擎。
+
+![](VCS_VERDI_AI_assets/image-0190.jpg)
+
+![](VCS_VERDI_AI_assets/image-0191.jpg)
+
+仿真波形真实示例
+
+![](VCS_VERDI_AI_assets/image-0192.jpg)
+
+差异交给机器：相同的跳过，只看红色的地方
+
+和肉眼 diff 的本质区别在于：它按时刻逐跳变地比，一个边沿都不放过，也不存在「看走眼」。适合你已经锁定了某个模块、某段时间窗口，要精确确认差异形态的场合——比如确认一个信号是晚了一拍，还是值整个错了。这两种差异的 debug 方向完全不同，肉眼对线时最容易被混为一谈。
+
+## 16.5 全场级：nCompare 几条命令一锅端
+
+真正的回归场景是：一个模块成百上千个信号，你压根不知道差在哪。逐个选中去 Waveform Compare 不现实，这时候轮到 nCompare——命令行里的批量波形比对工具：
+
+1. set referenceFSDB run\_golden.fsdb
+
+2. set testFSDB run\_new.fsdb
+
+3. cmpOpenFsdb $referenceFSDB $testFSDB
+
+4. cmpSetCmpOption -glitch T -x T -z T -tolerance 100 -valuetolerance 0
+
+5. cmpSetSignalPair tb\_top.dut -level 0 -type BOUNDARY
+
+6. cmpCompare
+
+六行命令，逐行拆开：
+
+cmpOpenFsdb：定下谁是参考波形、谁是被测波形，一主一从；
+
+cmpSetCmpOption：比对开关与容差。-glitch / -x / -z 控制毛刺、x 态、z 态参不参与比较；-tolerance 100 是时移容差——被测信号比参考早跳或晚跳 100 个时间单位以内，都算一致；-valuetolerance 0 是值容差，这里一个 LSB 都不让；
+
+cmpSetSignalPair：圈定比对范围。层次给到哪个模块，-level 0 表示该层次以下所有层次全比；-type BOUNDARY 表示只比模块的输入输出边界信号，也可以按 IN / OUT / INOUT / NET / REG 细选；
+
+cmpCompare：开跑，差异结果按层次和时间排序输出。
+
+![](VCS_VERDI_AI_assets/image-0193.jpg)
+
+nCompare：几条命令，全场信号一锅端
+
+容差是 nCompare 的灵魂。全零起步的话，时钟的相位差、无害的小毛刺全给你报出来，差异报表比波形还长，等于没法用。合理的姿势是先按设计实际的时钟偏移和毛刺水平给容差，让报表先收敛到「真的可疑」的差异，再逐步收紧容差复比，逼近真凶。
+
+两个进阶点：两次 run 的顶层例化名不一致时，nCompare 有 renaming rule 做信号名映射，不至于因为改了个 u\_dut 名字全场漏比；它还支持 batch mode，可以直接塞进回归脚本，回归跑完顺手把比对报表生成好。完整命令都在《Verdi and Siloti Command Reference》手册的 Appendix D: nCompare File and Comparison Formats 一章里，容差、触发器、映射规则能调的旋钮比这篇讲的多得多。
+
+## 16.6 多波形比对翻车现场速查
+
+照例把常见的坑收成一张表，对号入座：
+
+| 症状 | 根因 | 爬法 |
+| --- | --- | --- |
+| 比对报表几千条差异，根本看不过来 | 容差全零，时钟相位差和无害毛刺全被报出来 | 按实际时钟偏移给 -tolerance，毛刺用 -glitch 关掉，先收敛再收紧 |
+| 两份波形肉眼对不齐，越看越糊涂 | 两次 run 的 dump 起点或时间刻度不同 | 放弃逐行对线，用 Waveform Compare 让机器按时刻比 |
+| 报表说全都一致，可 bug 明明还在 | -level 给浅了，或 -type 只比了边界信号，内部 NET / REG 没进比对 | -level 0 全层次，-type 按 IN / OUT / INOUT / NET / REG 逐类扩 |
+| 两次 run 信号名对不上，比对报错或漏比 | 顶层例化名不同，同名匹配失配 | 用 renaming rule 做名字映射，两边对齐再比 |
+| 拿到一堆 diff，不知道从哪条看起 | 没找第一分叉点，在各处差异里乱转 | 按时间排序先看最早分叉，上游一致下游不一致的区间才是主战场 |
+
+## 16.7 写在最后
+
+总结这一篇的三层姿势：肉眼级，一个窗口装两份波形，同名信号相邻排；信号级，nWave 里选中信号 Tools →WaveformCompare；全场级，nCompare容差调好，几条命令扫全场。三层递进，目标只有一个：找分叉这种活交给机器，人只盯着第一处分叉看。
+
+还有一种本篇没讲的方法，打开verdi-->windows--> Dock to 方法，建立独立空间进行波形比对。如有需要请留言。
+
+---
+
+# 17. 谁动了我的信号：波形上看不出的 force，Verdi 一眼看穿
+
+> 来源：https://mp.weixin.qq.com/s/uiIIpOAl5xQOrGzoGVZtSg
+> 作者：芯中的视界
+> update 2026/11/29 11 : 53
+> **已截图**
+
+![](VCS_VERDI_AI_assets/image-0194.jpg)
+
+仿真调试 · force 信号篇
+
+> 上一篇我们把 agent 封进 env，验证平台算是搭起来了。这一篇插播一个仿真里的实战技巧：testbench 里 force 了 DUT 内部信号之后，波形上根本分不清这个值是前级电路驱动的还是 force 驱动的，debug 极其痛苦。其实 Verdi 早就把答案画在波形上了，只是大多数人都没注意。
+
+## 17.1 写在最前
+
+先看一个每天都在发生的场景：SoC 仿真挂了，你打开波形，顺着出问题的信号往前追。追了三层组合逻辑，每一级的输入输出都对得上，逻辑没毛病。折腾两个小时，最后发现这个信号是被 testbench 里一句 force 按住的——跟前级电路半毛钱关系都没有。
+
+问题在于：波形只画 0 和 1，不画这个值是谁给的。前级驱动的跳变和 force 驱动的跳变，在 nWave 里长得一模一样。force 在波形上是隐身的。
+
+这篇就讲三件事：怎么让 FSDB 把 force 信息记下来、Verdi 波形里用什么暗号标出 force、以及怎么一条命令把全场所有 force 捞成一张清单。
+
+## 17.2 force 的隐身术：波形上分不清谁在驱动
+
+force 在 testbench 里太常用了：故障注入的时候把某个信号强拉成固定值；某个模块有已知 bug，先 force 绕过接着验证别的；或者覆盖率造不出来的场景，直接 force 进去看看 DUT 什么反应。
+
+force 语句本身没毛病，毛病出在事后 debug。仿真跑完打开波形，那个被按住的信号就是一条平平无奇的线——它老老实实显示 1，但这个 1 到底是前级算出来的，还是 force 拍上去的，波形上没有任何区别。
+
+![](VCS_VERDI_AI_assets/image-0195.jpg)
+
+force 一把按住，波形上根本看不出是谁在驱动
+
+更隐蔽的坑是回归场景：几百条 case 里只有几条挂了，你不知道是 RTL 的问题，还是某条 case 的 testbench 里忘了 release。挨个翻 testbench 源码？一个项目里 force 散在十几个文件里，翻到天黑。
+
+所以需要的不是「少用 force」，而是让 force 在波形上现形。
+
+## 17.3 一个仿真开关：+fsdb+force
+
+先说结论：FSDB 默认不记录force 信息。你 dump 出来的波形里只有信号的最终值，force 这个「动作」本身被丢掉了。所以 Verdi 里想看到 force，第一步是让仿真把 force 信息写进 FSDB。
+
+编译照旧，Verdi 需要的 KDB 别落下（debug\_access 与 KDB 一个都不能少）：
+
+vcs -full64 -sverilog -debug\_access=all \
+
+-kdb \
+
+-f filelist.f -o simv
+
+testbench 里的 dump 也照旧：
+
+initial begin
+
+fsdbDumpfile("force.fsdb");
+
+fsdbDumpvars(0, tb);
+
+end
+
+关键在仿真运行这一步，加上+fsdb+force这个 runtime 参数（运行时加上 +fsdb+force，force 信息才会进 FSDB）：
+
+./simv +fsdb+force
+
+这个参数的意思很直白：让 Verdi 的 FSDB dumping 把 force 事件（哪个信号、什么时刻、被按成什么值、什么时候 release）一并记录下来。不加这个参数，后面一切都是白搭——FSDB 里压根没有 force 的记录，Verdi 想标也标不出来。
+
+代价是 FSDB 会稍微大一点、仿真稍微慢一点，但比起 debug 时两眼一抹黑，这个代价可以忽略。
+
+## 17.4 Verdi 波形里的紫色暗号
+
+FSDB 里有了 force 信息，Verdi 打开波形就能看出门道了：
+
+verdi -dbdir simv.daidir -ssf force.fsdb
+
+![](VCS_VERDI_AI_assets/image-0196.jpg)
+
+在 nWave 里，被 force 过的信号身上会出现一套紫色标记，记住三个暗号：
+
+1. 紫色虚线——信号被 force 的整个区间，波形用紫色虚线显示，跟正常驱动的黑色实线一眼分开。
+
+2. 向下的紫色箭头——force 语句生效的那个时刻点，箭头朝下，意思是「从这一拍起，这个信号被按住了」。
+
+3. 向上的紫色箭头——release 生效的时刻点，箭头朝上，意思是「从这一拍起，松手了，信号恢复前级驱动」。
+
+![](VCS_VERDI_AI_assets/image-0197.jpg)
+
+Verdi 波形里的紫色暗号：虚线、向下箭头、向上箭头
+
+有了这套标记，debug 路径整个反过来：先看信号身上有没有紫虚线。有，直接去查 testbench 的 force；没有，才轮到查前级电路。先排除外力，再怀疑内伤，这个顺序能省掉一大半无效排查。
+
+## 17.5 一条命令捞全场：fsdbreport -find\_forces
+
+波形上逐个点开看，适合单信号排查。但回归挂了的时候，你需要的是全场的 force 清单——这次仿真里到底 force 过哪些信号、什么时候按的、按成什么值、有没有 release。
+
+fsdbreport 就是干这个的：
+
+![](VCS_VERDI_AI_assets/image-0198.jpg)
+
+fsdbreport force.fsdb -find\_forces -s "/\*" -level 0 -o force\_list.txt
+
+三个参数说清楚：
+
+-find\_forces：提取 force/release 信息；
+
+-s "/\*"：指定层次路径，这里从顶层开始；
+
+-level 0：0 表示指定层次及其以下所有层次都搜，一个不落。
+
+输出的 force\_list.txt 里，每条记录包含信号的完整层次路径、force 生效的时刻和按成的值、以及 release 的时刻。拿这张清单对着挂掉的 case 过一遍：该 force 的 force 了没有？值对不对？该 release 的是不是没 release——回归里最常见的 force 翻车，十有八九是最后这一条。
+
+![](VCS_VERDI_AI_assets/image-0199.jpg)
+
+一条命令，全场 force 捞干净
+
+## 17.6 force debug 翻车现场速查
+
+把常见的几个坑收成一张表，照着对号入座：
+
+| 症状 | 根因 | 爬法 |
+| --- | --- | --- |
+| 波形上完全看不出 force 痕迹 | 仿真没加 +fsdb+force，FSDB 里根本没记录 | 仿真命令补上参数重跑；回归脚本里把它固化进去 |
+| 信号恒为固定值，查前级查不到问题 | 信号被 testbench force 住了 | 看有没有紫色虚线和向下箭头；有就直接翻 testbench |
+| 回归只有个别 case 挂，行为诡异 | 某条 case 的 force 忘了 release，或 release 时机错了 | fsdbreport 捞清单，查每条 force 的 release 时刻是否为空 |
+| force 写了但 DUT 毫无反应 | force 的层次路径错了，或信号被综合/仿真优化掉 | 清单里核对信号完整层次路径和 force 值 |
+
+## 17.7 写在最后
+
+总结一下这一篇的三个动作：仿真加 +fsdb+force 让 FSDB 记住 force；波形上认紫色虚线和上下两个箭头；批量排查用 fsdbreport -find\_forces 捞清单。三个动作都不复杂，但没用过的人第一次遇到 force 相关的诡异问题，大概率要在前级电路里白白转上几个小时。

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AXI总线写入异常排查方法</title>
+<script>(function(){function report(){document.title='H:'+Math.ceil(document.documentElement.scrollHeight);}document.addEventListener('DOMContentLoaded',report);window.addEventListener('load',report);setTimeout(report,200);})();</script>
+<style>
+/* 微信等页面正文常带 visibility:hidden / opacity:0 的初始隐藏样式，依赖页面 JS 才显示。
+   独立渲染时没有那些 JS，这里强制全部可见，避免长截图空白。 */
+html, body, body * {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  margin: 0 auto;
+  padding: 48px 28px 64px;
+  max-width: 760px;
+  color: #2c3e50;
+  background: #ffffff;
+  font-size: 16px;
+  line-height: 1.9;
+}
+h1 { font-size: 24px; line-height: 1.45; margin: 0 0 24px; }
+h2 { font-size: 21px; margin: 30px 0 12px; line-height: 1.45; }
+h3 { font-size: 18px; margin: 24px 0 10px; }
+h4, h5, h6 { font-size: 16px; margin: 18px 0 8px; }
+p { margin: 12px 0; }
+img { max-width: 100%; height: auto; }
+pre {
+  background: #f6f8fa;
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+code {
+  font-family: Consolas, "Courier New", monospace;
+  background: #f0f0f0;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 0.92em;
+}
+pre code { background: transparent; padding: 0; }
+blockquote {
+  border-left: 4px solid #d0d7de;
+  margin: 12px 0;
+  padding: 2px 16px;
+  color: #57606a;
+}
+table { border-collapse: collapse; margin: 12px 0; }
+th, td { border: 1px solid #d0d7de; padding: 6px 10px; }
+a { color: #3370ff; text-decoration: none; }
+hr { border: none; border-top: 1px solid #d0d7de; margin: 24px 0; }
+
+.article-head {
+  border-bottom: 1px solid #eaeaea;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #3c8dff;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 10px;
+  flex: 0 0 auto;
+}
+.account-name {
+  font-size: 15px;
+  color: #576b95;
+  font-weight: 500;
+}
+.article-title {
+  font-size: 23px;
+  line-height: 1.45;
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.article-meta {
+  font-size: 13px;
+  color: #888;
+}
+.article-meta span {
+  margin-right: 8px;
+}
+.article-meta .badge {
+  display: inline-block;
+  border: 1px solid #576b95;
+  color: #576b95;
+  border-radius: 3px;
+  font-size: 12px;
+  padding: 0 4px;
+}
+</style>
+</head>
+<body>
+<div class="article-head">
+<div class="account-row"><span class="avatar">芯</span><span class="account-name">芯想事珹</span></div>
+<h1 class="article-title">AXI总线写入异常排查方法</h1>
+<div class="article-meta"><span class="badge">原创</span><span>芯想事珹</span></div>
+</div>
+<div class="rich_media_content js_underline_content autoTypeSetting24psection" id="js_content" style="visibility: hidden; opacity: 0; "><section style="box-sizing: border-box;font-style: normal;font-weight: 400;text-align: justify;font-size: 16px;color: rgb(62, 62, 62);text-autospace: normal;"><section style="text-align: center;margin-top: 10px;margin-bottom: 10px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006519" data-ratio="0.1851852" data-src="https://mmbiz.qpic.cn/sz_mmbiz_gif/xGicMnxFrXnURU5Uau0hbMv9bibWic6EIw0lfpJvEKJUpBOKnx27MOa42t9xGKFZxAWiaibT3f3akkMINqRD8biakiaKUic2SwVyIKbUia0iaDMk5AVbQ/640?wx_fmt=gif&amp;from=appmsg" data-type="gif" data-w="1080" src="网上 bug 记录_AI_assets/image-0011.gif" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="text-align: left;justify-content: flex-start;display: flex;flex-flow: row;box-sizing: border-box;"><section data-cacheurl="" data-remoteid="" style='display: inline-block;width: 100%;vertical-align: top;align-self: flex-start;flex: 0 0 auto;background-repeat: no-repeat;background-attachment: scroll;box-sizing: border-box;background-size: cover !important;background-position: 50% 50% !important;background-image: url("https://mmbiz.qpic.cn/sz_mmbiz_jpg/xGicMnxFrXnUMXdlVPGv9LZpUsFXRYSdNEEkmibc3osIRCjw7N8icMZEePqiavpOWufAqNNqe2emp4Hg4ibPKIAD6PjUhvniazSfznibibT7dyKVXRk/640?wx_fmt=jpeg&amp;from=appmsg");'><section style="text-align: justify;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf=""><br/></span></p></section><section style="margin: 30px 0px 10px;box-sizing: border-box;"><section style="font-size: 34px;text-align: center;color: rgba(213, 178, 122, 0.49);letter-spacing: 3px;text-shadow: rgb(255, 255, 255) 0px -0.8px 0px, rgba(146, 79, 9, 0.7) 0px 1px 1px, rgba(146, 79, 9, 0.7) 0px 2px 1px, rgba(146, 79, 9, 0.7) 0px 3px 1px, rgb(79, 51, 0) 0px 5px 6px;box-sizing: border-box;"><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">AXI 总线写入异常排查方法</span></p></section></section><section style="text-align: justify;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf=""><br/></span></p></section><section style="text-align: justify;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf=""><br/></span></p></section></section></section><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf=""><br/></span></p><section style="margin-top: 10px;margin-bottom: 10px;box-sizing: border-box;"><section style="display: inline-block;width: 100%;border: 1px solid rgb(0, 0, 0);padding: 10px;box-sizing: border-box;"><section style="margin: 10px 0px;box-sizing: border-box;"><section style="line-height: 2;padding: 0px 20px;box-sizing: border-box;"><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">最近做 CNOC M16 通路验证时，我遇到了一个有些别扭的现象：软件打印 PASS，目标接口的波形里却少了几笔写访问。</span></p><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">后来换成可读写寄存器测试，问题更直接了。向偏移 0x130 写数据，读回正常；向紧挨着的 0x134 写数据，读回却还是原值。</span></p><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">当时我把它叫作“32 位偶数字地址写有效、奇数字地址写缺失”。查到后面才明白，准确的区别在于：两个地址分别落在同一个 8 字节范围的低半部分和高半部分，而这条路径两端的 AXI 接口，数据宽度不同。</span></p><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">最开始跑的是 cnoc_m16_id_reg，检查目标模块的 ID 寄存器。软件完成访问，打印 PASS，单看日志没有发现异常。</span></p><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">但检查目标 APB 波形时，我发现部分 ID 寄存器对应的写访问没有出现。其中一个地址是 0x1C101FFC。</span></p><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">M16 侧能看到写地址握手，AWSIZE=2，表示这一拍传输 4 字节。对应的写数据也完成了握手，WSTRB=0F，但目标 APB 没有出现对应的写访问。</span></p></section></section><section style="text-align: center;margin: 15px 0px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006522" data-ratio="0.1944444" data-src="https://mmbiz.qpic.cn/sz_mmbiz_png/xGicMnxFrXnWO1x0BWUUrsm3lSicgJFQbv9XibRHbgXq9XfhOuIicS0wzoNZLdtzjJlwf8xXYFpgsSXOjK6D5FEDLVetUzq3VRAjXIXzEe5H3iaY/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1080" src="网上 bug 记录_AI_assets/image-0012.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="text-align: center;line-height: 2;padding: 0px 20px;font-size: 12px;box-sizing: border-box;"><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">图1：ID 寄存器 APB 波形，部分写访问缺失</span></p></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">这里还要留意波形中的地址表示。如果信号显示的是 paddr[11:2]，偏移 0xFFC 对应的值就是 0x3FF。低两位字节地址被省略了，不能直接按 FFC 去找。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">写访问没有到达，软件为什么还能 PASS？</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">回头看激励，原因在测试对象上。ID 寄存器是只读的，测试尝试写入其他值，再检查读值是否保持不变。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">写请求到达后被只读寄存器忽略，读值不会变；写请求没有到达，读值同样不会变。软件只检查最终读值，就分不清这两种情况。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">因此，这个 PASS 能说明 ID 读值符合预期，却不能单独证明写请求走完了通路。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">后续我换用了普通可读写寄存器，让写操作有一个能直接检查的结果。选的是两个相邻地址：</span></p></section><section style="text-align: center;margin: 15px 0px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006521" data-ratio="0.1690544" data-src="https://mmbiz.qpic.cn/sz_mmbiz_png/xGicMnxFrXnVrDkwnfSe2td252aB8ZIYOKvtLkwVb2iaicLdUx48FhyYeGVtImib5z0lIic1hMDtk9FaRNFTth6OnxIfkqq2FyRMJYMn1rpj6T3I/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1047" src="网上 bug 记录_AI_assets/image-0013.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">测试在控制配置满足前提后保存原值，再分别执行 32 位写和读回检查。第一轮的关键操作，可以简化为：</span></p></section><section class="code-snippet__fix code-snippet__js"><ul class="code-snippet__line-index code-snippet__js"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul><pre class="code-snippet__js" data-lang="objectivec"><code>/* 示意：省略前置检查和结束时的原值恢复。 */
+</code><code><span leaf="">reg_write(<span class="code-snippet__built_in">CNOC_M16_BASE</span> + <span class="code-snippet__number">0x130</span>, <span class="code-snippet__number">0x00000555</span>);</span></code><code><span leaf="">m16_sync();</span></code><code><span leaf=""><span class="code-snippet__comment">/* 读回检查。 */</span></span></code><code><span leaf=""><br/></span></code><code><span leaf="">reg_write(<span class="code-snippet__built_in">CNOC_M16_BASE</span> + <span class="code-snippet__number">0x134</span>, <span class="code-snippet__number">0x00000002</span>);</span></code><code><span leaf="">m16_sync();</span></code><code><span leaf=""><span class="code-snippet__comment">/* 读回检查。 */</span></span></code></pre></section><section style="margin: 20px 0px 0px;box-sizing: border-box;"><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">两笔写分开执行，中间有同步和读回检查。这里的 m16_sync() 使用 DSB，作为访问之间的同步点；它不能替代寄存器读回，也不能修正总线上的数据位置。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">这次结果很明确：0x130 写入 0x555，读回 0x555；0x134 写入 0x2，读回仍是 0。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">再看目标 APB，能找到 0x130 的写访问，却没有找到那笔 0x134 写访问。软件失败和波形现象对上了。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">调试中也试过 volatile u64 版本，从对齐的 0x130 地址访问两个寄存器组成的数据对，但仍然失败。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">负责人随后建议，先分别对 0x130、0x134 做独立的 32 位写，因为还不能确定这两个寄存器是否适合成对进行 64 位访问。我也觉得应该先把这两笔最基本的访问看清楚。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">毕竟，C 代码里用了 u64，并不代表硬件路径中一定会出现一笔完整的 64 位 AXI 写。实际事务形式还要看编译结果、CPU 接口和中间互连。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">接下来，我把 M16 和 S10 两侧的 AXI 波形放到一起。这段路径可以简化为：</span></p></section></section><section style="text-align: center;margin: 15px 0px 10px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006520" data-ratio="0.1472222" data-src="https://mmbiz.qpic.cn/mmbiz_png/xGicMnxFrXnURLmHkrrNkj8hjviaLjmic5sUYERDQZyhVE1o9XTdbrmqiaFw7QxpZS2CiajAK1yxMc2xvibjSS6IuVVnviagRZcBoGpPTRxicw2j73Y/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1080" src="网上 bug 记录_AI_assets/image-0014.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="text-align: center;line-height: 2;padding: 0px 20px;font-size: 12px;box-sizing: border-box;"><p style="margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">图2：M16 到目标 APB 的访问路径</span></p></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">M16、S10 是互连端口编号。这里最需要注意的是，发送端数据宽度为 32 位，接收端为 64 位。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">刚开始看波形，我还以为写数据一直是 0。后来展开完整数据总线，并找到对应的数据握手，才看清楚：写入的 2 已经传到了 S10，只是放在低 32 位。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">向 0x1C148134 写 0x2 时，两侧地址都完成了握手。对应数据握手时，看到的是：</span></p></section><section style="text-align: center;margin: 15px 0px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006523" data-ratio="0.1731481" data-src="https://mmbiz.qpic.cn/sz_mmbiz_png/xGicMnxFrXnVHQiajibn8wibMMtB6ibz6dYCj3qYywklSVR0LFiabA39UdYFLic4STvHqYyJUogicEibITdH4Fb1a68zPaX8aiabsokibmUAicGGtudT90g/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1080" src="网上 bug 记录_AI_assets/image-0015.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">地址没有丢，数据数值也能找到。问题出在它们之间的位置关系。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">AXI 地址以字节为单位。64 位数据总线有 8 个字节位置，以 0x130 开始的范围为例：</span></p></section><section style="text-align: center;margin: 15px 0px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006524" data-ratio="0.1666667" data-src="https://mmbiz.qpic.cn/mmbiz_png/xGicMnxFrXnVkdaOcPRhicq7d9nbkQibPNqXBcia4tLiaWQFtEUb9ehuwCSsZtxticH0TJGKRP4CW8UehhIf9ooAJH1RvwMS8UCia9wAuU9FmAQK8U/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1080" src="网上 bug 记录_AI_assets/image-0016.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">所以，同样写 4 字节，0x130 使用低半部分，0x134 使用高半部分。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">AWSIZE=2 表示这一拍传输 2²=4 字节，它没有规定数据必须放在低 32 位。数据使用哪几个字节位置，还要结合地址看。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">WSTRB 则是逐字节写使能，每一位对应 WDATA 中的一个字节：0x0F，也就是二进制 0000 1111，表示低四个字节有效；0xF0，也就是二进制 1111 0000，表示高四个字节有效。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">对于这两笔对齐的 32 位写，S10 侧应当表现为：</span></p></section><section style="text-align: center;margin: 15px 0px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;width: 100%;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006525" data-ratio="0.1666667" data-src="https://mmbiz.qpic.cn/sz_mmbiz_png/xGicMnxFrXnWKUcYxialxTRytuZ56ng5lcKicibzs41tNo8gJ1yLN2zIsqeiaPWbXunbUUab5a6JOoXpjuLbr2NabZHkLUuaoc7eS3eUjWDWD6YE/640?wx_fmt=png&amp;from=appmsg" data-type="png" data-w="1080" src="网上 bug 记录_AI_assets/image-0017.png" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">实际波形中，第二笔仍然是低位数据 2 配合 0F。地址指向高半部分，有效字节却留在低半部分。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">核对本地 RTL 后，找到了对应的接法：</span></p></section><section class="code-snippet__fix code-snippet__js"><ul class="code-snippet__line-index code-snippet__js"><li></li><li></li></ul><pre class="code-snippet__js" data-lang="apache"><code>assign cfg_nic_mst_wdata[16][63:32] = 32'b0;
+</code><code><span leaf=""><span class="code-snippet__attribute">assign</span> cfg_nic_mst_wstrb[<span class="code-snippet__number">16</span>][<span class="code-snippet__number">7</span>:<span class="code-snippet__number">4</span>]   = <span class="code-snippet__number">4</span>'b0;</span></code></pre></section><section style="margin: 20px 0px 0px;box-sizing: border-box;"><section style="line-height: 2;padding: 0px 10px;box-sizing: border-box;"><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">32 位发送端的数据接在低位，高 32 位数据和高四位写使能固定补零。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">访问 0x130 时，目标字节本来就在低半部分，这个接法刚好能对上。访问 0x134 时，目标字节在高半部分，但高四位写使能始终为 0，没有提供地址要求的有效字节。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">最初的 0x1C101FFC 也是同样情况。它所在的 8 字节范围从 0x1C101FF8 开始，FFC 正好落在高半部分。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">这就解释了为什么相邻两个 32 位字，访问结果会不同。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">严格来说，0x130、0x134 都是偶数。把字节地址除以 4，得到的字编号分别为 0x4C、0x4D，才有了当时所说的“偶字、奇字”。描述这次问题时，用“8 字节范围的低半部分和高半部分”更清楚。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">看这组波形，还得分清地址握手和数据握手。AXI 写地址、写数据是独立通道，两者不一定同周期被接收。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">地址在 AWVALID &amp;&amp; AWREADY 的时钟上升沿记录；数据和写使能在 WVALID &amp;&amp; WREADY 的时钟上升沿记录。不能直接拿地址握手时显示的 WDATA 判断这笔写的数据，也不能拿数据握手时正在显示的地址配对。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">激励失败后还会恢复寄存器原值。原值为 0，后面就会出现写 0 的操作。找波形时，要把第一次写 2 和清理阶段的写 0 分开。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">这次排查最后落在了 M16 与 S10 的连接上。向 0x134 写 0x2 时，地址和数据都传到了 S10，但接收端看到的仍是低 32 位数据和 WSTRB=0F。结合 RTL 中高位补零的接法，可以确认这里缺少按地址调整字节位置的适配。下游具体在哪一级没有继续生成 APB 写，还没有追到；修改后的效果也需要另行复测。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">回头看，最容易让人误判的是最开始那个 PASS。ID 寄存器本来就只读，写到了不变，没写到也不变。换成普通 RW 寄存器后，0x130 能写、0x134 写不进去，才有了明确的对照。再把两侧 AXI 波形放到一起，才分清地址、数据和有效字节位置各自出了什么状况。</span></p><p style="white-space: normal;margin: 0px;padding: 0px;box-sizing: border-box;"><span leaf="">最后反馈给负责人的证据也就具体了：一笔向 0x134 写 0x2 的独立 32 位访问，两侧地址和数据均完成握手，但 S10 的数据落在低半部分，写使能为 0F。配上高位补零的连接代码，就能说明问题所在，后续修改时也可以用同一笔访问复测。</span></p></section></section></section></section><section style="text-align: center;margin-top: 10px;margin-bottom: 10px;line-height: 0;box-sizing: border-box;"><section nodeleaf="" style="max-width: 100%;vertical-align: middle;display: inline-block;line-height: 0;box-sizing: border-box;"><img alt="" class="rich_pages wxw-img" data-aistatus="1" data-imgfileid="100006526" data-ratio="0.462963" data-src="https://mmbiz.qpic.cn/sz_mmbiz_jpg/xGicMnxFrXnUMfXiap53nJztN2LXp39zIy6E5IKlfIWKG1ibXedvJOH4LbGCR6nvibHO0wFicXLChU43r56sVXJVdyMlDTB6K1ibichJRaEic28fqsQ/640?wx_fmt=jpeg&amp;from=appmsg" data-type="jpeg" data-w="1080" src="网上 bug 记录_AI_assets/image-0018.jpg" style="vertical-align: middle;max-width: 100%;width: 100%;box-sizing: border-box;"/></section></section></section><p style="display: none;"><mp-style-type data-value="3"></mp-style-type></p></div>
+</body>
+</html>

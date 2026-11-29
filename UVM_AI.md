@@ -416,6 +416,31 @@
 　　[34.1 彩色打印原理](#341-彩色打印原理)  
 　　[34.2 彩色打印实现方案](#342-彩色打印实现方案)  
 　　[34.3 最后](#343-最后)  
+[35. sequence 挂死了，仿真还在空跑？](#35-sequence-挂死了仿真还在空跑)  
+　　[35.1 写在最前](#351-写在最前)  
+　　[35.2 挂死的根因：一路等到底](#352-挂死的根因一路等到底)  
+　　[35.3 局部 watchdog：fork + join\_any，谁先到谁说了算](#353-局部-watchdogfork-join_any谁先到谁说了算)  
+　　[35.4 全局兜底：+UVM\_TIMEOUT，一行命令不改代码](#354-全局兜底uvm_timeout一行命令不改代码)  
+　　[35.5 uvm\_heartbeat：不看总时长，看"还有没有心跳"](#355-uvm_heartbeat不看总时长看还有没有心跳)  
+　　[35.6 真挂了怎么办：OBJECTION\_TRACE 找出来是谁没放手](#356-真挂了怎么办objection_trace-找出来是谁没放手)  
+　　[35.7 翻车现场速查表](#357-翻车现场速查表)  
+　　[35.8 写在最后](#358-写在最后)  
+[36. 聊聊 uvm_callback：VIP 不让你改源码？给它打个补丁就行](#36-聊聊-uvm_callbackvip-不让你改源码给它打个补丁就行)  
+　　[36.1 写在最前](#361-写在最前)  
+　　[36.2 callback 是怎么转起来的](#362-callback-是怎么转起来的)  
+　　[36.3 挂载和摘除：补丁按实例贴，也按实例撕](#363-挂载和摘除补丁按实例贴也按实例撕)  
+　　[36.4 error injection：callback 最经典的主场](#364-error-injectioncallback-最经典的主场)  
+　　[36.5 覆盖率拓展：不改 VIP，也能补它的边角](#365-覆盖率拓展不改-vip也能补它的边角)  
+　　[36.6 callback 翻车现场速查](#366-callback-翻车现场速查)  
+　　[36.7 写在最后](#367-写在最后)  
+[37. 信号一变就喊你：UVM 的 Polling API，把傻等轮询变成它来叫你（上）](#37-信号一变就喊你uvm-的-polling-api把傻等轮询变成它来叫你上)  
+　　[37.1 写在最前：示例已经在赶工——下一篇](#371-写在最前示例已经在赶工下一篇)  
+　　[37.2 老办法的痛：uvm\_hdl\_read 只会拍快照](#372-老办法的痛uvm_hdl_read-只会拍快照)  
+　　[37.3 一行代码，把「等」交给仿真器](#373-一行代码把等交给仿真器)  
+　　[37.4 三种用法，各管一个场景](#374-三种用法各管一个场景)  
+　　[37.5 两条后台：VPI 图省事，Backdoor 图性能](#375-两条后台vpi-图省事backdoor-图性能)  
+　　[37.6 Polling API 翻车现场速查](#376-polling-api-翻车现场速查)  
+　　[37.7 写在最后](#377-写在最后)  
 
 <!-- toc-end -->
 
@@ -7681,3 +7706,524 @@ By～
 关注本公众号👇，获取更多芯片知识
 
 欲渡关山，何惧狂澜，风生水起，正好扬帆
+
+---
+
+# 35. sequence 挂死了，仿真还在空跑？
+
+> 来源：https://mp.weixin.qq.com/s/gyT6nhoxO1_j5VlKaYFLNw
+> 作者：芯中的视界
+> update 2026/11/29 10 : 34
+
+![](UVM_AI_assets/image-0215.jpg)
+
+[命令和数据总差一拍：ping-pong 采样，让 monitor 背靠背也不撞单](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483756&idx=1&sn=6662d4cb9d6273b0587c149912895db6&scene=21#wechat_redirect)
+
+> sequence 一启动，仿真就再也不结束了——波形不再翻滚，日志不再刷新，只有 CPU 占用还倔强地停在 100%。你掐指一算：seq.start() 在里面等一个永远不会来的响应，objection 举上去就再没放下来，phase 机制老老实实陪你耗到天荒地老。
+>
+> 这一篇聊一个每个验证环境都该有的保命装置：timeout 机制——挂死不怕，怕的是挂死了还一直空跑。
+
+## 35.1 写在最前
+
+跑回归的同学都遇到过：某条 sequence 在 DUT 某个 corner 下卡死了，仿真不结束、不报错、不退出，占着 license 和服务器空转十几个小时，直到排队系统把它杀掉。损失的不是这一次 run，是后面排队等资源的几十次 run。
+
+根因几乎总是同一个：阻塞等待 + objection 失衡。seq.start() 是 blocking 的，等不到响应就不返回；objection 举起后没机会 drop，run\_phase 永不结束。仿真器没有义务帮你判断"这是不是卡住了"——它只觉得"还有人举着 objection，那我继续跑"。
+
+这篇文章给三层解法：局部 watchdog（盯住一条 sequence）、+UVM\_TIMEOUT（全局兜底）、uvm\_heartbeat（活动检测，抓死锁更早）。三板斧可以单用，更建议叠着用。
+
+## 35.2 挂死的根因：一路等到底
+
+先把事故现场摆出来。一个最常见的挂死链路长这样：
+
+![](UVM_AI_assets/image-0216.jpg)
+
+挂死的根因：一路等到底
+
+链条上每一环都"按规矩办事"，合起来就是一场灾难：
+
+- test 在 run\_phase 里 raise\_objection，声明"我要开始干活了"；
+- seq.start() 启动 sequence，body() 里 get\_response() 或者 driver 那边等 DUT 的响应；
+- DUT 卡在某个状态（死锁、丢包、中断没来），响应永远不来；
+- sequence 永远不返回，drop\_objection 永远执行不到；
+- run\_phase 看到还有 objection 挂着，永远不结束。
+
+注意这里没有一个组件"出了错"——UVM 的 phase 机制设计如此：只要有人举着 objection，phase 就有义务等。挂死不是 UVM 的 bug，是你没给等待设上限。
+
+类似的变体还有：grab() 了 sequencer 忘了 ungrab()，别的 sequence 全部排队饿死；scoreboard 里 blocking 的 get() 等一个永远不会来的 transaction。共同特征都一样：无界等待。
+
+## 35.3 局部 watchdog：fork + join\_any，谁先到谁说了算
+
+第一板斧，直接在启动 sequence 的地方拴一条看门狗。思路一句话：把 seq.start() 和一个延时定时器放进 fork 里赛跑，谁先到谁说了算。
+
+![](UVM_AI_assets/image-0217.jpg)
+
+fork + join\_any：谁先到谁说了算
+
+```
+task my_test::run_phase(uvm_phase phase);
+  phase.raise_objection(this);  // 保护性 fork：把"赛跑+剪线"整个包进独立线程，  // disable fork 只杀这个壳里的线程，不会误杀同层的兄弟线程  fork    begin      fork        begin          seq.start(m_seqr);        // 选手一：sequence 本体        end        begin          #(WATCHDOG_NS * 1ns);     // 选手二：定时炸弹          `uvm_fatal("TIMEOUT",            $sformatf("%0s 超过 %0d ns 未返回，判定挂死",                      seq.get_type_name(), WATCHDOG_NS))        end      join_any      disable fork;                 // 谁先到，就把另一个剪掉    end  join  phase.drop_objection(this);endtask
+```
+
+三个细节，每一个都踩过坑：
+
+为什么用 uvm\_fatal 而不是 uvm\_error？挂死场景下你要的是"立刻死给你看"，error 打完仿真还会继续跑——那跟没装 watchdog 有什么区别。fatal 直接终止仿真、打出调用栈，回归脚本一看 exit code 就知道这条 seed 挂了。
+
+为什么外面还要再套一层 fork？这就是 Verification Academy 上反复强调的 protection fork 写法。disable fork 杀的是"当前进程 fork 出来的所有子线程"——如果你的 run\_phase 里还有别的并发线程（后台 monitor、并行的另一条 sequence），裸写 fork...join\_any; disable fork; 会把它们一起剪了。外面包一层 fork begin ... end join，disable fork 的作用域就被关进这个壳里，只杀赛跑的两个选手。这是这个写法里最容易被省略、也最容易出事故的一行。
+
+timeout 值怎么定？取这条 sequence 正常跑完的最长时间，乘 2~5 倍。别拍脑袋给个 1ms——大数据量 sequence 在门级仿真上跑十几分钟很正常，阈值太紧会误杀好测试，回归里一堆假红比挂死还烦人。
+
+## 35.4 全局兜底：+UVM\_TIMEOUT，一行命令不改代码
+
+局部 watchdog 管得住"你知道会启动哪些 sequence"的场景。但回归里总有你想不到的路径：某个 VIP 内部卡死、某条异常流程走进了没人测过的分支。这时候需要第二层：UVM自带的全局超时。
+
+UVM 在 uvm\_root 里内置了一个全局 watchdog，默认 9200 秒（对，就是 UVM\_DEFAULT\_TIMEOUT，两个半小时还多）。两个用法：
+
+```
+function void base_test::start_of_simulation_phase(uvm_phase phase);
+  // 全局兜底：整个仿真最长跑 10ms，超了就 UVM_FATAL  // 第二个参数 1 表示可被命令行 +UVM_TIMEOUT 覆盖  uvm_root::get().set_timeout(10ms, 1);endfunction
+```
+
+```
+./simv +UVM_TIMEOUT=5ms,YES
+```
+
+推荐姿势：代码里给默认值，命令行可以覆盖。门级仿真时间尺度比 RTL 大几个数量级，回归脚本里给门级 run 单独加个 +UVM\_TIMEOUT 就行，不用改 testbench。
+
+它的定位是兜底，不是主力：阈值只能设得比"最长的正常测试"还长，粒度粗，抓不到"跑了 10 分钟但其实第 2 分钟就死了"的僵尸仿真。那是下一板斧的活。
+
+## 35.5 uvm\_heartbeat：不看总时长，看"还有没有心跳"
+
+全局 timeout 有个哲学缺陷：它判断的是"跑了多久"，不是"死了没有"。一个仿真可能 90% 时间都在空转——只要没超时，它就继续占着机器装活。
+
+uvm\_heartbeat 换了个思路：定期查房，看关键组件还喘不喘气。用法三步：
+
+```
+class base_test extends uvm_test;
+  uvm_heartbeat hb;  uvm_event hb_event = new("hb_event");  function void build_phase(uvm_phase phase);    // 1. 建监护仪，绑到顶层 objection 上    hb = new("hb", this, uvm_test_top);    // 2. 监护模式：ANY_ACTIVE（任何一个组件有活动就算活着）    //    还有 ONE_ACTIVE / ALL_ACTIVE 两档可选    hb.set_mode(UVM_ANY_ACTIVE);    // 3. 接线：hb_event 被 trigger 一次，就算一次心跳    uvm_component comps[$];    comps.push_back(env.apb_agt.mon);    comps.push_back(env.axi_agt.drv);    hb.set_heartbeat(hb_event, comps);  endfunctionendclass// 被监护的组件里，定期 trigger 一下就算"我还活着"function void apb_monitor::write(uvm_transaction tr);  hb_event.trigger();   // 每收到一笔 transaction 就打一次 call  ...endfunction
+```
+
+工作机制：heartbeat 内部起个定时器，每个周期检查一遍注册的组件有没有通过 uvm\_event 报过活动；一个周期全体静默，就发 UVM\_FATAL（级别可调）。
+
+它比全局 timeout 强在哪？它抓的是"死锁"而不是"超期"。DUT 挂了、driver 停了、monitor 哑了——一分钟之内就能判死刑，不用等那个按最长测试算出来的宽松阈值。回归机上，早十分钟杀掉一个死仿真，就多救回十分钟的 license。
+
+代价是要接线：每个想被监护的组件都得记得 trigger 事件。实用建议：挂 monitor 的 analysis 路径上最自然——monitor 本来就盯着总线，总线有动静它就有动静；总线没动静，往往就是真出事了。
+
+![](UVM_AI_assets/image-0218.jpg)
+
+三板斧：局部盯 sequence，全局兜底，心跳抓死锁
+
+## 35.6 真挂了怎么办：OBJECTION\_TRACE 找出来是谁没放手
+
+timeout 机制负责"让仿真死掉"，接下来你还得知道"是谁害死的"。UVM 留了个后门：
+
+```
+# 追踪每一次 objection 的 raise/drop，谁举了没放一目了然
+./simv +UVM_OBJECTION_TRACE# 更细：连 phase 的跳转也打出来./simv +UVM_PHASE_TRACE# 全局 timeout 触发时的现场UVM_FATAL @ 5000000: reporter [PH_TIMEOUT]  Phase timeout of 5000000 hit, phase 'run' ready to end = 0
+```
+
+OBJECTION\_TRACE 的输出里，按时间从后往前翻，找到最后一个只有 raise 没有对应 drop 的组件路径，基本就是肇事者。顺藤摸瓜去看它的 sequence 卡在哪个等待上：是 get\_response() 没等到、grab() 没释放，还是 scoreboard 的 blocking get() 空了。
+
+## 35.7 翻车现场速查表
+
+| 症状 | 病根 | 怎么破 |
+| --- | --- | --- |
+| 仿真永不结束，CPU 100% | objection 举了没 drop，phase 无限等 | +UVM\_OBJECTION\_TRACE 找没配对的 raise |
+| watchdog 一上，正常测试也被杀 | timeout 阈值拍脑袋，小于最长正常耗时 | 取最长正常耗时 × 2~5 倍，门级仿真另设 |
+| disable fork 后别的线程也死了 | 没套保护性 fork，杀掉了兄弟线程 | 外面再包一层 fork begin...end join |
+| +UVM\_TIMEOUT 加了没生效 | 代码里 set\_timeout 第二参数为 0，锁死不可覆盖 | 第二参数传 1，允许命令行覆盖 |
+| heartbeat 一上来就误报 | 模式设成 ALL\_ACTIVE，某个慢组件没来得及报 | 先用 UVM\_ANY\_ACTIVE，慢组件拉长心跳周期 |
+| fatal 打了，回归脚本却报 PASS | 脚本只看日志有没有 UVM\_ERROR，不看 exit code | 回归脚本同时检查 exit code 和 UVM\_FATAL 计数 |
+
+## 35.8 写在最后
+
+一句话总结：挂死不可怕，可怕的是挂死了还一直跑。局部 watchdog 盯住单条 sequence，+UVM\_TIMEOUT 全局兜底，uvm\_heartbeat 抓死锁——三层防护叠上，回归机夜里跑的每一秒才都花在正经事上。
+
+你环境里的 timeout 是怎么做的？
+
+---
+
+参考：
+
+[1] UVM End of Test Mechanisms - VLSI Trainers
+
+[2] Testbench Timeout - Verification Academy Forums
+
+[3] Watchdog Timer - Verification Academy Forums
+
+[4] Heart Beat Monitor - Verification Academy Forums
+
+[5] UVM Heartbeat - VLSI Verification
+
+---
+
+# 36. 聊聊 uvm_callback：VIP 不让你改源码？给它打个补丁就行
+
+> 来源：https://mp.weixin.qq.com/s/yVSMsJgaMwNpzlPReOSu7g
+> 作者：芯中的视界
+> update 2026/11/29 10 : 50
+> **已截图**
+
+![](UVM_AI_assets/image-0219.jpg)
+
+uvm\_callback，给 VIP 打补丁
+
+> VIP 的行为不符合你的预期，又改不了它的源码——这是每个用商业 VIP 的验证工程师都会撞上的墙。uvm\_callback 就是翻过去的那架梯子：不改它一行代码，运行时在它预留的钩子上挂一段你自己的逻辑，error injection、覆盖率拓展，都靠这一手。
+
+## 36.1 写在最前
+
+场景应该不陌生：买回来或复用的 VIP，driver 驱动得好好的，但你就是想让某一个包的 CRC 错一次，看 DUT 的错误处理走没走对。直接改 VIP 源码？不可能——商业 VIP 加密、第三方交付、下次升级还得重新打一遍，哪条都堵死。
+
+uvm\_callback 就是给这个局面准备的：VIP 作者在关键位置留一个「钩子」，你在运行时把自己的代码挂上去，它执行到钩子时就会回头调你这一段。源码一行没改，行为被你在运行中改了。
+
+这篇讲四件事：
+
+1、callback 机制到底怎么转起来？
+
+2、怎么往组件上挂和摘？
+
+3、error injection 怎么用它落地？
+
+4、覆盖率怎么靠它补边角？
+
+## 36.2 callback 是怎么转起来的
+
+先别急着抄代码，把机制想明白。
+
+callback 本质上是 VIP 作者和 VIP 使用者之间的一个约定：我在这些点留空钩子，你想插手就在这些点塞代码。这个约定拆成 4 个零件，缺一个都转不起来。
+
+![](UVM_AI_assets/image-0220.jpg)
+
+driver 留了 hook，运行时挂上你的 callback 类，源码一行没改
+
+第一个零件是callback基类。它 extends uvm\_callback，里面定义一堆 virtual 的空方法——每个方法就是一个将来可能被调用的钩子。方法是空的、是 virtual 的，意思很明白：默认什么都不干，等着你来 override。
+
+```
+class spi_driver_cbs extends uvm_callback;
+  `uvm_object_utils(spi_driver_cbs)  function new(string name = "spi_driver_cbs");    super.new(name);  endfunction  // 空钩子：默认什么都不做，等子类 override  virtual task pre_drive(spi_transaction tr);  endtask  virtual function void post_drive(spi_transaction tr);  endfunctionendclass
+```
+
+第二个零件是`uvm\_register\_cb。VIP 的组件（比如 driver）在类里用这组宏把自己和上面那类 callback 登记到一起，相当于告诉 UVM：「我这个组件接受 spi\_driver\_cbs 这类补丁」。没有这句登记，后面挂载就是白费。
+
+第三个零件是`uvm\_do\_callbacks。VIP 作者在它认为你可能想插手的地方，写上这组宏。driver 每跑到这一行，就会把所有挂在它身上的 callback 挨个调一遍对应的方法。这就是钩子的「触发点」——VIP 作者把钩子打在 drive 之前，你就能在包上总线前动手脚。
+
+第四个零件是 uvm\_callbacks#(T,CB)::add / delete 。轮到你这个 test 出场：在 build\_phase 或 run 开始时，用 add 把你写好的 callback 实例挂到某个具体的 driver 上；不需要了就 delete 摘掉。挂载是运行时的、按实例的——这是它最值钱的地方，后面详说。
+
+```
+// VIP 侧：driver 里登记 + 留钩子
+class spi_driver extends uvm_driver #(spi_transaction);  `uvm_component_utils(spi_driver)  `uvm_register_cb(spi_driver, spi_driver_cbs)   // 零件二：登记  task run_phase(uvm_phase phase);    spi_transaction tr;    forever begin      seq_item_port.get_next_item(tr);      `uvm_do_callbacks(spi_driver, spi_driver_cbs, pre_drive(tr))  // 零件三：触发钩子      drive_transaction(tr);      seq_item_port.item_done();    end  endtaskendclass
+
+// test 侧：挂上你的 callbackclass error_test extends uvm_test;  function void build_phase(uvm_phase phase);    super.build_phase(phase);    // 零件四：往这个 driver 实例上挂一个我的 callback    uvm_callbacks #(spi_driver, spi_driver_cbs)::add(        env.agent.driver, my_cb);  endfunctionendclass
+```
+
+这四个零件里，前三个是 VIP 作者预埋的，最后一个是你的。所以用不用得上callback，前提是 VIP 作者确实留了钩子。商业 VIP 一般会留——这是它卖给你「可定制」的卖点之一；要是你用的 VIP 一个钩子都没留，那 callback 这条路对它就是关着的，得另想办法。
+
+## 36.3 挂载和摘除：补丁按实例贴，也按实例撕
+
+callback 和 factory override 最大的区别，在于作用的粒度。factory 的override是「换类型」，一换全环境同类型组件都换，是编译期的、全局的。callback 的 add 是「贴补丁」，贴在某个具体实例上，运行时才生效。
+
+看 add 的第一个参数就懂了——它接受一个具体组件的句柄。你可以只往 env.agent0.driver 上贴，env.agent1.driver 干干净净不受影响。同一个 VIP 类型，两个实例，一个注错一个正常，互不干扰。这种「只对这个 driver 生效」的精度，是 override 给不了的。
+
+还有 delete。补丁不是贴上去就撕不下来的胶布，它是磁吸的。你可以在跑到一半时 delete 摘掉，再换个 callback add 上去，同一个仿真里切换行为。比如前 1000 个包正常跑，第 1001 个包挂上 error injection 打一针，打完摘掉恢复正常——这种「打到一半变行为」的花活，靠 add/delete 的运行时切换就能做
+
+```
+task run_phase(uvm_phase phase);
+  phase.raise_objection(this);  // 先跑一段正常流量  repeat (1000) send_normal_traffic();  // 中途挂上 error injection，只贴 agent0 的 driver  uvm_callbacks #(spi_driver, spi_driver_cbs)::add(      env.agent0.driver, err_cb);  send_one_packet();          // 这个包被打针  // 打完摘掉，恢复干净  uvm_callbacks #(spi_driver, spi_driver_cbs)::delete(      env.agent0.driver, err_cb);  repeat (1000) send_normal_traffic();  // 后面又正常了  phase.drop_objection(this);endtask
+```
+
+一句话记这个区别：override 是出厂就换了个零件，callback是运行时往现有零件上贴了张便签。便签想贴哪张贴哪张，想撕就撕，VIP 本体纹丝不动。
+
+## 36.4 error injection：callback 最经典的主场
+
+讲清楚了机制，来看它最值钱的用途。验证一个 DUT 的错误处理逻辑，最大的难题从来不是「正常流量对不对」——那是 scoreboard 的活——而是「错误来了 DUT 接不接得住」。错误不会自己从天上掉下来，得有人往包里注入。VIP 按协议规规矩矩发包，从不犯错；让包出错，就得靠 callback 在钩子点改包。
+
+![](UVM_AI_assets/image-0221.jpg)
+
+正常流量里翻转 1 个 bit，只有这个 test 看见错误
+
+套路是固定的：写一个 callback 子类，override 那个会在驱动前被调用的钩子，在方法体里对传进来的 transaction 动手——翻转一个 bit、改坏 CRC、塞进非法字段。因为钩子打在 pre\_drive，你改完的包接着就被 driver 驱上总线，DUT 收到的就是一个带错的包。
+
+```
+class spi_error_cb extends spi_driver_cbs;
+  `uvm_object_utils(spi_error_cb)  int error_count = 0;  function new(string name = "spi_error_cb");    super.new(name);  endfunction  // override 那个空钩子：driver 驱动前会调到这里  virtual task pre_drive(spi_transaction tr);    if (should_inject()) begin      tr.data[3] = ~tr.data[3];   // 翻转第 3 位      tr.corrupt_crc = 1;          // 顺便把 CRC 标坏      error_count++;      `uvm_info("ERR_INJ", $sformatf(        "injected bit-flip, count=%0d", error_count), UVM_MEDIUM)    end  endtask  function bit should_inject();    return ($urandom_range(0,99) < 5);  // 5% 概率注错  endfunctionendclass
+```
+
+注意整个链条里你碰了什么、没碰什么：你写了 spi\_error\_cb，override 了钩子方法；你在 test 里 add 挂载。VIP 的 driver源码、spi\_driver\_cbs 基类，一个字节都没改。这就是「打补丁」三个字的分量——补丁是外挂的，原系统完好。
+
+真实项目里这套比上面的玩具更讲究。DVCon 上有篇论文专门讲子系统级 UVM 平台怎么做 error injection：他们把注错策略封装成一个独立对象，callback 只是个壳，真正决定「这次注不注、注哪种错」的逻辑收在那个策略对象里，callback 运行时把这个对象读进来[3]。这样做的好处是注错策略能集中管理、跨 test 复用，而不是散在一堆 callback 里各写各的。商业 VIP 也顺着这个思路给钩子，比如 Synopsys 的 PCIe VIP 就有专门的 exception list 机制让你挂 callback 注入协议错误。思路都一样：钩子是 VIP 留的门，error injection 是你从门里递进去的那张纸条。
+
+## 36.5 覆盖率拓展：不改 VIP，也能补它的边角
+
+callback 的另一只手是覆盖率。VIP 自带的 covergroup 是按协议通用情况打的，但你的 DUT 总有自己的边角场景——某个特定寄存器配置下的时序、某种异常恢复路径——VIP 作者不知道你的 DUT 长这样，自然不会替你打这些点。
+
+![](UVM_AI_assets/image-0222.jpg)
+
+在钩子里补打 VIP 没覆盖的边角 bin，不用改 VIP
+
+没有 callback，你想补这些覆盖点就得改 VIP 的 monitor 或 driver 加 covergroup，又回到改源码那条死路。有了 callback，思路就顺了：在钩子里拿到 transaction，往你自己的 covergroup 里 sample。钩子在驱动完成或监测到包时触发，正好是你想采样协议行为的时机。
+
+```
+class spi_cov_cb extends spi_driver_cbs;
+  `uvm_object_utils(spi_cov_cb)  // 我自己的 covergroup：专打 VIP 没覆盖的边角  covergroup corner_cg;    cp_mode:    coverpoint cur_tr.mode {      bins cpha1_cpol1 = {2'b11};   // 我的 DUT 独有的模式组合    }    cp_back2back: coverpoint cur_tr.gap {      bins zero_gap = {0};          // 背靠背无间隔，VIP 没打这个    }    cross cp_mode, cp_back2back;  endgroup  spi_transaction cur_tr;  function new(string name = "spi_cov_cb");    super.new(name);    corner_cg = new();  endfunction  virtual function void post_drive(spi_transaction tr);    cur_tr = tr;    corner_cg.sample();   // 钩子里采样，VIP 一行没改  endfunctionendclass
+```
+
+这样一来，VIP 自带的覆盖率照收，你的边角 bin 靠 callback 补上，两份合在一起才是完整的覆盖闭环。关键是全程没动 VIP——它哪天升级了，你的 callback 和 covergroup 原样保留，重新挂上就能用。这种「我的东西和 VIP 解耦」的隔离性，正是 callback 比「改源码」高出一头的地方。
+
+## 36.6 callback 翻车现场速查
+
+机制不复杂，但坑都藏在「以为会调、其实没调」里。callback 出问题最常见的症状不是报错，而是你的钩子安安静静地一次都没被调到——仿真跑完一片绿，你以为注错生效了，其实 callback 压根没挂上。下面这张表收了几个高频翻车点。
+
+| 症状 | 病根 | 怎么破 |
+| --- | --- | --- |
+| 钩子一次没被调 | VIP 没写 `uvm\_register\_cb 登记 | 查 VIP 源码有没有这句；没有就是没留门，换路子 |
+| 钩子没被调 | add 挂错了实例句柄 | 打印句柄确认挂的是跑流量的那个 driver |
+| 钩子没被调 | callback 基类和 VIP 注册的不是一类 | add 的 CB 类型必须和 `uvm\_register\_cb 里那对得上 |
+| 注错没生效 | 在 hook 里改了 tr 的副本 | 确认钩子传的是引用，直接改传进来的那个 tr |
+| 仿真变慢 | 挂了一长串 callback，每个包都全调一遍 | 精简挂载数量，不用的及时 delete |
+| 行为串台 | 上一个 test 的 callback 没 delete 干净 | test 收尾把挂的都摘掉，别留给下一个 test |
+
+这里最阴的是前三个——它们都不报错，只是钩子不触发。排查套路也固定：先在钩子方法里加一句 `uvm\_info 打印，跑一次看它出没出来。没出来，就往上查是登记没做、还是挂载句柄不对、还是类型没对上。别在没确认「钩子确实被调了」之前，去怀疑你 override 的逻辑写得对不对——方向反了。
+
+## 36.7 写在最后
+
+uvm\_callback 讲到底就一句话：VIP 作者留门，你递纸条。它解决的是一个非常具体的痛点——东西不让你改，但行为你又想插手。
+
+机制上四个零件：基类留空钩子、组件 `uvm\_register\_cb 登记、hook 点 `uvm\_do\_callbacks 触发、test 用 add/delete 挂载摘除。
+
+用途上两只手：error injection 往包里注错，覆盖率拓展补 VIP 没打的边角。两张牌都不碰 VIP 源码，这就是它比 override 和改源码都高级的地方——解耦，升级无忧。
+
+前提是那扇门真的存在：用之前先翻一眼你的 VIP 有没有留钩子、留了哪几个。留了，callback 就是手术刀；一个都没留，趁早想别的办法，别在不存在的门上贴便签。
+
+参考：
+
+[1] The Art of Verification：How UVM Callback Works（spi\_driver bit-flip 完整示例）https://theartofverification.com/how-uvm-callback-works/
+
+[2] VLSI Mentor：UVM Callbacks（APB driver 四步法与 error\_inject/delay 示例）https://vlsimentor.com/uvm/callbacks
+
+[3] DVCon Proceedings：Error Injection in a Subsystem-level Constrained Random UVM Testbench（EIS 策略对象 + 真实 VIP callback 案例）https://dvcon-proceedings.org/wp-content/uploads/error-injection-in-a-subsystem-level-constrained-random-uvm-testbench.pdf
+
+---
+
+# 37. 信号一变就喊你：UVM 的 Polling API，把傻等轮询变成它来叫你（上）
+
+> 来源：https://mp.weixin.qq.com/s/yf462WKHCJ290uZo-AwF2A
+> 作者：芯中的视界
+> update 2026/11/29 11 : 52
+> **已截图**
+
+![](UVM_AI_assets/image-0223.jpg)
+
+UVM 进阶 · Polling API 篇
+
+> 上一篇插播了 force 在波形上的现形记。这一篇继续插播一个新东西：UVM 主线里新加的 Polling API。以前想在 testbench 里等 DUT 内部一个信号跳变，要么用 virtual interface 把层次绑死，要么拿 uvm\_hdl\_read 自己写 forever 循环傻等——现在，一个字符串加一个 task 就够了。
+
+## 37.1 写在最前：示例已经在赶工——下一篇
+
+先看一个每天都在发生的场景：验证 SoC 的中断链路，激励打进去之后，必须等 DUT 内部的 interrupt\_status 寄存器拉高，才能注入下一笔激励。问题在于，这个寄存器埋在 DUT 内部，testbench 手里往往只有 spec 上的一个名字。
+
+老办法无非两条路：
+
+1、要么拉一根 virtual interface 把信号牵出来，用 @(posedge intr) 等边沿；
+
+2、要么用 uvm\_hdl\_read 配一个 forever 循环，隔一阵读一次、比对、再等。
+
+两条路都能走通，但都不体面——一个绑死层次，一个白烧仿真时间。
+
+这篇就讲三件事：Polling API 长什么样、三种用法怎么挑、两条后台怎么选。顺带说清楚它现在处于什么状态、上生产前要防哪些坑。
+
+## 37.2 老办法的痛：uvm\_hdl\_read 只会拍快照
+
+先给 uvm\_hdl\_read 说句公道话：作为函数它没问题——调用、返回值、不占仿真时间，字符串路径传进去，当前值带出来。但它只会「拍快照」：告诉你现在值是多少，不会告诉你它什么时候变。
+
+想等变化，只能自己造循环：
+
+// 等 interrupt\_status 拉高，老办法只能这么写
+
+uvm\_hdl\_data\_t val;
+
+forever begin
+
+uvm\_hdl\_read("top.dut.interrupt\_status", val);
+
+if (val[0]) break;
+
+#100ns;   // 间隔小了白烧仿真时间，间隔大了错过窄脉冲
+
+end
+
+这个 #100ns 就是原罪：间隔太小，几百条 case 跑下来时间全烧在无意义的读上；间隔太大，一个只持续几十 ns 的脉冲直接从眼皮底下溜走。轮询间隔永远是个两难，而且这个两难没有解——它就是轮询这个动作本身的属性。
+
+virtual interface 那条路也有自己的账：层次在编译期绑死，RTL 一重构就得回来改 testbench；信号必须从 RTL 里正式牵出来，跨平台复用的时候又得重牵一遍。
+
+![](UVM_AI_assets/image-0224.jpg)
+
+说到底，缺的是一个能「盯着」DUT 内部信号、变了主动来叫你的机制。Polling API 补的就是这块。
+
+## 37.3 一行代码，把「等」交给仿真器
+
+直接看接口，来自 Accellera uvm-core 的官方示例：
+
+// 一行创建 poll 实例，hierarchy 当参数传进去
+
+uvm\_hdl\_polling my\_poll;
+
+my\_poll = uvm\_get\_poll("top.dut.interrupt\_status");
+
+// 等待信号变化
+
+uvm\_poll\_status\_e status;
+
+uvm\_poll\_data\_t val;
+
+my\_poll.uvm\_wait\_for\_hdl\_change(status, val);
+
+三个关键变化，一个一个说。
+
+第一，hierarchy 变成了参数。uvm\_get\_poll 是个工厂函数：传一个字符串路径进去，拿回一个盯这个信号的 polling 实例。不用绑 interface，不用改 RTL，平台换一层层次，改的只是那个字符串。
+
+相关链接：https://deepwiki.com/accellera-official/uvm-core/8.1-experimental-polling-api
+
+第二，「等」变成了一个挂起的 task。uvm\_wait\_for\_hdl\_change 调下去，进程挂起，什么都不干；信号一变，task 返回，status 和 val 里带回来结果。从「我隔一会儿去看一眼」变成「它变了来叫我」——事件驱动替掉了轮询，#100ns那个两难直接消失。
+
+第三，结果有了统一的类型。status 是 uvm\_poll\_status\_e（UVM\_POLL\_OK / UVM\_POLL\_NOT\_OK），值是 uvm\_poll\_data\_t，读写这两样从此有了标准口径。
+
+![](UVM_AI_assets/image-0225.jpg)
+
+一件事必须先说清楚：这套API目前是实验性的。要用它，编译时必须先定义 UVM\_ENABLE\_EXPERIMENTAL\_POLLING\_API 这个开关，不定义整个特性都是关着的；官方也明说接口以后可能不带 deprecation 警告就改变。尝鲜可以，深绑之前先想清楚。
+
+## 37.4 三种用法，各管一个场景
+
+![](UVM_AI_assets/image-0226.jpg)
+
+接口拿在手里，怎么用到 testbench 里？官方给了三种姿势。
+
+用法一：task 式，等变化再往下走（强烈推荐）。在组件里声明实例、build\_phase 里 create、register\_hdl\_path 登记路径，然后 fork 一个进程专门等：
+
+uvm\_hdl\_polling poll1;
+
+// build\_phase 里：
+
+poll1 = uvm\_hdl\_polling::type\_id::create("poll1");
+
+poll1.register\_hdl\_path("top.dut.interrupt\_status");
+
+// run\_phase 里 fork 出去等：
+
+uvm\_poll\_status\_e status;
+
+uvm\_poll\_data\_t val;
+
+poll1.wait\_for\_change(status, val);   // 挂起，信号变了才返回
+
+适合 sequence 里「等条件成立再注入下一笔」这类同步点：等特定值就在外面套个循环，比对 val、不满足就接着等。
+
+用法二：callback式，变了自动喊我。不想占一个进程？继承 uvm\_hdl\_polling\_cbs，把要做的事写进 do\_on\_path\_change，再挂到实例上：
+
+class intr\_callback extends uvm\_hdl\_polling\_cbs;
+
+virtual function void do\_on\_path\_change(string hdl\_path,
+
+uvm\_poll\_data\_t val,
+
+int size);
+
+`uvm\_info("POLL", $sformatf("%s -> 0x%0h", hdl\_path, val), UVM\_LOW)
+
+// 记一笔 log、更新参考模型、采覆盖率，都写在这里
+
+endfunction
+
+endclass
+
+uvm\_callbacks #(uvm\_hdl\_polling, intr\_callback)::add(poll1, cb);
+
+信号每跳一次，回调自动触发一次。适合「变了就顺手干点事」的场景，比如记 transaction、更新覆盖率。
+
+用法三：极简工厂，一行拿实例。就是开头那两行：uvm\_get\_poll 直接传路径拿实例。如果自己扩展了 watcher 类，用 uvm\_set\_poll 注册成一个 key，之后在任何地方按名字取回[[1]]：
+
+class my\_signal\_watcher extends uvm\_hdl\_polling;
+
+// 按需扩展
+
+endclass
+
+my\_signal\_watcher my\_sigwa;
+
+my\_sigwa = my\_signal\_watcher::type\_id::create("my\_sigwa");
+
+void'(uvm\_set\_poll(my\_sigwa, "intr\_watcher"));   // 注册成 key
+
+// 之后任何地方：uvm\_get\_poll("intr\_watcher") 取回
+
+官方点名的典型用例有三个：等寄存器/字段值变化、轮询到特定值再走，以及盯 volatile 字段——就是那种硬件自己会改、RAL 镜像总对不上的寄存器字段。第三个用例，后面讲 RAL 的时候还会再遇到它。
+
+## 37.5 两条后台：VPI 图省事，Backdoor 图性能
+
+![](UVM_AI_assets/image-0227.jpg)
+
+接口说完了，往深一层问：谁在「盯着」那个信号？Polling API 的答案是两条后台，二选一，也能混着用。
+
+VPI 后端：开箱即用。不用写一行额外代码，但要过三道门槛：编译时定义 UVM\_POLLING\_API\_SV、把配套的 VPI C 文件编进来、仿真命令加上信号访问 flag（典型如 +acc+rw）。机制上，VPI 的 value change callback 盯着目标信号，一跳变就翻转 uvm\_hdl\_polling\_pkg 里的一个 notifier bit，把等待的 task 叫醒。
+
+自定义 Backdoor：性能拉满。继承 uvm\_polling\_backdoor，自己实现四个虚方法，然后挂到实例上：
+
+class fast\_backdoor extends uvm\_polling\_backdoor;
+
+// 等信号变化并返回新值（自己定义等待机制，比如 clocking block）
+
+virtual task poll\_bkdr\_wait\_for\_hdl\_change(ref uvm\_poll\_status\_e status,
+
+ref uvm\_poll\_data\_t val);
+
+endtask
+
+virtual function void hdl\_read(ref uvm\_poll\_status\_e status,
+
+ref uvm\_poll\_data\_t val);  // 读当前值
+
+virtual function int  get\_signal\_size();                   // 返回位宽
+
+virtual function bit  create\_backdoor\_probe(int key, string fullname,
+
+bit enable = 1);  // 建立访问通道
+
+endclass
+
+poll1.set\_backdoor(bkdr);   // 或者 $cast(poll1.\_bkdr, bkdr) 直接赋成员
+
+纯 SystemVerilog 实现，不过 VPI 那一层，适合盯的信号多、性能敏感的场合。代价是自己要写访问机制，四个虚方法一个都不能少。
+
+两条路怎么选，官方给了很直白的对比：
+
+| 维度 | VPI 后端 | 自定义 Backdoor |
+| --- | --- | --- |
+| 信号访问 | VPI 函数调用 | 直接 SystemVerilog 访问 |
+| 触发开销 | VPI 回调分发 | 原生 SV 事件 |
+| 内存 | 中等（VPI 结构） | 更省（自己控制） |
+| 延迟 | 更高（过一层 VPI） | 更低 |
+| 适合 | 少量信号、图省事 | 信号多、性能敏感 |
+
+混用没问题——同一个环境里 poll1 走 VPI、poll2 走 backdoor 都行。但有一条铁律：只要有一个实例走 VPI，整个仿真就必须开 VPI 访问 flag[[1]]。
+
+## 37.6 Polling API 翻车现场速查
+
+把上手之后最容易撞见的坑收成一张表，照着对号入座：
+
+| 症状 | 根因 | 爬法 |
+| --- | --- | --- |
+| 编译报 uvm\_hdl\_polling / uvm\_get\_poll 不存在 | 没定义 UVM\_ENABLE\_EXPERIMENTAL\_POLLING\_API，整个特性是关着的 | 编译命令加上这个 define |
+| 编译过了，wait\_for\_change 永远不返回 | 走 VPI 后端但没加仿真器信号访问 flag（如 +acc+rw），value change callback 根本没生效 | 补上 VPI 访问 flag，重新编译仿真 |
+| 混用后台，backdoor 实例不动 | 四个虚方法没写全，或 set\_backdoor 忘了挂 | 逐个核对四个虚方法与挂载语句 |
+| 路径写错了，编译照样过，运行时没反应 | 字符串路径没有编译期检查，错了只能运行时暴露 | 仿真开头先用 uvm\_hdl\_read 探一遍所有路径，尽早暴露写错的名字 |
+| save/restore 之后 polling 行为诡异 | VPI 后端的状态不一定随快照保存/恢复 | 查所用仿真器对 save/restore 与 VPI 的兼容说明，关键路径换自定义 backdoor |
+
+最后再泼一盆冷水：它是实验性 API，官方明说「可能不经 deprecation 警告就变」，设计上留了反馈通道，就是准备根据使用反馈再改的。所以别急着把它焊死在基础设施层——先在少数几个 testbench 上试点，接口稳了再铺开。
+
+## 37.7 写在最后
+
+总结这一篇的三个关键变化：从函数变成对象——每个被盯的信号有自己的 polling 实例，状态和行为都挂在对象上；从拍快照变成等事件——forever 循环变成一个挂起的 task，轮询间隔的两难整个消失；从编译期绑定变成字符串路径——hierarchy 当参数传，换平台、改层次，动的只是一个字符串。
+
+也别神化它。它是实验性 API，flag 和接口都可能再变，在生产回归testbench 盯 DUT 内部信号这件事，二十年来一直是各显神通的自留地，现在终于有了官方的标准姿势（下一篇会写一个示例供大家参考）。
+
+最新版 EDA 工具（VCS、Xcelium、Questa 等）都已经支持 UVM 2.0 的新特性。
+
+官方下载地址：https://ieeexplore.ieee.org/document/9195920

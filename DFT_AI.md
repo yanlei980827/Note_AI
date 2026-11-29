@@ -12,6 +12,7 @@
 　　[1.7 覆盖率与缺陷逃逸：Williams-Brown 模型](#17-覆盖率与缺陷逃逸williams-brown-模型)  
 　　[1.8 下篇内容](#18-下篇内容)  
 　　[1.9 参考资料](#19-参考资料)  
+[2. Memory Repair到底怎么修？BIST、BIRA、BISR、eFuse是一条链上的吗？](#2-memory-repair到底怎么修bistbirabisrefuse是一条链上的吗)  
 
 <!-- toc-end -->
 
@@ -192,3 +193,46 @@ DL = 1 − Y^(1−T)
 - `TestMAX_ATPG_Diagnosis_User_Guide_T-2022.03-SP3.pdf`
 - `TetraMAX_ATPG_User_Guide.pdf`
 - `Tessent_Scan_and_ATPG_Users_Manual.pdf`
+
+---
+
+# 2. Memory Repair到底怎么修？BIST、BIRA、BISR、eFuse是一条链上的吗？
+
+> 来源：https://mp.weixin.qq.com/s/BmTPJrlLM8FHK0jGxsGpdQ
+> 作者：景老师
+> update 2026/11/29 10 : 33
+
+
+2026年9月 · 景芯DFT答疑精选
+
+有同学问我：景芯老师，我们项目28nm流片回来，ATE测试发现SRAM良率只有三成，DFT同事说加几行冗余列就能救回来。这听起来像给轮胎打补丁——到底怎么个修法？BIST测完故障，BIRA算方案，BISR执行修复，eFuse存数据，这四个东西是一条流水线吗？
+
+我打个比方你就懂了。Memory Repair的本质是**用面积换良率**。芯片里Memory面积占比常常超过一半，工艺越先进，存储单元越容易出毛病。直接扔掉有缺陷的die太浪费，所以在设计阶段就给Memory预留了**备用行（Spare Row）和备用列（Spare Column）**，就像汽车后备箱里放的备胎。
+
+那四个模块确实是串在一根绳上的，但分工很细：
+
+1. MBIST —— 找毛病
+
+   用March算法跑一遍Memory，把stuck-at、transition、coupling这些故障类型全筛出来，定位到具体地址。
+
+2. BIRA —— 算方案
+
+   Built-In Redundancy Analysis，内置冗余分析。它拿到故障地图后，要解一个组合优化题：给定2个备用行、4个备用列，怎么分配才能盖住所有故障点？算法通常是Must-Repair + Repair-Most的两阶段策略，算出一个**Repair Signature（修复签名）**。
+
+3. BISR —— 执行修
+
+   Built-In Self Repair，把BIRA算出的修复签名，通过扫描链加载到每个Memory对应的Repair Register里，控制MUX把故障地址重映射到备用单元。
+
+4. eFuse —— 存档案
+
+   修复签名烧进eFuse（电子熔丝），掉电不丢。芯片每次上电，BISR Controller自动从eFuse读出修复信息，解压后加载到BISR Chain，Memory就能正常用了。eFuse编程需要高压脉冲，ATE测试时一次性烧好。
+
+   这里有个细节很多同学搞混：**Hard Repair和Soft Repair的区别**。Hard Repair就是上面说的eFuse方案，出厂测完烧一次，终身有效。Soft Repair是每次上电重新跑BIST+BIRA，动态算修复方案——适合车规芯片应对老化新故障，但会增加启动时间。高端芯片通常是两者混用，出厂故障用eFuse锁死，新增故障用Soft Repair兜底。
+
+   还有一个实战坑点：Column Repair不是简单替换某一列，而是**整体右移**。假设Bit6的c0列坏了，数据会整体往右推，Bit6\_c0的数据进c1，c1进c2，最后冗余列接棒。这需要设置一个失效标志位寄存器，告诉MUX从哪一列开始切。行修复也是类似的地址重映射思路，只是控制逻辑更简单。
+
+   所以回到开头的问题——加几行冗余列能不能救回三成良率？答案是**能，而且这是行业标配**。TSMC 7nm工艺下，加一列冗余大约多占3%面积，但良率能提升15%以上。这笔账，芯片公司都会算。
+
+   ![](DFT_AI_assets/image-0009.jpg)
+
+   ![](DFT_AI_assets/image-0010.jpg)
