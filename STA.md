@@ -2,36 +2,83 @@
 
 # 目录
 
-[1. STA中 timing path、startpoint/endpoint、path group是什么](#1-sta中-timing-pathstartpointendpointpath-group是什么)  
-　　[1.1 Timing path：从一条边，到一个"段"](#11-timing-path从一条边到一个段)  
-　　[1.2 Startpoint 和 endpoint 到底长什么样](#12-startpoint-和-endpoint-到底长什么样)  
-　　[1.3 Path group：按捕获时钟给路径分桶](#13-path-group按捕获时钟给路径分桶)  
-　　[1.4 实战里的几个判断要点](#14-实战里的几个判断要点)  
-[2. STA分析中的timing borrow](#2-sta分析中的timing-borrow)  
-　　[2.1 锁存器为什么能“借”出时间](#21-锁存器为什么能借出时间)  
-　　[2.2 STA 里 borrow 是怎么算出来的](#22-sta-里-borrow-是怎么算出来的)  
-　　[2.3 Borrow 不是万能药：hold、skew 与占空比的代价](#23-borrow-不是万能药holdskew-与占空比的代价)  
-　　[2.4 工程实践：什么时候借、借多少](#24-工程实践什么时候借借多少)  
-[3. 建立/保持时间到底怎么来的？从触发器内部结构讲透](#3-建立保持时间到底怎么来的从触发器内部结构讲透)  
-[4. Setup 和 hold，看的不是同一个沿](#4-setup-和-hold看的不是同一个沿)  
+[1. 专栏汇总](#1-专栏汇总)  
+　　[1.1 STA](#11-sta)  
+[2. STA中 timing path、startpoint/endpoint、path group是什么](#2-sta中-timing-pathstartpointendpointpath-group是什么)  
+　　[2.1 Timing path：从一条边，到一个"段"](#21-timing-path从一条边到一个段)  
+　　[2.2 Startpoint 和 endpoint 到底长什么样](#22-startpoint-和-endpoint-到底长什么样)  
+　　[2.3 Path group：按捕获时钟给路径分桶](#23-path-group按捕获时钟给路径分桶)  
+　　[2.4 实战里的几个判断要点](#24-实战里的几个判断要点)  
+[3. STA分析中的timing borrow](#3-sta分析中的timing-borrow)  
+　　[3.1 锁存器为什么能“借”出时间](#31-锁存器为什么能借出时间)  
+　　[3.2 STA 里 borrow 是怎么算出来的](#32-sta-里-borrow-是怎么算出来的)  
+　　[3.3 Borrow 不是万能药：hold、skew 与占空比的代价](#33-borrow-不是万能药holdskew-与占空比的代价)  
+　　[3.4 工程实践：什么时候借、借多少](#34-工程实践什么时候借借多少)  
+[4. 建立/保持时间到底怎么来的？从触发器内部结构讲透](#4-建立保持时间到底怎么来的从触发器内部结构讲透)  
+[5. Setup 和 hold，看的不是同一个沿](#5-setup-和-hold看的不是同一个沿)  
+[6. 静态时序分析（STA）·学习笔记](#6-静态时序分析sta学习笔记)  
+　　[6.1 静态时序分析概述](#61-静态时序分析概述)  
+　　　　[6.1.1 为什么需要时序验证](#611-为什么需要时序验证)  
+　　　　[6.1.2 动态仿真 vs 静态时序分析](#612-动态仿真-vs-静态时序分析)  
+　　　　[6.1.3 STA 在实现流程中的位置](#613-sta-在实现流程中的位置)  
+　　　　[6.1.4 STA 的基本流程](#614-sta-的基本流程)  
+　　[6.2 时序约束的物理根源：setup/hold 与亚稳态](#62-时序约束的物理根源setuphold-与亚稳态)  
+　　　　[6.2.1 D 触发器的内部结构](#621-d-触发器的内部结构)  
+　　　　[6.2.2 setup/hold 时间的定义](#622-setuphold-时间的定义)  
+　　　　[6.2.3 亚稳态（Metastability）](#623-亚稳态metastability)  
+　　　　[6.2.4 时钟到输出的两种延时](#624-时钟到输出的两种延时)  
+　　[6.3 时序路径的四类](#63-时序路径的四类)  
+　　　　[6.3.1 什么是时序路径](#631-什么是时序路径)  
+　　　　[6.3.2 四类时序路径](#632-四类时序路径)  
+　　　　[6.3.3 路径组（Path Group）](#633-路径组path-group)  
+　　[6.4 时钟与时钟约束](#64-时钟与时钟约束)  
+　　　　[6.4.1 create\_clock 定义时钟](#641-create_clock-定义时钟)  
+　　　　[6.4.2 时钟波形与参数](#642-时钟波形与参数)  
+　　　　[6.4.3 skew、jitter 与 uncertainty](#643-skewjitter-与-uncertainty)  
+　　　　[6.4.4 生成时钟与时钟分组](#644-生成时钟与时钟分组)  
+　　[6.5 setup/hold 检查与 slack 计算](#65-setuphold-检查与-slack-计算)  
+　　　　[6.5.1 setup 约束的推导](#651-setup-约束的推导)  
+　　　　[6.5.2 hold 约束的推导](#652-hold-约束的推导)  
+　　　　[6.5.3 arrival time 与 required time](#653-arrival-time-与-required-time)  
+　　　　[6.5.4 slack 与最小周期](#654-slack-与最小周期)  
+　　[6.6 I/O 与设计约束（SDC）](#66-io-与设计约束sdc)  
+　　　　[6.6.1 输入输出延迟](#661-输入输出延迟)  
+　　　　[6.6.2 负载与驱动](#662-负载与驱动)  
+　　　　[6.6.3 设计规则约束](#663-设计规则约束)  
+　　[6.7 时序例外](#67-时序例外)  
+　　　　[6.7.1 多周期路径（multicycle path）](#671-多周期路径multicycle-path)  
+　　　　[6.7.2 虚假路径（false path）](#672-虚假路径false-path)  
+　　　　[6.7.3 最大/最小延时约束](#673-最大最小延时约束)  
+　　[6.8 延迟计算与工艺角](#68-延迟计算与工艺角)  
+　　　　[6.8.1 单元延时与线延时](#681-单元延时与线延时)  
+　　　　[6.8.2 min/typ/max 与工艺角](#682-mintypmax-与工艺角)  
+　　　　[6.8.3 OCV 与 CRPR](#683-ocv-与-crpr)  
+　　[6.9 时序报告与违例修复](#69-时序报告与违例修复)  
+　　　　[6.9.1 report\_timing 报告解读](#691-report_timing-报告解读)  
+　　　　[6.9.2 setup 违例怎么修](#692-setup-违例怎么修)  
+　　　　[6.9.3 hold 违例怎么修](#693-hold-违例怎么修)  
+　　　　[6.9.4 时序签核 checklist](#694-时序签核-checklist)  
 
 <!-- toc-end -->
 
 ---
 
-# 专栏汇总
-## STA 
+# 1. 专栏汇总
+## 1.1 STA | IC手艺人
 > https://mp.weixin.qq.com/mp/appmsgalbum?__biz=Mzk0MTMxNzQwMg==&action=getalbum&album_id=4751959466286546949&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FGrmfn8BoJ3xFOir1khAQKQ&mid=2247483997&idx=1&nolastread=1#wechat_redirect
 
+## STA | 漫谈芯片与编程
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=Mzg4NzcyMzU2Mg==&action=getalbum&album_id=4218890434438905861&subscene=90&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMzg4NzcyMzU2Mg%3D%3D%26mid%3D2247486564%26idx%3D1%26sn%3D1fa4266b173f1e8562472d8e6530a2e3%26chksm%3Dcebb4c4d2b800d5cc1eb2abf277974382175344f9056f19cc39d29bfa72f18cda7fb1c0948ff%26xtrack%3D1%26req_id%3D1796813908070675%26scene%3D90%26subscene%3D93%26sessionid%3D1796813952%26flutter_pos%3D0%26clicktime%3D1796813953%26enterid%3D1796813953%26finder_biz_enter_id%3D4%26ranksessionid%3D1796813908%26jumppath%3D1146_1796813906594%252C1101_1796813947527%252C1001_1796813949705%252C50094_1796813952440%26jumppathdepth%3D4%26ascene%3D56%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8558358-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1796813953993%26devicetype%3Dandroid-34%26version%3D28005051%26nettype%3D3gnet%26abtest_cookie%3DAAACAA%253D%253D%26lang%3Dzh_CN%26session_us%3Dgh_f64fe0a5e425%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQe92lcQVrPfW5kwwhMnvyGxLxAQIE97dBBAEAAAAAAIJbKgh%252F11UAAAAOpnltbLcz9gKNyK89dVj0H%252FGK61SqVP%252BAdlE8LL5wsRFrF7qMg2sWacvo%252FGW06nC8Z%252F7fH6z9IDnhTlhk90cRwb%252B6WHI8D317TjPjtc7XdKZTyDNYevhleqhQgcCtHDhUEMbF3yaYiLgChLIAVR73yM8%252FnXK26KwrrU8McaBc7mzm28mTDNwACU19%252FFx2wb5aUu3YAEkcbf6hq9ZEnCWZx1fnD00FEthuSUsbac686onDkQlk0YRRRFEoItbK9rerWCAUtIRjW8NSo%252F7hOXBF6LcZhTE1hzj8dAI%253D%26pass_ticket%3Dy97gl7uqxftoUKBBojT%252B3CyqJRE7anwfqxHEY1YBQeeO8NRDMGP3LN6nMscGPIq4dUA1rjAI0XkJGMlZ0rvEaA%253D%253D%26wx_header%3D3&nolastread=1#wechat_redirect
 
 
-# 1. STA中 timing path、startpoint/endpoint、path group是什么
+
+# 2. STA中 timing path、startpoint/endpoint、path group是什么
 
 > 来源：https://mp.weixin.qq.com/s/BzyQ3SglZei-uJZwpKY-yA
 > 作者：最初的梦想
 > update 2026/09/27 18 : 58
 
-## 1.1 Timing path：从一条边，到一个"段"
+## 2.1 Timing path：从一条边，到一个"段"
 
 在数字后端做静态时序分析（STA）时，整个设计会被展开成一张**时序图**：节点是 pin、port，边是单元延时弧和 net 延时。所谓的 `timing path`，就是这张图上从**起点**到**终点**的一条有向路径，用来描述一个信号必须在某个时钟沿之前/之后到达的完整传播过程。
 
@@ -53,7 +100,7 @@
 
 只有当 ![T_{required} - T_{arrival} \geq 0](STA_assets/image-0004.png) 时，这条路径才算是过的。这里的起点不是任意一个 pin，而是**与时钟沿强绑定**的位置；终点也不是随便一个数据 pin，而是下一个时序单元要采样的地方。
 
-## 1.2 Startpoint 和 endpoint 到底长什么样
+## 2.2 Startpoint 和 endpoint 到底长什么样
 
 ![](STA_assets/image-0005.png)
 
@@ -75,7 +122,7 @@
 
 同一个物理 pin 在不同路径里可能扮演不同角色。最典型的例子就是寄存器的 clock pin：对从时钟源到寄存器 clock pin 的**时钟路径**来说，这个 pin 是 endpoint；但对从该寄存器出发的**数据路径**来说，同一个 clock pin 又是 startpoint。这种"双重身份"经常让人在看 `report\_timing` 时产生困惑，本质上是因为路径类型变了。
 
-## 1.3 Path group：按捕获时钟给路径分桶
+## 2.3 Path group：按捕获时钟给路径分桶
 
 ![](STA_assets/image-0006.png)
 
@@ -105,7 +152,7 @@ group\_path -name CLK\_LOW -weight 2
 
 这里的 weight 是个容易踩坑的参数。它告诉优化器哪个 group 更值得花力气：高 weight 的 group 会得到更多优化资源；低 weight 的 group 即使还有 -30 ps 的 slack，也可能因为全局 WNS 看起来"还行"而被忽略。签核时如果只盯着总体 slack，很容易漏掉某个 weight 设置不合理的小 group。
 
-## 1.4 实战里的几个判断要点
+## 2.4 实战里的几个判断要点
 
 做 timing signoff 时，我通常会先跑一轮 `report\_timing -groups`，看看每个 group 的 worst slack 和 endpoint 分布，而不是直接看全局 TNS/WNS。因为有些路径看起来 slack 很大，其实是因为 group 分类错了，比如一条本该属于 `CLK\_A` 的跨时钟路径被错误地归到了 `CLK\_B`。
 
@@ -117,13 +164,13 @@ IO 路径是另一个重灾区。input delay 和 output delay 的数值直接决
 
 ---
 
-# 2. STA分析中的timing borrow
+# 3. STA分析中的timing borrow
 
 > 来源：https://mp.weixin.qq.com/s/RB21zm6Q3__jJTElTz1J5w
 > 作者：最初的梦想
 > update 2026/10/25 12 : 47
 
-## 2.1 锁存器为什么能“借”出时间
+## 3.1 锁存器为什么能“借”出时间
 
 ![](STA_assets/image-0007.png)
 
@@ -139,7 +186,7 @@ IO 路径是另一个重灾区。input delay 和 output delay 的数值直接决
 
 其中 ![t_{arr}](STA_assets/image-0017.png) 是数据到达锁存器 ![D](STA_assets/image-0018.png) 端的实际时间，![t_{close}](STA_assets/image-0019.png) 是透明窗口关闭时刻。如果 ![t_{arr} \le t_{close}](STA_assets/image-0020.png)，借用量为零；一旦超过，差值就是被借走的时间。
 
-## 2.2 STA 里 borrow 是怎么算出来的
+## 3.2 STA 里 borrow 是怎么算出来的
 
 ![](STA_assets/image-0021.png)
 
@@ -155,7 +202,7 @@ IO 路径是另一个重灾区。input delay 和 output delay 的数值直接决
 
 borrow 还会影响时序报告的呈现方式。打开 PrimeTime 或 Tempus 的 latch report，你会看到两个关键量：`borrowed time` 和 `effective setup check`。前者表示当前路径实际借了多少，后者表示考虑 borrow 后下游路径被压缩的有效周期。分析时一定要同时看这两行，否则很容易误以为当前 latch 已经 clean，结果下游却挂了。
 
-## 2.3 Borrow 不是万能药：hold、skew 与占空比的代价
+## 3.3 Borrow 不是万能药：hold、skew 与占空比的代价
 
 很多人只记得 borrow 能缓解 setup，却忘了它对 hold 和时钟质量更敏感。对锁存器而言，hold 检查通常发生在透明窗口的开启沿：数据必须在 latch 刚刚打开之后继续稳定一段时间 ![t_{hold}](STA_assets/image-0035.png)，否则透明窗口内会出现毛刺或错误采样。用式子表达就是：
 
@@ -167,7 +214,7 @@ borrow 还会影响时序报告的呈现方式。打开 PrimeTime 或 Tempus 的
 
 还有一个容易踩坑的地方是多级 latch 串联时的 borrow 叠加。第一级锁存器借走的时间会真实压缩第二级锁存器的可用时间，而第二级如果再借，就会继续向第三级转嫁。如果整条 latch 链都按照“最大 borrow”来设计，任何一个环节的时钟不确定性都会被放大。因此工程上常见做法是：对关键 borrow 路径单独设置 `set_max_time_borrow`，并留出 10% 到 15% 周期的 guard band，而不是让工具自由发挥。
 
-## 2.4 工程实践：什么时候借、借多少
+## 3.4 工程实践：什么时候借、借多少
 
 ![](STA_assets/image-0042.png)
 
@@ -181,7 +228,7 @@ Timing borrow 最常见的应用场景，是用它来平衡半周期路径或流
 
 ---
 
-# 3. 建立/保持时间到底怎么来的？从触发器内部结构讲透
+# 4. 建立/保持时间到底怎么来的？从触发器内部结构讲透
 
 > 来源：https://mp.weixin.qq.com/s/mDkM-vBKB5Viu2CX-3M3cw
 > 作者：青禾
@@ -436,7 +483,7 @@ setup/hold 不是两个需要背下来的定义，而是一条从晶体管到 ST
 
 ---
 
-# 4. Setup 和 hold，看的不是同一个沿
+# 5. Setup 和 hold，看的不是同一个沿
 
 > 来源：https://mp.weixin.qq.com/s/Grmfn8BoJ3xFOir1khAQKQ
 > 作者：青禾
@@ -660,3 +707,746 @@ hold 的沿不要用 setup 的沿替代：setup 看的是“下一拍”，hold 
 关联阅读：[建立/保持时间到底怎么来的？从触发器内部](https://mp.weixin.qq.com/s?__biz=Mzk0MTMxNzQwMg==&mid=2247483966&idx=1&sn=858bde8cfc0ea6ab4116be527a254f77&scene=21#wechat_redirect) [时序违例怎么修？setup/hold 修复手段](https://mp.weixin.qq.com/s?__biz=Mzk0MTMxNzQwMg==&mid=2247483964&idx=1&sn=e043fd61c1a5a77af4afe01f118ea76a&scene=21#wechat_redirect)
 
 如果这篇对你有帮助，欢迎收藏、转发给正在看时序报告的同事。
+
+---
+
+# 6. 静态时序分析（STA）·学习笔记
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNzk3NjkwNA==&mid=2247484510&idx=1&sn=afb1810da2e4fc7a6ff6f2b5729f4ec4&chksm=f0e9ac79c79e256f9600b8f5f3ad2f9328acfb4404ac781fc03d33366456be7c31e574382177&scene=178&cur_album_id=4649514985524854785&search_click_id=#rd
+> 作者：Hope
+> update 2026/12/13 19 : 42
+> **已截图**
+
+![](STA_assets/image-0049.png)
+
+📖 本篇导读
+
+本文完整整理《静态时序分析（STA）·学习笔记》，覆盖第1章至第9章，共9个章节。先看这份地图，能帮你快速定位想读的内容：
+
+• **第1章**：STA 概述：为什么需要时序验证、动态仿真 vs 静态分析、实现流程位置、五步基本流程
+
+• **第2章**：setup/hold 的物理根源：D 触发器结构、aperture time、亚稳态、t\_ccq/t\_pcq
+
+• **第3章**：四类时序路径：起点+组合逻辑+终点、reg-to-reg 最核心、路径组
+
+• **第4章**：时钟约束：create\_clock、skew/jitter/uncertainty、生成时钟、时钟分组
+
+• **第5章**：两条核心不等式：setup 用 max、hold 用 min、slack = required − arrival
+
+• **第6章**：I/O 与设计约束：set\_input/output\_delay、set\_load/set\_drive、DRC 硬约束
+
+• **第7章**：时序例外：multicycle path、false path、set\_max/min\_delay
+
+• **第8章**：延迟计算与工艺角：cell+net delay、min/typ/max、setup 用 max、hold 用 min、OCV/CRPR
+
+• **第9章**：报告与修复：report\_timing 解读、setup 修慢 hold 修快、签核 checklist
+
+—— 以下进入正文 ——
+
+## 6.1 静态时序分析概述
+
+在动手跑时序分析之前，先搞清楚一件事：**为什么芯片设计里非要 STA（Static Timing Analysis，静态时序分析）不可**，它和"拿仿真器跑波形"有什么区别，又在整个实现流程里站在哪个位置。
+
+◆ 核心观点：时序问题（setup/hold 违例）是芯片"功能对但跑不动/跑不稳"的根源。STA 用**穷举所有时序路径 + 计算延时**的方式，在不动仿真的情况下把整颗芯片的时序全部检查一遍，是数字前端到后端都绕不开的硬技能。
+
+### 6.1.1 为什么需要时序验证
+
+数字电路的正确性分两层：
+
+1. **功能正确**——逻辑上 1+1 是不是等于 2；
+
+2. **时序正确**——信号有没有在时钟沿到来前"赶到"、并稳定足够久。
+
+功能仿真（RTL 仿真）只能证明第 1 层。就算逻辑完全正确，只要某个寄存器在时钟沿采样时数据还没稳定（setup 违例），或者数据保持时间不够（hold 违例），芯片照样会出错——而且这种错**随工艺、电压、温度（PVT）漂移**，仿真还复现不出来。
+
+所以必须有一套专门的机制来验证时序，这就是时序分析存在的意义。
+
+### 6.1.2 动态仿真 vs 静态时序分析
+
+|  |  |  |
+| --- | --- | --- |
+| 维度 | 动态仿真（如 GLS） | 静态时序分析（STA） |
+| 是否要测试激励 | 要，靠输入向量驱动 | 不要，与激励无关 |
+| 覆盖度 | 只覆盖跑到的路径 | **穷举所有路径** |
+| 速度 | 慢（逐拍仿真） | 快（图遍历 + 计算） |
+| 能验功能 | 能 | 不能（只算延时） |
+| 能验时序 | 部分（依赖激励覆盖） | 完整 |
+| 结果 | 波形 | 时序报告 + slack |
+
+一句话：**仿真验"对不对"，STA 验"快不快、稳不稳"**。两者互补，不互相替代。STA 的代价是它只关心时序、不关心功能，而且可能悲观（把一些实际不会同时翻转的路径也算成违例，称为 false path）。
+
+### 6.1.3 STA 在实现流程中的位置
+
+![](STA_assets/image-0050.png)
+
+图 1-1　PrimeTime 在实现流程中的位置（Implementation flow using PrimeTime）
+
+STA 不是只在最后做一次，而是**在实现流程的多个阶段反复做**：
+
+1. **综合后（post-synthesis）**——网表刚由 RTL 综合出来，用线负载模型（wireload model）估算线延时，先粗查一遍时序是否收敛；
+
+2. **布局布线后（post-route）**——真实布局和走线出来，用**寄生参数提取（SPEF）**得到真实 RC，再精确查；
+
+3. **签核（signoff）**——用最悲观的工艺角（多模式多角 MMMC）做最终判定，过了才能流片。
+
+PrimeTime 作为**独立的签核级 STA 工具**，和综合工具 Design Compiler、布局布线工具 IC Compiler 用的是同一套约束（SDC）和库（.db），所以能在各个阶段无缝接力。
+
+### 6.1.4 STA 的基本流程
+
+不管在哪个阶段，STA 的核心动作都是这五步：
+
+1. **读入设计**——门级网表（Verilog/VHDL 或 .db/.ddc）+ 标准单元库（含 cell 的时序弧和延时）；
+
+2. **反标寄生参数**——读 SDF 或 SPEF，把线延时/RC 挂到网表上；
+
+3. **定义约束**——用 SDC 写时钟（create\_clock）、输入输出延迟（set\_input\_delay/set\_output\_delay）、时序例外等；
+
+4. **执行分析**——工具把设计拆成一条条时序路径，算每条路径的到达时间（arrival time）和要求时间（required time）；
+
+5. **报告结果**——report\_timing 打出最差的路径，看 slack 是正是负，负的就是违例。
+
+这五步，就是后面 8 章要逐层展开的内容。
+
+◆ 记忆要点：STA 是**与激励无关、穷举所有路径**的时序验证方法，与功能仿真互补。它在综合后、布局布线后、签核前反复执行，核心五步是「读设计 → 反标寄生 → 定义约束 → 分析 → 报告」。
+
+## 6.2 时序约束的物理根源：setup/hold 与亚稳态
+
+STA 里最核心的两个词——setup 和 hold——不是工具拍脑袋定的，而是**从 D 触发器的物理结构里长出来的**。这一章把源头讲透，后面所有 slack 公式都是它的推论。
+
+◆ 核心观点：D 触发器靠"主锁存器 + 从锁存器"在时钟沿采样，采样要稳定，就要求数据在沿前稳定一段时间（setup）、沿后保持一段时间（hold）。违反它就进入**亚稳态**，输出既不是 0 也不是 1，要随机地晃一段时间才稳定。
+
+### 6.2.1 D 触发器的内部结构
+
+D 触发器（边沿触发）本质是两个电平敏感锁存器串起来：
+
+• **主锁存器**：时钟为低时透明，把 D 传进去；时钟变高时锁住；
+
+• **从锁存器**：时钟为高时透明，把主锁存器的值传到 Q。
+
+时钟从低变高的那一瞬间，主锁存器"关门"、从锁存器"开门"，完成一次采样。要采得准，就要求 D 在关门前后都别乱动——这正是 setup/hold 的由来。
+
+### 6.2.2 setup/hold 时间的定义
+
+![](STA_assets/image-0051.png)
+
+图 2-1　D 触发器的 setup/hold 时序约束（D flip-flop input timing constraints）
+
+• **Setup time（建立时间，t\_setup）**：时钟沿**之前**，数据必须已经稳定的最短时间；
+
+• **Hold time（保持时间，t\_hold）**：时钟沿**之后**，数据必须继续保持稳定的最短时间；
+
+• **Aperture time（孔径时间，t\_a）**：沿前后数据都必须稳定的总窗口，`t_a = t_setup + t_hold`。
+
+也就是说，在时钟沿附近一个宽度为 t\_a 的窗口内，数据是**不允许变化**的；变化了就可能采错。setup/hold 是时序分析要守住的两条底线。
+
+### 6.2.3 亚稳态（Metastability）
+
+![](STA_assets/image-0052.png)
+
+图 2-2　违反输入时序导致亚稳态（Metastability）
+
+如果 D 在采样窗口内变化，触发器内部两个交叉耦合的反相器会进入一种**既非稳定 0、也非稳定 1** 的中间电平——这就是**亚稳态**。
+
+亚稳态的三个特点：
+
+1. **输出悬在中间**：Q 不是干净的 0 或 1，可能是个中间电压；
+
+2. **最终随机收敛**：经过一段不确定的时间后，Q 会随机地跳到 0 或 1，跳成哪个无法预测；
+
+3. **收敛时间不定**：可能很快，也可能拖很久，极端情况导致后续电路采到错误值。
+
+亚稳态是**跨时钟域（CDC）**问题的物理基础——之前 CDC 专题里两拍同步器要防的就是它。在单时钟域里，它主要表现为 setup/hold 违例的后果。
+
+### 6.2.4 时钟到输出的两种延时
+
+![](STA_assets/image-0053.png)
+
+图 2-3　t\_ccq 与 t\_pcq 两种时钟到输出延时（Flip-flop output timing）
+
+数据被正确采样后，还要从 Q 输出传播出去，这里也有两个关键延时：
+
+• **t\_pcq（Propagation delay，传播延时）**：时钟沿之后，Q **最晚**在多长时间内稳定到新值；
+
+• **t\_ccq（Contamination delay，污染延时）**：时钟沿之后，Q **最早**在多长时间后才开始变化（之前保持旧值不变）。
+
+一句话：`t_ccq` 是"旧值还能撑多久"（下限），`t_pcq` 是"新值最晚多久到"（上限）。这两个量分别决定了 hold 检查和 setup 检查的下界和上界——第 5 章会看到，setup 用 t\_pcq（最坏、最慢），hold 用 t\_ccq（最好、最快）。
+
+◆ 记忆要点：setup/hold 是 D 触发器采样的物理要求，aperture time = setup + hold。违反它 → 亚稳态 → 输出随机收敛。t\_pcq 是输出"最晚稳定"，t\_ccq 是输出"最早变化"，分别喂给 setup 和 hold 检查。
+
+## 6.3 时序路径的四类
+
+STA 的第一步，是把整颗芯片"拆"成一条条**时序路径**。路径怎么定义、分几类，决定了工具检查什么、你修什么。
+
+◆ 核心观点：一条时序路径 = 一个**起点（startpoint）** + 一段组合逻辑 + 一个**终点（endpoint）**。按起点/终点是"触发器还是端口"，路径分成四类：reg-to-reg、input-to-reg、reg-to-output、input-to-output。工具穷举的就是这四类路径。
+
+### 6.3.1 什么是时序路径
+
+![](STA_assets/image-0054.png)
+
+图 3-1　时序路径示意（Timing paths）
+
+时序路径的**起点**是信号从哪"发射"出来，**终点**是信号在哪被"采样"。可能的起点和终点只有两种：
+
+• **起点**：寄存器的时钟端（reg），或芯片的输入端口（input）；
+
+• **终点**：寄存器的数据端（reg），或芯片的输出端口（output）。
+
+每一条路径都要满足：**信号从起点出发、穿过组合逻辑、到达终点所需的时间，必须小于等于时钟给你的时间预算**。预算不够就是违例。
+
+### 6.3.2 四类时序路径
+
+![](STA_assets/image-0055.png)
+
+图 3-2　四类时序路径（Path types）
+
+按起点/终点的组合，正好四类：
+
+|  |  |  |  |
+| --- | --- | --- | --- |
+| 路径类型 | 起点 → 终点 | 检查什么 | 典型场景 |
+| **reg-to-reg** | 触发器 CLK → 触发器 D | 内部逻辑延时是否满足时钟周期 | 流水线级间组合逻辑 |
+| **input-to-reg** | 输入端口 → 触发器 D | 外部信号能否及时到达内部寄存器 | 芯片接收外部数据 |
+| **reg-to-output** | 触发器 CLK → 输出端口 | 内部数据能否及时送出芯片 | 芯片输出结果 |
+| **input-to-output** | 输入端口 → 输出端口 | 纯组合路径（无寄存器） | 组合逻辑直通 |
+
+其中 **reg-to-reg 是最常见、最核心**的一类——芯片绝大多数路径都是寄存器之间穿过组合逻辑。后两类（涉及端口）需要额外用输入/输出延迟约束来建模外部环境（第 6 章）。
+
+### 6.3.3 路径组（Path Group）
+
+工具不是把四类路径混在一起排名，而是按**终点时钟**归成一个个**路径组（path group）**：
+
+• 同一个组里的路径，共享同一组时序要求，一起参与 slack 排序；
+
+• 报告时每个组挑出最差（slack 最小）的路径，方便定位是哪条时钟域、哪类路径出了问题；
+
+• 默认会有 `clock clk` 组（reg-to-reg）、`default` 组（端口相关）等。
+
+理解了"路径 = 起点 + 组合逻辑 + 终点"，后面所有 slack 计算、违例修复，都是针对某一条具体路径讲的。
+
+◆ 记忆要点：时序路径 = 起点（reg/input）+ 组合逻辑 + 终点（reg/output），共四类，reg-to-reg 最核心。工具按终点时钟分路径组，逐组排序找最差路径。端口相关路径要靠输入/输出延迟约束来建模外部环境。
+
+## 6.4 时钟与时钟约束
+
+STA 的一切都围绕时钟展开：工具需要先知道时钟长什么样（周期、占空比），才能判断数据有没有"按时到达"。这一章讲怎么用 SDC 把时钟定义给工具。
+
+◆ 核心观点：时钟约束是整个时序约束的地基。`create_clock` 定义时钟的周期和波形；时钟的 **skew（偏斜）、jitter（抖动）、uncertainty（不确定性）** 会吃掉时序预算，必须建模进去；分频产生的**生成时钟**也要显式定义，否则工具不知道它和源时钟的关系。
+
+### 6.4.1 create\_clock 定义时钟
+
+最核心的命令是 `create_clock`，把某个端口或引脚声明为时钟源：
+
+```tcl
+
+create\_clock -name clk -period 10 [get\_ports clk]
+
+```
+
+• `-period 10`：时钟周期 10ns（对应 100 MHz）；
+
+• `-name clk`：给时钟起名，之后约束里用这个名字引用；
+
+• `[get_ports clk]`：时钟源头，通常是输入端口。
+
+如果时钟不是 50% 占空比，用 `-waveform` 指定边沿时刻：
+
+```tcl
+
+## 周期 10ns，上升沿在 0ns，下降沿在 6ns（60% 高电平）
+
+create\_clock -name clk -period 10 -waveform {0 6} [get\_ports clk]
+
+```
+
+`-waveform {rise fall}` 里第一个数是第一个上升沿，第二个数是第一个下降沿。
+
+### 6.4.2 时钟波形与参数
+
+![](STA_assets/image-0056.png)
+
+图 4-1　时钟波形（Clock waveform）
+
+一个时钟周期内，工具真正关心的是**两个采样沿之间给了多少时间**：
+
+• **period（周期 T）**：相邻两个上升沿（或下降沿）之间的时间；
+
+• **duty cycle（占空比）**：高电平占周期的比例，影响"电平敏感"路径的时间预算；
+
+• **waveform（波形）**：上升沿/下降沿的具体时刻，定义了 duty cycle。
+
+setup 检查用"一个周期"做预算：数据在这个沿发射、下个沿采样，中间的 T 就是最大可用时间。所以**周期直接决定芯片能跑多快**。
+
+### 6.4.3 skew、jitter 与 uncertainty
+
+理想时钟是方波、所有寄存器同时翻转，但真实时钟有各种不理想：
+
+|  |  |  |
+| --- | --- | --- |
+| 术语 | 含义 | 影响 |
+| **skew（偏斜）** | 同一时钟到达不同寄存器的**时间差**（空间上） | 正 skew 帮 setup、害 hold；负 skew 反之 |
+| **jitter（抖动）** | 同一寄存器时钟沿**每次出现时刻的波动**（时间上） | 周期变得不确定，吃掉时序预算 |
+| **latency（延迟）** | 时钟源到寄存器时钟端的传播延迟 | 影响数据到达时间的对齐 |
+| **uncertainty（不确定性）** | skew + jitter 的**总预算**，用 `set_clock_uncertainty` 设 | 从可用周期里扣除 |
+
+约束写法：
+
+```tcl
+
+set\_clock\_uncertainty 0.3 [get\_clocks clk]   # 扣掉 0.3ns 的不确定性
+
+```
+
+`set_clock_uncertainty` 就是告诉工具"时钟没你想的那么准，给我留点余量"，最终体现在 required time 上。
+
+### 6.4.4 生成时钟与时钟分组
+
+很多时钟不是从端口直接进来，而是**由内部逻辑分频/倍频产生**的，要用 `create_generated_clock` 定义：
+
+```tcl
+
+## 由 clk 二分频得到的生成时钟，挂在分频器输出引脚
+
+create\_generated\_clock -name clk\_div2 -source [get\_ports clk] \
+
+-divide\_by 2 [get\_pins u\_div/q]
+
+```
+
+• `-source`：指明它从哪个时钟来；
+
+• `-divide_by 2`：分频倍数；
+
+• 工具据此推导出生成时钟的周期和相位。
+
+此外，多个时钟之间的关系要用 `set_clock_groups` 声明：
+
+```tcl
+
+## 声明 clk1 和 clk2 是异步的，不互相检查时序
+
+set\_clock\_groups -asynchronous -group {clk1} -group {clk2}
+
+```
+
+• **异步（asynchronous）**：两个时钟之间**不检查**任何时序路径（跨时钟域，由 CDC 处理）；
+
+• **同步（synchronous）**：有确定的相位关系，正常检查；
+
+• **逻辑互斥（exclusive）**：同一时刻只有一个有效（如多路选择时钟），也不互相检查。
+
+不声明时钟关系，工具默认把所有时钟当同步，会对本不该检查的跨域路径报一堆假违例——这就是之前 CDC 专题讲的"要显式声明异步域"在 STA 里的落地。
+
+◆ 记忆要点：`create_clock` 定周期/波形是地基；skew/jitter 用 `set_clock_uncertainty` 统一扣预算；分频时钟用 `create_generated_clock -source` 关联源时钟；多时钟用 `set_clock_groups` 声明同步/异步/互斥，避免假违例。
+
+## 6.5 setup/hold 检查与 slack 计算
+
+前面讲了 setup/hold 是什么、时钟怎么定义，这一章把它们合成**两条不等式**——这是 STA 的核心公式，slack 就是这两条不等式的余量。
+
+◆ 核心观点：setup 检查用**最大延时**（t\_pcq + t\_pd），要满足 `T ≥ t_pcq + t_pd + t_setup`；hold 检查用**最小延时**（t\_ccq + t\_cd），要满足 `t_ccq + t_cd ≥ t_hold`。setup 决定最高频率、违例可降频解决；hold 与频率无关、违例降频也没用，只能加缓冲。
+
+### 6.5.1 setup 约束的推导
+
+![](STA_assets/image-0057.png)
+
+图 5-1　setup 约束推导：T ≥ t\_pcq + t\_pd + t\_setup
+
+两个相邻触发器 R1 → R2，R1 在时钟沿发数据，R2 在**下一个**时钟沿采样。数据要走的路：
+
+1. R1 的时钟沿到了，经过 t\_pcq 才把新数据送到 Q；
+
+2. Q 上的数据穿过组合逻辑 CL，花 t\_pd（最大传播延时）；
+
+3. 到达 R2 的 D 端，必须在 R2 时钟沿**之前 t\_setup** 就稳定。
+
+所以总耗时 = `t_pcq + t_pd + t_setup`，它必须**小于等于一个时钟周期 T**：
+
+```
+
+T ≥ t\_pcq + t\_pd + t\_setup
+
+```
+
+这就是 **setup 约束**。它是"最坏情况"约束——全部用最大延时算。周期 T 越小（频率越高），这条越难满足，所以 **setup 违例限制的是最高工作频率**。
+
+### 6.5.2 hold 约束的推导
+
+![](STA_assets/image-0058.png)
+
+图 5-2　hold 约束推导：t\_ccq + t\_cd ≥ t\_hold
+
+hold 关心的是**最小延时**——数据不能"来得太早"，否则会冲掉 R2 正在采样的旧值：
+
+1. R1 时钟沿后，Q **最快**在 t\_ccq 后就开始变（污染延时）；
+
+2. 新数据穿过组合逻辑的**最短**路径 t\_cd（contamination delay）；
+
+3. 到达 R2 的 D 端，必须**在 R2 时钟沿之后 t\_hold 才允许变**。
+
+所以最短路径耗时 `t_ccq + t_cd` 必须**大于等于 t\_hold**：
+
+```
+
+t\_ccq + t\_cd ≥ t\_hold
+
+```
+
+这是"最好情况"约束——全部用最小延时算。注意这条不等式里**没有 T**，也就是说 **hold 违例与时钟频率无关**：不管跑多慢，只要最短路径太快，hold 就违例。
+
+### 6.5.3 arrival time 与 required time
+
+![](STA_assets/image-0059.png)
+
+图 5-3　setup/hold 检查示意（Setup and hold checks）
+
+工具不直接套上面的公式，而是把每条路径算成两个时间，相减得 slack：
+
+• **Arrival time（到达时间）**：数据实际到达终点 D 端的时间 = 起点发射时间 + 路径延时；
+
+• **Required time（要求时间）**：数据**最晚必须**到达的时间 = 采样沿时间 − t\_setup（setup 检查时）。
+
+工具沿路径逐级累加延时得到 arrival，再根据时钟沿和约束算出 required，两者一减：
+
+```
+
+slack = required time − arrival time
+
+```
+
+• **slack ≥ 0**：满足时序，越大余量越足；
+
+• **slack < 0**：违例，负得越多越严重。
+
+setup 检查里 required 往前扣 t\_setup，hold 检查里 required 往后加 t\_hold，方向相反，所以同一个电路要分别做两次检查。
+
+### 6.5.4 slack 与最小周期
+
+![](STA_assets/image-0060.png)
+
+图 5-4　逻辑太快→hold 违例、太慢→setup 违例
+
+把 setup 公式变形，就能算出芯片能跑的**最高频率**：
+
+```
+
+T\_min = t\_pcq + t\_pd + t\_setup
+
+f\_max = 1 / T\_min
+
+```
+
+而 hold 公式里没有 T，说明：
+
+• **setup 违例** → 降低频率（加大 T）就能解决，代价是芯片变慢；
+
+• **hold 违例** → 降频**没用**，只能往最短路径上**加缓冲（buffer）**，把 t\_cd 拉大。
+
+这就是为什么实际工程里"修 hold 要插 buffer、修 setup 要优化逻辑/降频"。violation 波形图上能直观看到：组合逻辑太快 → hold 违例，太慢 → setup 违例，中间是安全窗口。
+
+◆ 记忆要点：两条铁律——`T ≥ t_pcq + t_pd + t_setup`（setup，用 max），`t_ccq + t_cd ≥ t_hold`（hold，用 min）。slack = required − arrival，负即违例。setup 违例降频可解、限最高频率；hold 违例与频率无关、只能插 buffer。
+
+## 6.6 I/O 与设计约束（SDC）
+
+内部 reg-to-reg 路径只要有时钟约束就能查，但**芯片边界上的路径**（in-to-reg、reg-to-out）还缺"外部环境"的信息——工具不知道芯片外面的信号什么时候来、负载有多重。这一章补上这些约束。
+
+◆ 核心观点：输入输出约束的本质是**给芯片边界建模外部环境**：`set_input_delay` 描述外部信号到达芯片端口的延时，`set_output_delay` 描述输出到外部寄存器还要走的延时；`set_load`/`set_drive` 建模负载和驱动能力；max\_transition/max\_capacitance/max\_fanout 是工艺的"设计规则约束"，不是时序预算，违例必须修。
+
+### 6.6.1 输入输出延迟
+
+![](STA_assets/image-0061.png)
+
+图 6-1　设计级时序约束（Design-level timing constraints）
+
+`set_input_delay` / `set_output_delay` 都**相对于某个时钟**给出，单位是时间：
+
+```tcl
+
+## 外部数据相对 clk 有 2ns 延迟到达 chip 的 din 端口
+
+set\_input\_delay -clock clk 2.0 [get\_ports din]
+
+## 芯片输出 dout 之后，外部寄存器还要 3ns 才采到（含外部 setup）
+
+set\_output\_delay -clock clk 3.0 [get\_ports dout]
+
+```
+
+它们的含义：
+
+• **set\_input\_delay = 外部逻辑的延时 + 外部寄存器的 t\_pcq**——数字越大，说明外部数据"来得越晚"，留给芯片内部的时间越少；
+
+• **set\_output\_delay = 芯片外部还要走的延时 + 外部寄存器的 t\_setup**——数字越大，芯片输出必须"越早送出"。
+
+这两条把"芯片 + 外部电路"拼接成一个完整的 reg-to-reg 路径，工具才能算端口的 arrival/required time。
+
+### 6.6.2 负载与驱动
+
+输出端接多大的负载、输入端被谁驱动，直接决定延时，所以要建模：
+
+```tcl
+
+set\_load 0.5 [get\_ports dout]              # 输出端接 0.5pF 电容负载
+
+set\_driving\_cell -lib\_cell BUFX1 [get\_ports din]  # 输入端被 BUFX1 驱动
+
+set\_drive 0.1 [get\_ports din]              # 或用驱动电阻 0.1 建模驱动能力
+
+```
+
+• `set_load`：给输出端口挂电容，影响输出转换时间和输出延时；
+
+• `set_driving_cell`：指定输入端由某个库单元驱动，工具用它查输入延时；
+
+• `set_drive`：用"驱动电阻"近似建模，更粗略但简单。
+
+### 6.6.3 设计规则约束
+
+还有一类约束**不是时序预算，而是工艺制造/可靠性要求**，统称设计规则约束（DRC）：
+
+|  |  |  |
+| --- | --- | --- |
+| 约束 | 命令 | 含义 |
+| 最大转换时间 | `set_max_transition` | 信号翻转不能太慢，否则功耗/噪声/延时都恶化 |
+| 最大电容 | `set_max_capacitance` | 一个节点上的负载电容不能超限，否则驱动不动 |
+| 最大扇出 | `set_max_fanout` | 一个输出最多接多少个输入 |
+
+时序约束（setup/hold）违例可以通过调时钟、插流水级来权衡；但 **DRC 违例是硬约束**，代表电路可能根本工作不正常或不可靠，必须修复（换更强的驱动单元、加 buffer 拆分扇出）。
+
+◆ 记忆要点：`set_input_delay`/`set_output_delay` 用外部延时把芯片边界拼成完整路径；`set_load`/`set_driving_cell`/`set_drive` 建模负载与驱动；max\_transition/max\_cap/max\_fanout 是设计规则硬约束，违例必修。三类合起来才是完整的 SDC 约束。
+
+## 6.7 时序例外
+
+默认情况下，工具假设每条路径都必须在**一个时钟周期**内完成。但真实设计里有很多路径"不该按一个周期查"——多周期运算、永远不激活的组合路径等。这些要靠**时序例外（timing exceptions）**告诉工具"这条路径特殊对待"。
+
+◆ 核心观点：时序例外是"把默认约束改掉"的手段：`set_multicycle_path` 告诉工具某条路径允许花多个周期；`set_false_path` 直接告诉工具某条路径**不检查**；`set_max_delay`/`set_min_delay` 用绝对延时替代周期约束。用对了能消除假违例，用错了会掩盖真问题。
+
+### 6.7.1 多周期路径（multicycle path）
+
+![](STA_assets/image-0062.png)
+
+图 7-1　多周期路径的 setup 检查（Multicycle path setup）
+
+有些运算天然需要多个周期——比如乘法器要 2 拍、慢速总线要 3 拍。如果工具还按"1 周期"检查，就会报假 setup 违例。
+
+```tcl
+
+## 数据从 R1 到 R2 允许用 2 个周期
+
+set\_multicycle\_path 2 -setup -from R1 -to R2
+
+set\_multicycle\_path 1 -hold  -from R1 -to R2
+
+```
+
+关键细节：
+
+• **setup 多周期**：`-setup 2` 表示数据可以用 2 个周期到达（发射沿之后第 2 个采样沿才查）；
+
+• **hold 多周期**：setup 改完之后，**hold 检查的沿也自动跟着移**，通常要配套设 `-hold 1` 把 hold 检查沿拉回正确的沿，否则 hold 会误报。
+
+简单记：**setup 设成 N 个周期，hold 就设成 N−1**（即 `-hold 1` 对应 setup 2、`-hold 2` 对应 setup 3）。
+
+### 6.7.2 虚假路径（false path）
+
+有些路径**在功能上永远不会发生**，或者发生与否**不影响正确性**，检查它们纯属浪费时间、还报假违例。典型场景：
+
+• **测试模式路径**：scan 链、测试时钟下的路径，正常功能时不激活；
+
+• **跨异步时钟域**：已经用同步器处理过的 CDC 路径，时序本来就不相关；
+
+• **互斥信号**：两个不会同时有效的信号之间的路径。
+
+```tcl
+
+## 声明从 clk1 域到 clk2 域的路径为 false path（异步，不检查）
+
+set\_false\_path -from [get\_clocks clk1] -to [get\_clocks clk2]
+
+## 声明 scan 使能相关的路径不检查
+
+set\_false\_path -through [get\_pins scan\_enable]
+
+```
+
+注意：false path 和 `set_clock_groups -asynchronous` 有重叠——后者是"整个时钟组之间都不查"，前者更精细（可以只指定 `-through` 某根线）。
+
+### 6.7.3 最大/最小延时约束
+
+有时候不想用"相对时钟周期"来约束，而是直接给一条**绝对延时**：
+
+```tcl
+
+set\_max\_delay 5.0 -from [get\_ports din] -to [get\_ports dout]  # 这条路径最长 5ns
+
+set\_min\_delay 1.0 -from [get\_ports din] -to [get\_ports dout]  # 最短也不能短于 1ns
+
+```
+
+• `set_max_delay`：等价于"这条路径的 setup 预算就是 5ns"（不管时钟多少）；
+
+• `set_min_delay`：等价于"这条路径至少要有 1ns 延时"（用于 hold、或纯组合路径）。
+
+这类约束常用于**没有时钟的纯组合路径**（in-to-out）或**跨时钟但需要定绝对延时的接口**。
+
+◆ 记忆要点：多周期路径 `set_multicycle_path N -setup` 配 `-hold N-1`；假路径 `set_false_path` 直接不查（异步域、scan、互斥信号）；`set_max_delay`/`set_min_delay` 用绝对延时替代周期约束。例外是双刃剑——消除假违例，但也可能掩盖真问题，要谨慎。
+
+## 6.8 延迟计算与工艺角
+
+前面所有公式里的 t\_pd、t\_ccq 这些延时，到底是怎么算出来的？为什么同一个设计要"跑好几个角"？这一章讲延时的来源和工艺角（corner）的体系。
+
+◆ 核心观点：路径延时 = **单元延时**（cell delay，查库表）+ **线延时**（net delay，靠寄生 RC）。库里的延时是 min/typ/max 三个值，对应不同 PVT 组合；**setup 用最慢的 max 角、hold 用最快的 min 角**。工艺偏差用 OCV/CRPR 建模，避免过度悲观或漏报。
+
+### 6.8.1 单元延时与线延时
+
+一条路径的总延时拆成两部分：
+
+1. **Cell delay（单元延时）**：信号穿过一个逻辑门/触发器内部的时间。它由**输入转换时间（input slew）**和**输出负载电容（load）**决定，工具从标准单元库的延时表（查表插值）得到。
+
+2. **Net delay（线延时）**：信号沿金属连线传播的时间，由连线的**寄生电阻电容（RC）**决定。综合阶段用线负载模型（wireload）**估算**，布局布线后用 SPEF 提取的**真实 RC**。
+
+```
+
+路径延时 = Σ cell delay + Σ net delay
+
+```
+
+其中 net delay 在先进工艺里占比越来越大（线延迟超过门延迟），所以布局布线后的 STA 才真正准。
+
+### 6.8.2 min/typ/max 与工艺角
+
+![](STA_assets/image-0063.png)
+
+图 8-1　最坏条件下的 setup 检查（Setup check using worst-case conditions）
+
+![](STA_assets/image-0064.png)
+
+图 8-2　最好条件下的 hold 检查（Hold check using best-case conditions）
+
+同一个单元，延时不是定值，而是随 **PVT（Process 工艺、Voltage 电压、Temperature 温度）** 变化。库里给每个时序弧存三档：
+
+|  |  |  |
+| --- | --- | --- |
+| 档位 | 含义 | 用在 |
+| **max（慢角）** | 延时最大（慢工艺/低电压/高温） | **setup 检查** （最坏情况） |
+| **min（快角）** | 延时最小（快工艺/高电压/低温） | **hold 检查** （最坏情况） |
+| **typ（典型）** | 标称值 | 参考 |
+
+为什么这样配？因为：
+
+• **setup** 要"数据来得别太晚"，最危险的是所有延时都**最大**（慢角）；
+
+• **hold** 要"数据别来得太早"，最危险的是所有延时都**最小**（快角）。
+
+所以正确做法是**两个角都跑**：max 角验 setup、min 角验 hold。只跑 typ 会漏掉两边的真实风险。
+
+### 6.8.3 OCV 与 CRPR
+
+工艺偏差不仅是"整片芯片统一快或统一慢"，更麻烦的是**同一片芯片上，不同位置的单元快慢不一致**——这叫 **On-Chip Variation（OCV，片上偏差）**。
+
+• **OCV**：对 setup 检查，把数据路径的延时"往大了放"、时钟路径的延时"往小了放"（或反之），用一个**减免系数（derate）**模拟片上偏差；
+
+• **CRPR（Clock Reconvergence Pessimism Removal）**：时钟树上前半段是**共用的**（同一段 buffer 同时驱动发射和采样寄存器），这部分偏差不该算两次。CRPR 把这部分"过度悲观"的减免去掉，让结果更准。
+
+之后还有更精细的 **AOCV（Advanced OCV，按路径深度给不同 derate）** 和 **POCV（Parametric OCV，用统计分布）**，本质都是"更精准地建模片上偏差，避免悲观又不漏报"。
+
+◆ 记忆要点：延时 = cell delay（查库）+ net delay（寄生 RC）。库存 min/typ/max 三档，setup 用 max（慢角）、hold 用 min（快角），两个角都要跑。片上偏差用 OCV 建模、CRPR 去掉共有时钟路径的重复悲观，进阶有 AOCV/POCV。
+
+## 6.9 时序报告与违例修复
+
+前面全是"原理"，这一章落地到"操作"——怎么读 report\_timing 报告、见到 setup/hold 违例怎么修、签核前要过哪些检查。
+
+◆ 核心观点：`report_timing` 报告的关键是**起点、终点、路径延时、slack** 四个要素。setup 违例修"慢"——优化逻辑、减级数、降频、加大驱动；hold 违例修"快"——往最短路径插 buffer、加大延时。签核前还要用 `check_timing` 查约束是否完整。
+
+### 6.9.1 report\_timing 报告解读
+
+`report_timing` 是 STA 最常用的命令，把最差的一条路径打印出来。一条典型的 setup 报告长这样：
+
+```
+
+Startpoint: reg\_a/Q (rising edge-triggered flip-flop clocked by clk)
+
+Endpoint:   reg\_b/D (rising edge-triggered flip-flop clocked by clk)
+
+Path Group: clk
+
+Path Type:  max
+
+Point                       Incr      Path
+
+-----------------------------------------------------------
+
+clock clk (rise edge)        0.00      0.00
+
+clock network delay (ideal)  0.00      0.00
+
+reg\_a/CK (DFF)               0.00      0.00 r
+
+reg\_a/Q (DFF)                0.15      0.15 r
+
+U1/Z (NAND)                  0.20      0.35 f
+
+U2/Z (NOR)                   0.18      0.53 r
+
+reg\_b/D (DFF)                0.00      0.53 r
+
+data arrival time                    0.53
+
+clock clk (rise edge)                10.00
+
+library setup time                  -0.10
+
+data required time                   9.90
+
+-----------------------------------------------------------
+
+slack                                9.37  (MET)
+
+```
+
+读法：**从上往下逐级累加延时**得到 arrival time（0.53），**从时钟周期 10ns 里扣掉 setup 要求 0.10ns** 得到 required time（9.90），两者相减 = slack（9.37）。正数 `MET` 表示满足，负数 `VIOLATED` 表示违例。
+
+### 6.9.2 setup 违例怎么修
+
+setup 违例 = 数据来得太慢（slack < 0）。修法围绕"**减小数据路径延时**"或"**放宽预算**"：
+
+1. **优化逻辑**：减少组合逻辑级数、改用更快的单元、拆分大扇出；
+
+2. **插入流水级**：把长组合路径拆成多拍，代价是多一拍延迟（改变功能时序）；
+
+3. **降低频率**：加大时钟周期，直接放宽预算（最简单，但芯片变慢）；
+
+4. **加大驱动/换强单元**：减小 cell delay 和转换时间；
+
+5. **调整约束**：确认是真实路径再修（先排除 false path / multicycle）。
+
+### 6.9.3 hold 违例怎么修
+
+hold 违例 = 数据来得太快（最短路径太短）。**降频没用**（hold 与频率无关），唯一方向是"**把最短路径拉长**"：
+
+1. **插入缓冲（buffer）**：在最短路径上插 buffer，增加 t\_cd；
+
+2. **加大单元延时**：换更慢的单元；
+
+3. **修 clock skew**：调整时钟树让采样沿"晚一点"到；
+
+4. **检查多周期约束**：hold 多周期设错常导致假 hold 违例（第 7 章的 `-hold N-1`）。
+
+记住方向：**setup 修"慢"、hold 修"快"**，两者手法正好相反。
+
+### 6.9.4 时序签核 checklist
+
+正式签核（signoff）前，用 `check_timing` 检查约束是否完整，并逐项核对：
+
+• [ ] 所有时钟都已 `create_clock`，没有"未定义时钟"的端口；
+
+• [ ] 所有输入/输出端口都有 input/output delay；
+
+• [ ] 异步时钟域已用 `set_clock_groups -asynchronous` 或 `set_false_path` 隔离；
+
+• [ ] 多周期路径已声明 `set_multicycle_path`（含配套 hold）；
+
+• [ ] max 角验 setup、min 角验 hold，两个角都跑过；
+
+• [ ] 所有 DRC（max\_transition/max\_cap/max\_fanout）违例已清；
+
+• [ ] 报告里的 slack 全部 ≥ 0（或剩余的违例已逐条确认并豁免）。
+
+◆ 记忆要点：report\_timing 看「起点→终点→路径延时→slack」；slack = required − arrival，正 MET 负 VIOLATED。setup 违例修慢（优化逻辑/插流水/降频/强驱动），hold 违例修快（插 buffer/加延时），方向相反。签核前 check\_timing 查约束完整性，max/min 两角都跑。

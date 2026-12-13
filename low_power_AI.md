@@ -476,6 +476,47 @@
 　　[43.6 最终标准单元乃至晶体管看到的电](#436-最终标准单元乃至晶体管看到的电)  
 　　[43.7 总结](#437-总结)  
 [44. 何以低功耗 —— （2）一个具体案例讲UPF](#44-何以低功耗-2一个具体案例讲upf)  
+[45. 低功耗设计与 UPF·学习笔记](#45-低功耗设计与-upf学习笔记)  
+　　[45.1 低功耗设计与 UPF 概述](#451-低功耗设计与-upf-概述)  
+　　　　[45.1.1 为什么要低功耗](#4511-为什么要低功耗)  
+　　　　[45.1.2 什么是 UPF](#4512-什么是-upf)  
+　　　　[45.1.3 UPF 的三重用途](#4513-upf-的三重用途)  
+　　[45.2 功耗域与供电网络](#452-功耗域与供电网络)  
+　　　　[45.2.1 功耗域（Power Domain）](#4521-功耗域power-domain)  
+　　　　[45.2.2 供电集合（Supply Set）](#4522-供电集合supply-set)  
+　　　　[45.2.3 供电端口与供电网络](#4523-供电端口与供电网络)  
+　　[45.3 接口单元：隔离、电平转换与保持](#453-接口单元隔离电平转换与保持)  
+　　　　[45.3.1 隔离单元（Isolation）](#4531-隔离单元isolation)  
+　　　　[45.3.2 电平转换单元（Level Shifter）](#4532-电平转换单元level-shifter)  
+　　　　[45.3.3 保持单元（Retention）](#4533-保持单元retention)  
+　　　　[45.3.4 策略声明 vs 单元插入](#4534-策略声明-vs-单元插入)  
+　　[45.4 电源开关与供电状态](#454-电源开关与供电状态)  
+　　　　[45.4.1 电源开关（Power Switch）](#4541-电源开关power-switch)  
+　　　　[45.4.2 供电状态（Supply State）](#4542-供电状态supply-state)  
+　　　　[45.4.3 Simstate：断电后的仿真语义](#4543-simstate断电后的仿真语义)  
+　　　　[45.4.4 功耗域状态（Power Domain State）](#4544-功耗域状态power-domain-state)  
+　　[45.5 一个完整的 UPF 示例](#455-一个完整的-upf-示例)  
+　　　　[45.5.1 完整结构示例](#4551-完整结构示例)  
+　　　　[45.5.2 逐条解读](#4552-逐条解读)  
+　　　　[45.5.3 读懂这张图的关键](#4553-读懂这张图的关键)  
+　　[45.6 UPF 在 ASIC 设计中的应用](#456-upf-在-asic-设计中的应用)  
+　　　　[45.6.1 leaf cell 与 macro 建模](#4561-leaf-cell-与-macro-建模)  
+　　　　[45.6.2 逐步精化（Successive Refinement）](#4562-逐步精化successive-refinement)  
+　　　　[45.6.3 SoC 层次化组合](#4563-soc-层次化组合)  
+　　[45.7 Power-Aware 静态验证](#457-power-aware-静态验证)  
+　　　　[45.7.1 为什么需要静态验证](#4571-为什么需要静态验证)  
+　　　　[45.7.2 供电状态分析](#4572-供电状态分析)  
+　　　　[45.7.3 ISO/LS 分析：缺失与冗余](#4573-isols-分析缺失与冗余)  
+　　　　[45.7.4 更深层的结构性错误](#4574-更深层的结构性错误)  
+　　[45.8 Power-Aware 仿真](#458-power-aware-仿真)  
+　　　　[45.8.1 为什么传统仿真不够](#4581-为什么传统仿真不够)  
+　　　　[45.8.2 供电网络仿真与 X 传播](#4582-供电网络仿真与-x-传播)  
+　　　　[45.8.3 Retention 仿真：save 与 restore](#4583-retention-仿真save-与-restore)  
+　　　　[45.8.4 隔离、上电确认与测试平台](#4584-隔离上电确认与测试平台)  
+　　[45.9 Power-Aware 覆盖率与签核](#459-power-aware-覆盖率与签核)  
+　　　　[45.9.1 为什么需要 Power-Aware 覆盖率](#4591-为什么需要-power-aware-覆盖率)  
+　　　　[45.9.2 三个设计阶段都要验证](#4592-三个设计阶段都要验证)  
+　　　　[45.9.3 结论：Power-Aware 验证是必须的](#4593-结论power-aware-验证是必须的)  
 
 <!-- toc-end -->
 
@@ -8623,3 +8664,956 @@ config 里主要是调了一个 phypwrmodel.
 5. 总结
 
 花费很多篇章，以一个实际案例，讲了 UPF 怎么用，不知道你有没有耐心看完。UPF 是低功耗从纸面迈向真正实现的第一步，有了UPF，设计才算真正完整了。下篇文章接着讲低功耗。
+
+---
+
+# 45. 低功耗设计与 UPF·学习笔记
+
+> 来源：https://mp.weixin.qq.com/s?__biz=MzYzNzk3NjkwNA==&mid=2247484464&idx=1&sn=4b07916977cca114ed8c2b54b19ebdc6&chksm=f0e9ac17c79e25017d4ada1445bc863acb3f96565bcfc9cf908314647f1d6af6a7695c3ad621&scene=178&cur_album_id=4649514985524854785&search_click_id=#rd
+> 作者：Hope
+> update 2026/12/13 19 : 40
+> **已截图**
+
+![](low_power_AI_assets/image-20260915215738767.png)
+
+📖 本篇导读
+
+本文完整整理《低功耗设计与 UPF·学习笔记》，覆盖第1章至第9章，共9个章节。先看这份地图，能帮你快速定位想读的内容：
+
+• **第1章**：低功耗三大技术、UPF 是什么、IEEE 1801 标准演进、三重用途
+
+• **第2章**：功耗域、供电集合、供电网络三层建模
+
+• **第3章**：隔离/电平转换/保持三类接口单元
+
+• **第4章**：电源开关、供电状态、simstate、域状态
+
+• **第5章**：完整 UPF 示例逐条解读
+
+• **第6章**：leaf/macro 建模、逐步精化、SoC 层次化组合
+
+• **第7章**：Power-aware 静态验证：状态分析、ISO/LS 缺失冗余
+
+• **第8章**：Power-aware 仿真：X 传播、retention、ACK、testbench
+
+• **第9章**：Power-aware 覆盖率与三阶段签核
+
+—— 以下进入正文 ——
+
+## 45.1 低功耗设计与 UPF 概述
+
+先进工艺下，功耗成了和性能、面积并重、甚至更重要的设计目标。而"低功耗"不是写几行代码就能实现的，它需要一套**功耗意图（power intent）**的完整描述——这就是 UPF（Unified Power Format）的用武之地。
+
+◆ 核心观点：低功耗三大手段——**power gating**（关断部分域的供电、消除漏电）、**multi-voltage**（不同域用不同电压）、**DVFS**（动态调压调频）。UPF 是基于 Tcl 的功耗意图描述语言，标准从 Accellera UPF 1.0 一路演进到 IEEE 1801-2013（2.1）/1801a-2014（2.2），和 HDL 配合，同时服务于**实现**（综合/DFT/P&R）和**验证**（仿真/形式验证）。
+
+### 45.1.1 为什么要低功耗
+
+![](low_power_AI_assets/image-20260915215738768.png)
+
+图 1-1　低功耗管理技术：power gating、multi-voltage、DVFS（Power management concepts）
+
+芯片功耗分两类，低功耗技术针对它们各施其策：
+
+1. **动态功耗（dynamic power）**：电路翻转时充放电电容产生的功耗，与电压平方、频率、翻转率成正比；
+
+2. **漏电功耗（leakage power）**：晶体管即使在"不工作"时也漏电流，且随工艺缩小**越来越严重**——90nm 之后漏电占比急剧上升，成为待机功耗的主要来源。
+
+对应的三大低功耗管理技术：
+
+|  |  |  |
+| --- | --- | --- |
+| 技术 | 原理 | 削减对象 |
+| **Power Gating** | 关掉部分域的供电，让它们彻底断电 | 漏电功耗（待机） |
+| **Multi-Voltage** | 按性能需求给不同域不同电压 | 动态 + 静态功耗 |
+| **DVFS** | 动态调电压/调频率，按需供给 | 动态功耗（运行时） |
+
+这些技术落地都需要配套的电路结构：**隔离单元（isolation）、电平转换（level shifter）、状态保持（retention）、电源开关（power switch）**——第 3、4 章展开。
+
+### 45.1.2 什么是 UPF
+
+![](low_power_AI_assets/image-20260915215738769.png)
+
+图 1-2　UPF 是什么：IEEE 1801 标准演进（What is UPF）
+
+**UPF（Unified Power Format）** 是一种**功耗意图**描述语言，用来表达"这个芯片怎么供电、怎么关电、怎么省电"。
+
+它有三个关键属性：
+
+• **基于 Tcl**：语法和语义都是 Tcl，可以和其他非 UPF 的 Tcl 混用（所以你能在综合/验证脚本里直接 source UPF 文件）；
+
+• **和 HDL 配合**：UPF 本身不描述逻辑功能，它和 Verilog/VHDL/SystemVerilog 一起，补充"供电结构"这一层信息；
+
+• **标准持续演进**：
+
+• Accellera UPF 1.0（2007）
+
+• IEEE 1801-2009（UPF 2.0）
+
+• IEEE 1801-2013（UPF 2.1）
+
+• IEEE 1801a-2014（UPF 2.2）
+
+◆ 注意：低功耗领域曾有两个竞争标准——UPF（Accellera/IEEE 1801）和 **CPF**（Si2 主导）。现在行业主流是 UPF，CPF 基本退场。所以看到"power intent"时默认说 UPF 即可。
+
+### 45.1.3 UPF 的三重用途
+
+UPF 的价值在于**一份 power intent，全流程复用**：
+
+1. **定义功耗意图**：描述功耗域、供电网络、隔离/电平转换/保持策略、电源状态——回答"哪里能关电、关了怎么保证正确"；
+
+2. **指导实现**：综合、DFT、布局布线（P&R）都读 UPF，据此插入隔离单元、电平转换器、保持触发器、电源开关；
+
+3. **指导验证**：power-aware 仿真、静态验证、覆盖率都读 UPF，验证功耗管理方案是否正确——这正是**验证工程师**的主战场（第 7~9 章）。
+
+一句话：**UPF 是连接"低功耗设计意图"和"硅上实际电路"的桥梁**。设计把意图写进 UPF，实现照着 UPF 造电路，验证照着 UPF 验电路。
+
+◆ 记忆要点：三大低功耗技术 = power gating（砍漏电）＋ multi-voltage（分压）＋ DVFS（动态调）。UPF = 基于 Tcl 的 power intent 语言，标准 IEEE 1801（1.0→2.0→2.1→2.2），与 HDL 配合，同时服务实现和验证。CPF 是竞争标准、已退场。
+
+## 45.2 功耗域与供电网络
+
+UPF 的物理根基是两个概念：**功耗域（power domain）**——把设计划分成可以独立供电/断电的块；**供电网络（supply net/set）**——描述这些块怎么供电。理解这两者，后面所有策略都建立在它们之上。
+
+◆ 核心观点：**Power Domain** 是一组按功耗管理目的统一对待的实例集合，是 UPF 的基本操作单元。**Supply Set（供电集合）** 是一组供电 net，最多含 6 个 function（power/ground/nwell/pwell/deepnwell/deeppwell），每个 domain 有预定义的 `primary`、`default_isolation`、`default_retention` 三套供电集合。供电 net 的电学状态用 `supply_net_type` 建模：OFF / UNDETERMINED / PARTIAL\_ON / FULL\_ON 加上电压值。
+
+### 45.2.1 功耗域（Power Domain）
+
+![](low_power_AI_assets/image-20260915215738770.png)
+
+图 2-1　功耗域（Power domains）
+
+**Power Domain**：被当作一个整体来做功耗管理的**实例集合**。划分功耗域，就是在回答"哪些逻辑要一起关、一起降压"。
+
+关键规则：
+
+• 功耗域存在于一个**逻辑作用域（logical scope）**内，UPF 和 HDL 的标识符在该作用域内必须唯一；
+
+• 所有 UPF 命令都在**当前活动作用域**内执行；
+
+• 一个功耗域可以关联**隔离策略、保持策略、电平转换需求**（第 3 章）。
+
+定义功耗域：
+
+```tcl
+
+create\_power\_domain DUT\_PD -include\_scope        # 整个当前作用域作为一个域
+
+create\_power\_domain C1\_PD -elements {CPU1}       # 只包含 CPU1 这个实例
+
+create\_power\_domain C2\_PD -elements {IP1 CPU2}   # 包含 IP1 和 CPU2 两个实例
+
+```
+
+• `-elements`：指定该域包含哪些实例（不指定的实例归属其父域）；
+
+• `-include_scope`：把当前作用域整体划为一个域；
+
+• `-atomic`：标记"原子域"（不可再分，但实现阶段可被合并，第 6 章）。
+
+### 45.2.2 供电集合（Supply Set）
+
+![](low_power_AI_assets/image-20260915215738771.png)
+
+图 2-2　供电集合（Supply sets）
+
+一个功耗域里的逻辑要用电，供电集合就是**一组供电 net 的抽象**——它把一个域"电从哪里来"这件事打包描述。
+
+一个 supply set 最多包含 **6 个 function**：
+
+```
+
+power, ground, nwell, pwell, deepnwell, deeppwell
+
+```
+
+每个 function 对应一条供电 net（power 是正电源、ground 是地、nwell/pwell 是阱电位等）。一个 supply set 就是一个域**电学上完整的供电模型**。
+
+每个功耗域有几个**预定义**的 supply set：
+
+• **primary**：主供电（正常工作时的电源）；
+
+• **default\_isolation**：给隔离单元供电；
+
+• **default\_retention**：给保持单元供电。
+
+supply set 之间可以**关联（associate）**，抽象地建模供电连接关系：
+
+```tcl
+
+associate\_supply\_set sw1\_ss -handle PD\_u11.primary
+
+associate\_supply\_set PD\_u1.primary -handle PD\_u11.default\_retention
+
+associate\_supply\_set PD\_u1.primary -handle PD\_u11.default\_isolation
+
+```
+
+这表示：PD\_u11 的隔离/保持单元，用 PD\_u1 的主供电来供。
+
+### 45.2.3 供电端口与供电网络
+
+供电集合最终要落到**供电网络（supply net）**上，而供电 net 由**供电端口（supply port）**驱动。
+
+UPF 定义供电 net 的电学状态类型 `supply_net_type`：
+
+```systemverilog
+
+typedef enum (OFF=0, UNDETERMINED, PARTIAL\_ON, FULL\_ON) state;
+
+typedef struct packed {
+
+state  state;
+
+int    voltage;   // 单位 microVolt
+
+} supply\_net\_type;
+
+```
+
+含义：
+
+• **FULL\_ON**：完全上电（正常工作电压）；
+
+• **OFF**：完全断电；
+
+• **PARTIAL\_ON**：部分上电（上电/掉电过程中）；
+
+• **UNDETERMINED**：状态未知。
+
+创建供电端口和网络：
+
+```tcl
+
+create\_supply\_port VDD1 -direction in       # 供电端口
+
+create\_supply\_net  VSS  -domain PD\_SUB1     # 供电网络
+
+create\_supply\_set ss\_ip1 \
+
+-function {power VDD1} -function {ground VSS}   # 供电集合绑定具体 net
+
+```
+
+这三层（port → net → set）串起来，就把"芯片从哪个 pad 供电、走哪条 net、给哪个域"完整描述清楚了。
+
+◆ 记忆要点：Power Domain = 统一供电/断电的实例集合，用 `create_power_domain -elements` 定义。Supply Set = 一组供电 net（≤6 个 function），每域预定义 primary/default\_isolation/default\_retention。Supply net 状态 = OFF/UNDETERMINED/PARTIAL\_ON/FULL\_ON + 电压，用 `create_supply_port/net/set` 逐层建模。
+
+## 45.3 接口单元：隔离、电平转换与保持
+
+功耗域一旦能独立断电/降压，**域边界**就出问题了：一个域关电了，它连出去的信号会不会把隔壁域搞乱？两个域电压不同，信号怎么传？域断电后，寄存器里的状态怎么保住？这三个问题分别由**隔离（isolation）、电平转换（level shifter）、保持（retention）**解决。
+
+◆ 核心观点：三类接口单元各管一件事——**Isolation** 在源域断电时把输出钳位到固定值（防止浮动信号传出去），**Level Shifter** 在不同电压域之间转换信号摆幅，**Retention** 在断电期间保住关键寄存器的状态。它们通过 `set_isolation`、`set_level_shifter`、`set_retention` 策略声明，由实现工具实际插入对应单元。
+
+### 45.3.1 隔离单元（Isolation）
+
+![](low_power_AI_assets/image-20260915215738772.png)
+
+图 3-1　隔离单元与电平转换单元（Domain interfaces：Isolation / Level shifter）
+
+**问题**：power gating 把某个域断电后，该域的**输出会浮动（悬空）**——既不是稳定的 0 也不是 1。如果这个输出连到隔壁还开着的域，就会把 X 值、甚至亚稳态传过去，造成逻辑错误。
+
+**Isolation cell（隔离单元）**：正常模式时原样传递逻辑值；当控制信号断言时，把输出**钳位**到指定逻辑值（0 或 1）。
+
+```tcl
+
+set\_isolation iso\_pd\_u11 -domain PD\_u11 \
+
+-location self -clamp\_value {1} -applies\_to outputs
+
+```
+
+• `-clamp_value {1}`：断电时输出钳到 1（`{0}` 则钳到 0）；
+
+• `-applies_to outputs`：隔离该域的输出（也可只隔离 input/部分端口）；
+
+• `-location self`：隔离单元放在该域内部（还可放父域等）。
+
+**关键点**：隔离单元自己必须**始终有电**（由 `default_isolation` 供电集合供电），否则它自己都断电了还怎么钳位——这正是第 7 章"ISO supply 错误"要检查的。
+
+### 45.3.2 电平转换单元（Level Shifter）
+
+**问题**：multi-voltage 设计里，相邻两个域电压不同（比如 1.2V 域驱动 0.8V 域）。高电压摆幅的信号打到低压域的栅极上，可能损坏器件或无法正确识别。
+
+**Level shifter（电平转换单元）**：把输入电压摆幅转换成输出电压摆幅——1.2V 的信号进来，转成 0.8V 的信号出去（或反向升压）。
+
+```tcl
+
+set\_level\_shifter ls\_pd\_u12 -domain PD\_u12 -applies\_to inputs
+
+```
+
+• 工具会根据驱动域和接收域的电压差，在边界插入合适的 level shifter 单元；
+
+• 和 isolation 一样，LS 的供电也必须合理（第 7 章"LS supply"检查）。
+
+### 45.3.3 保持单元（Retention）
+
+![](low_power_AI_assets/image-20260915215738773.png)
+
+图 3-2　状态保持（Retention）
+
+**问题**：域断电后，里面所有寄存器的状态都会丢失。但有些状态（配置、计数器、握手机制）断电前必须**记住**，上电后要**恢复**，否则整个系统要重来。
+
+**Retention（状态保持）**：给选定的时序单元（或 memory）加保持功能，使它们在主供电掉电期间仍能保住状态。
+
+```tcl
+
+set\_retention ret\_pd\_u11 -domain PD\_u11 \
+
+-elements {U11/ret1} \
+
+-save\_signal   {U11/ret\_n high} \
+
+-restore\_signal {U11/ret\_n low}
+
+```
+
+• `-elements`：哪些寄存器需要保持；
+
+• `-save_signal`：断电前用这个信号把状态"存进"保持单元（`high` 表示高电平有效）；
+
+• `-restore_signal`：上电后用这个信号把状态"取回"。
+
+保持单元典型实现是**保持触发器（retention flop）**——主锁存器正常工作，从锁存器由常开电源（always-on）供电，断电时状态锁在从锁存器里。
+
+### 45.3.4 策略声明 vs 单元插入
+
+注意一个概念分层：UPF 里这三类都是**"策略（strategy）"声明**——`set_isolation`/`set_level_shifter`/`set_retention` 说的是"**这里需要**隔离/电平转换/保持"，并不直接指定用哪个库单元。
+
+到了实现阶段，工具才会把策略**映射到具体库单元**：
+
+```tcl
+
+use\_interface\_cell sw\_low -strategy sw\_iso\_c0 -domain PD\_IP \
+
+-lib\_cells $list\_lib\_cells
+
+```
+
+这种"先声明策略、后映射单元"的分层，正是 UPF 能让同一份 power intent 跨工艺、跨工具复用的原因。
+
+◆ 记忆要点：Isolation 断电时钳位输出（`set_isolation -clamp_value`），Level Shifter 跨电压转换摆幅（`set_level_shifter`），Retention 断电保持状态（`set_retention -save_signal -restore_signal`）。三者都是策略声明，实现阶段才映射到库单元（`use_interface_cell`）。隔离/保持单元本身要始终有电。
+
+## 45.4 电源开关与供电状态
+
+前面讲的是"结构"（域、供电、接口单元），这一章讲"行为"——电是怎么被开关控制的、一个域有哪些合法供电状态、断电后仿真该怎么表现。这是 power-aware 验证的核心建模对象。
+
+◆ 核心观点：**Power Switch** 用控制信号的布尔函数，条件性地把输入供电连到输出供电（可切 power 也可切 ground）。**Supply State** 描述一个供电集合的合法状态组合（用 `add_power_state` + `supply_expr`/`logic_expr` 定义）。**Simstate** 定义该状态下单元的仿真语义——最关键是 `CORRUPT`（断电后输出/状态损坏，仿真里表现为 X）和 `NORMAL`（正常）。
+
+### 45.4.1 电源开关（Power Switch）
+
+![](low_power_AI_assets/image-20260915215738774.png)
+
+图 4-1　电源开关（Power switches）
+
+**Power Switch**：一个条件性地把**输入供电 net** 连到**输出供电 net** 的元件。它的开/关由控制端口（control port）的**布尔函数**决定：
+
+```tcl
+
+create\_power\_switch SW1 \
+
+-domain PD\_u1 \
+
+-output\_supply\_port {swout sw1\_out\_net} \
+
+-input\_supply\_port  {swin  PD\_u1.primary.power} \
+
+-control\_port       {swctrl swCtl1} \
+
+-on\_state  {SWon  swin swctrl} \
+
+-off\_state {SWoff !swctrl}
+
+```
+
+• `-on_state`：`SWon` 状态下，当 `swctrl` 为真时，`swin` 的电压传到 `swout`（开关导通）；
+
+• `-off_state`：`!swctrl` 时输出端口关闭（断电）；
+
+• **power 和 ground 都能被开关切**（切 power 叫 header switch，切 ground 叫 footer switch）。
+
+开关可以"开、关、部分开"三种状态，`Match`（导通）= 输入电压传到输出，`No Match`（关断）= 输出端口关闭。
+
+### 45.4.2 供电状态（Supply State）
+
+![](low_power_AI_assets/image-20260915215738775.png)
+
+图 4-2　供电状态（Supply sets power states）
+
+一个供电集合的**供电状态**，描述它供电 net 的**期望状态组合**——哪些函数是 FULL\_ON、哪些是 OFF、电压多少：
+
+```tcl
+
+add\_power\_state PdA.primary \
+
+-state GO\_MODE  {-logic\_expr {SW\_ON} -simstate NORMAL \
+
+-supply\_expr {{power == {FULL\_ON 0.8}} \
+
+&& {ground == {FULL\_ON 0}} && {nwell == {FULL\_ON 0.8}}} \
+
+-state OFF\_MODE {-logic\_expr {!SW\_ON} -simstate CORRUPT \
+
+-supply\_expr {power == {OFF}}}
+
+```
+
+• **`logic_expr`**：用逻辑信号（如开关控制 `SW_ON`）表达"什么条件下处于这个状态"；
+
+• **`supply_expr`**：用供电 net 的电气值（`FULL_ON` + 电压）表达"这个状态下各 function 的电气状态"；
+
+• **`simstate`**：这个状态下的仿真语义（见 4.3）。
+
+所以一个 state = "逻辑条件 + 电气状态 + 仿真语义"三件套。
+
+### 45.4.3 Simstate：断电后的仿真语义
+
+**Simstate** 回答一个关键问题：**这个供电状态下，连在这个供电集合上的单元该怎么表现？** 六种：
+
+|  |  |  |
+| --- | --- | --- |
+| Simstate | 组合逻辑 | 时序逻辑 |
+| **NORMAL** | 正常工作 | 正常工作 |
+| **CORRUPT** | 输出损坏 | 状态损坏 |
+| CORRUPT\_ON\_ACTIVITY | 输入稳定则保持 | 状态损坏 |
+| CORRUPT\_ON\_CHANGE | 输出稳定则保持 | 状态损坏 |
+| CORRUPT\_STATE\_ON\_ACTIVITY | 正常工作 | 输入稳定则保持 |
+| CORRUPT\_STATE\_ON\_CHANGE | 正常工作 | 输出稳定则保持 |
+
+最常用的两个：
+
+• **NORMAL**：域正常上电，逻辑照常工作、带真实时序；
+
+• **CORRUPT**：域断电，**组合逻辑输出和时序状态都损坏**——在 power-aware 仿真里，这表现为该域输出变成 **X**（未知态），从而让下游也看到 X。
+
+这个"断电 → X"的语义是 power-aware 仿真的基石：它能暴露"断电时序不对导致 X 传播到不该传播的地方"这类 bug（第 8 章）。
+
+### 45.4.4 功耗域状态（Power Domain State）
+
+单个供电集合有状态，整个**功耗域**也有状态——描述这个域允许在哪些状态之间运作：
+
+```tcl
+
+add\_power\_state PD\_IP -domain \
+
+-state {nom -logic\_expr {(ss\_ip1 == nom) && (ss\_ip2 != off)}}
+
+```
+
+• 域的 state 用 `logic_expr` 定义，可以引用**供电集合的状态**、**逻辑端口/net 值**、**子域状态**、**区间函数**；
+
+• 所有 state 都定义完后，可以标记**状态表 complete**——剩下没定义的状态组合一律视为非法（这是静态验证的重要输入，第 7 章）。
+
+从供电集合状态 → 域状态 → **系统状态**（第 6 章 SoC 层），逐级向上，最终构成"整个芯片有哪些合法功耗状态、状态之间怎么转"的完整模型。
+
+◆ 记忆要点：Power Switch 用控制布尔函数切供电（`create_power_switch -on_state/-off_state`，可切 power 或 ground）。Supply State = `logic_expr`（逻辑条件）＋ `supply_expr`（电气值）＋ `simstate`（仿真语义）。Simstate 核心是 NORMAL（正常）与 CORRUPT（断电→X）。域状态再向上组成系统状态，标记 complete 后未定义状态一律非法。
+
+## 45.5 一个完整的 UPF 示例
+
+前面几章是"零件"，这一章把它们拼起来，看一个完整的 UPF 文件长什么样、每条命令在干什么。读完这章，你就能读懂（和写出）真实项目里的 UPF 了。
+
+◆ 核心观点：一个完整的 UPF 结构 = **定义域 + 定义供电网 + 定义电源开关 + 关联供电集合 + 声明隔离/保持策略**，按"结构先行、行为随后"的顺序组织。下面这个例子涵盖了一个带 power gating 的子域所需的一切。
+
+### 45.5.1 完整结构示例
+
+![](low_power_AI_assets/image-20260915215738776.png)
+
+图 5-1　完整 UPF 结构示例（UPF structure command example）
+
+下面是教程里的一个典型 UPF 结构（两个子域 PD\_u11、PD\_u12 挂在父域 PD\_u1 下，各自带电源开关、隔离、保持）：
+
+```tcl
+
+set\_design\_top U1
+
+create\_power\_domain PD\_u1  -include\_scope
+
+create\_power\_domain PD\_u11 -elements {U1/U11}
+
+create\_power\_domain PD\_u12 -elements {U1/U12}
+
+create\_supply\_net sw1\_out\_net
+
+create\_power\_switch SW1 \
+
+-domain PD\_u1 \
+
+-output\_supply\_port {swout sw1\_out\_net} \
+
+-input\_supply\_port  {swin PD\_u1.primary.power} \
+
+-control\_port       {swctrl swCtl1} \
+
+-on\_state  {SWon  swin swctrl} \
+
+-off\_state {SWoff !swctrl}
+
+create\_supply\_set sw1\_ss \
+
+-function {power sw1\_out\_net} \
+
+-function {ground PD\_u1.primary.ground}
+
+associate\_supply\_set sw1\_ss        -handle PD\_u11.primary
+
+associate\_supply\_set PD\_u1.primary -handle PD\_u11.default\_retention
+
+associate\_supply\_set PD\_u1.primary -handle PD\_u11.default\_isolation
+
+set\_isolation iso\_pd\_u11 -domain PD\_u11 \
+
+-location self -clamp\_value {1} -applies\_to outputs
+
+set\_retention ret\_pd\_u11 -domain PD\_u11 \
+
+-elements {U11/ret1} \
+
+-save\_signal    {U11/ret\_n high} \
+
+-restore\_signal {U11/ret\_n low}
+
+```
+
+### 45.5.2 逐条解读
+
+按"结构 → 供电 → 行为"的顺序读：
+
+1. **`set_design_top U1`**：指定顶层设计；
+
+2. **`create_power_domain`**（三条）：先建父域 PD\_u1（包含整个 U1），再建两个子域 PD\_u11、PD\_u12（各含一个实例）。**域是嵌套的**——子域挂在父域下；
+
+3. **`create_supply_net sw1_out_net`**：建一条供电 net，作为 SW1 开关的输出；
+
+4. **`create_power_switch SW1`**：建电源开关。输入是父域主供电（`PD_u1.primary.power`），输出是 `sw1_out_net`，由控制信号 `swCtl1` 控制通断；
+
+5. **`create_supply_set sw1_ss`**：建供电集合，把 power function 绑到 `sw1_out_net`、ground 复用父域的地；
+
+6. **`associate_supply_set`**（三条）：把供电集合关联到子域——
+
+• `sw1_ss` 作为 PD\_u11 的主供电（即 PD\_u11 由开关后的 net 供电，可以被断电）；
+
+• PD\_u1 的主供电作为 PD\_u11 的**保持供电**和**隔离供电**（即：即使 PD\_u11 断电，它的保持/隔离单元仍由父域的常开供电维持）；
+
+7. **`set_isolation`**：声明 PD\_u11 的输出要隔离，断电时钳位到 1；
+
+8. **`set_retention`**：声明 `U11/ret1` 这个寄存器要状态保持，save/restore 都由 `ret_n` 信号控制（高电平 save、低电平 restore）。
+
+### 45.5.3 读懂这张图的关键
+
+这个例子的精髓在于**三层供电关系**：
+
+• **父域 PD\_u1 常开**，主供电永远在；
+
+• **子域 PD\_u11 可断电**——它的主供电来自开关 `sw1_out_net`，SW1 一关，PD\_u11 就没电了；
+
+• **但 PD\_u11 的隔离/保持单元不能断电**——所以它们由父域的常开供电（`default_isolation` / `default_retention`）供电。
+
+这就是低功耗设计的经典套路：**"逻辑可以睡，但看门的（隔离/保持）不能睡"**。理解了这层关系，就理解了整个 UPF 结构的设计意图。
+
+◆ 记忆要点：完整 UPF = `create_power_domain`（建域，可嵌套）→ `create_supply_net`/`create_power_switch`（建供电/开关）→ `create_supply_set` + `associate_supply_set`（绑供电）→ `set_isolation`/`set_retention`（声明策略）。核心套路：子域可断电，但它的隔离/保持单元由父域常开供电维持。
+
+## 45.6 UPF 在 ASIC 设计中的应用
+
+前五章把 UPF 语法讲透了，这一章换个视角：**UPF 在真实 ASIC 流程里怎么流转**——从 IP 供应商交付，到集成商配置，再到实现落地，最后在 SoC 顶层拼成完整的供电系统。
+
+◆ 核心观点：UPF 的生命周期是**逐步精化（successive refinement）**的——IP 供应商给"约束"（哪些是原子域、哪些寄存器要保留），集成商做"配置"（合并域、建控制端口、落实隔离/保持策略），实现阶段做"落地"（建供电端口、电源开关、映射库单元）。SoC 层面用 `load_upf -scope` 做**层次化组合**，再建供电网络、系统电源状态和状态转换。
+
+### 45.6.1 leaf cell 与 macro 建模
+
+UPF 要和库、物理信息配合，才能知道"每个单元的供电引脚在哪"：
+
+• **leaf cell（叶子单元）**：没有后代的实例，典型是标准单元。它的供电信息来自三处：HDL（仿真模型）、UPF（低功耗单元规格）、**Liberty（.lib，实现用）**、LEF（物理设计用）；
+
+• **macro（宏/IP）**：
+
+• **软宏（soft macro）**：以可综合 HDL 交付，工艺无关；
+
+• **硬宏（hard macro）**：以 LEF/GDS 交付，工艺相关，本身也是 leaf cell（如 SRAM）。
+
+Liberty 里的 `pg_pin`、`is_macro_cell` 等属性，配合 UPF 的 `UPF_is_leaf_cell`、`UPF_is_macro_cell` 属性，让工具知道"哪些引脚是供电引脚、怎么连"。UPF 支持对 leaf cell 做**显式、隐式、自动**三种供电连接方式。
+
+### 45.6.2 逐步精化（Successive Refinement）
+
+![](low_power_AI_assets/image-20260915215738777.png)
+
+图 6-1　逐步精化：约束→配置→实现（Successive refinement）
+
+同一份 power intent，在不同设计阶段被**逐层补全**，这是 UPF 可复用的核心机制。三个阶段：
+
+**① 约束（IP provider 提供）**——只给"必须满足的要求"，不给实现细节：
+
+```tcl
+
+create\_power\_domain PD\_IP1 -elements {u\_inst\_ip1} -atomic   # 原子域
+
+set\_retention\_elements PD\_IP1\_ret\_elem -elements $ip1\_elem\_list   # 要保留哪些寄存器
+
+set\_port\_attributes -elements $ip1\_elem\_list -applies\_to outputs -clamp\_value 0   # 钳位值
+
+add\_power\_state PD\_IP1 -state {nom -logic\_expr {...}}   # 合法状态
+
+```
+
+注意：这里**不指定** retention flop 类型、不指定隔离控制信号、不指定电压值——只声明"需要保留/需要隔离/合法状态"。
+
+**② 配置（IP integrator 做）**——根据 RTL 配置把需求落实：
+
+```tcl
+
+create\_composite\_domains PD\_IP -subdomains {PD\_IP1 PD\_IP2}   # 合并域
+
+create\_logic\_port pwronin -direction in    # 建功耗控制端口
+
+set\_isolation sw\_iso\_c0 -domain PD\_IP -applies\_to outputs \
+
+-clamp\_value 0 -isolation\_signal iso -isolation\_sense high -location self
+
+set\_retention sw\_ret -domain PD\_IP -elements $ip1\_elem\_list -retention\_condition {ret}
+
+```
+
+**③ 实现（技术相关）**——补上真实供电和库单元：
+
+```tcl
+
+create\_supply\_port VDD1 -direction in
+
+add\_power\_state ss\_ip1 -update -supply -state {nom -supply\_expr {...}}
+
+create\_power\_switch PSW\_PD\_IP -domain PD\_IP ...   # 建真实电源开关
+
+use\_interface\_cell sw\_low -strategy sw\_iso\_c0 -domain PD\_IP -lib\_cells $list\_lib\_cells   # 映射库单元
+
+```
+
+三个阶段串起来：**约束（what）→ 配置（how）→ 实现（which cells）**，越往后越具体，但始终基于同一份 intent。
+
+### 45.6.3 SoC 层次化组合
+
+真正的 SoC 顶层，UPF 是**分模块、分层次**组织的，用 `load_upf` 按作用域装载：
+
+```tcl
+
+load\_upf $env(UPF\_PATH)/module1/upf/module1.upf -scope core\_inst/module1\_inst
+
+load\_upf $env(UPF\_PATH)/module2/upf/module2.upf -scope core\_inst/module2\_inst
+
+source $env(UPF\_PATH)/top\_level/upf/create\_supply\_ports.upf
+
+```
+
+SoC 集成还要做几件事：
+
+1. **供电网络构建**：把各模块的供电端口、pad 环、LDO 输出连起来（`connect_supply_net`）；
+
+2. **供电等价简化**：多个功能等价的供电用 `set_equivalent -function_only` 合并，减少端口/net 数量；
+
+3. **系统电源状态**：在顶层域定义系统级状态（第 4 章域状态的上层），用 `logic_expr` 引用各供电集合/域的状态；
+
+4. **状态转换**：用 `describe_state_transition` 声明**合法**和**非法**的转换，供仿真验证状态跳变是否正确。
+
+```tcl
+
+add\_power\_state PD\_TOP -state {on -logic\_expr {...}} -state {alloff -logic\_expr {...}}
+
+describe\_state\_transition i1 -object PD\_TOP -from {alloff} -to {on} -illegal   # 非法：不允许直接上电
+
+describe\_state\_transition t1 -object PD\_TOP -from {on} -to {var1off var2off}   # 合法转换
+
+```
+
+这套"系统状态 + 合法/非法转换"的模型，正是 power-aware 验证要逐条核对的对象（第 7~9 章）。
+
+◆ 记忆要点：leaf cell/macro 的供电靠 Liberty（pg\_pin）＋ UPF 属性建模。Successive refinement = 约束（what，IP 供应商）→ 配置（how，集成商）→ 实现（which cells，技术相关）。SoC 用 `load_upf -scope` 层次化组合，再建供电网络（`connect_supply_net`）、系统电源状态（`add_power_state`）和状态转换（`describe_state_transition`，可标 illegal）。
+
+## 45.7 Power-Aware 静态验证
+
+从这一章开始进入**验证工程师的主场**。Power-aware 静态验证不用跑仿真、不涉及时域，它把 HDL、UPF、Liberty 一起做**结构级分析**，快速揪出功耗意图里的低级错误——通常一个命令就能跑，几秒钟出报告，比仿真便宜几个数量级。
+
+◆ 核心观点：Power-aware 静态验证检查两件事——**功耗意图本身的正确性/完整性**，和**意图与实际设计的一致性**。核心分析是**供电状态分析**：找 OFF→ON 路径（需要隔离，否则漏电）、找电压差路径（需要电平转换）。典型错误：**missing/redundant ISO/LS**、**ISO/LS 供电错误**、**控制信号连接/极性错误**、**always-on buffer 供电错误**。
+
+### 45.7.1 为什么需要静态验证
+
+![](low_power_AI_assets/image-20260915215738778.png)
+
+图 7-1　Power-aware 静态验证流程（Static verification）
+
+传统验证不涉及电压/功耗跳变，但低功耗设计里，功耗管理方案本身就是 bug 高发区。功耗相关的 bug 分三类：
+
+• **结构性（structural）**：少了隔离单元、电平转换器没插对、供电连错；
+
+• **控制时序（control sequencing）**：断电/隔离/恢复的顺序不对（这类要靠仿真，第 8 章）；
+
+• **架构性（architectural）**：功耗域划分、状态定义本身不合理。
+
+**静态验证**针对第一类（结构性）：它不涉及时域，纯靠分析 HDL + UPF + Liberty 的一致性来找 bug。
+
+```
+
+HDL (DUT)  ─┐
+
+Liberty    ─┼──►  静态验证工具  ──►  报告
+
+(.lib)     │      (Performs Analysis)
+
+UPF       ─┘
+
+```
+
+优势：**不用写测试向量、不用仿真激励，几秒就能查完**。所以它应该最先跑——在写 power-aware testbench 之前，先把结构性问题清干净。
+
+### 45.7.2 供电状态分析
+
+![](low_power_AI_assets/image-20260915215738779.png)
+
+图 7-2　供电状态分析表（Power state analysis）
+
+静态验证的基础是**供电状态分析（power state analysis）**：工具枚举每个供电集合的所有状态组合，看每个域在哪些状态下 ON、哪些状态下 OFF。
+
+例：四个域（VAO/VCORE/VMEM1/VMEM2）在五个系统状态下各自的电压：
+
+```
+
+VAO     VCORE    VMEM1    VMEM2
+
+St1   1.2     0.8      0.8      0.8
+
+St2   1.2     0.8      0.8      OFF
+
+St3   0.8     0.8      OFF      OFF
+
+St4   0.8     OFF      OFF      OFF
+
+St5   OFF     OFF      OFF      OFF
+
+```
+
+从这个表，工具能推导出两个需求：
+
+• **ISO 需求**：找 **OFF→ON 的路径**——源域会断电、接收域还开着，这种路径必须加隔离，否则漏电 + X 传播；
+
+• **LS 需求**：找**源端和接收端电压不同**的路径——必须加电平转换。
+
+所以状态分析是后续所有检查的地基：先算清楚"谁在什么时候 ON/OFF"，再检查"ON/OFF 边界上的保护单元够不够"。
+
+### 45.7.3 ISO/LS 分析：缺失与冗余
+
+![](low_power_AI_assets/image-20260915215738780.png)
+
+图 7-3　隔离单元分析（ISO analysis）
+
+有了状态表，静态验证检查每条跨域路径上的隔离/电平转换是否**恰好够**：
+
+**Isolation 分析：**
+
+• **Missing ISO（缺失隔离）**：某条路径存在"源域 OFF、接收域 ON"的状态，但没声明隔离策略 → 漏报，必须补；
+
+• **Redundant ISO（冗余隔离）**：某条路径**不存在**"源 OFF 接收 ON"的状态，却声明了隔离 → 多余，浪费面积/功耗，应去掉。
+
+**Level Shifter 分析：**
+
+• **Missing LS（缺失电平转换）**：驱动端和接收端工作电压不同，但没声明 LS → 必须补；
+
+• **Redundant LS（冗余电平转换）**：两端电压没有差异，却声明了 LS → 多余。
+
+判断标准一句话：**保护单元要"在需要的地方必须有、在不需要的地方不能有"**。多了浪费、少了出错，静态验证就是查这个"恰好"。
+
+### 45.7.4 更深层的结构性错误
+
+除了缺失/冗余，还有几类更隐蔽的错误，静态验证也能查：
+
+1. **控制信号被会断电的域驱动**：控制信号（如隔离使能）的驱动域可能被关掉，导致接收逻辑还开着时控制信号已经悬空——**控制信号驱动域的供电必须至少和接收逻辑一样 ON**；
+
+2. **ISO 供电错误**：隔离单元自己的供电（`default_isolation`）必须**至少和接收逻辑一样 ON**。如果隔离单元供错了电（比如用了会断电的域供电），断电时隔离单元自己先失效，等于没隔离；
+
+3. **控制连接/极性错误**：隔离单元的控制信号连错、极性反了——UPF 里声明的隔离策略要和网表里实际插入的 ISO 单元**逐一比对**（单元类型、控制连接、极性）；
+
+4. **Always-on buffer 供电错误**：feed-through 路径（穿通路径）上的 buffer 必须用**常开供电**，如果用错供电，断电时 buffer 失效，信号路径断了。
+
+这些错误的特点都是"静态就能看出来，不用仿真"——所以静态验证是 power-aware 验证的**第一道闸**，快速、廉价，先把低级结构错误清零。
+
+◆ 记忆要点：静态验证 = HDL + UPF + Liberty 做结构分析，无时域、免测试向量。先做供电状态分析（谁在何时 ON/OFF），再查 ISO/LS 的 missing/redundant。进阶检查：控制信号驱动域要够 ON、ISO 供电要够 ON、控制极性要匹配网表、always-on buffer 要用常开供电。顺序：先静态（清结构错）→ 再仿真（清时序错）。
+
+## 45.8 Power-Aware 仿真
+
+静态验证查"结构对不对"，但"断电→隔离→恢复"这种**时序相关**的 bug，必须靠仿真。Power-aware 仿真在普通功能仿真之上，加入了功耗效应：供电网络怎么变、断电域怎么表现、保持状态怎么存/取。
+
+◆ 核心观点：Power-aware 仿真 = 功能仿真 + **供电网络仿真**。关键机制：**OFF 域的输出损坏（corruption）**——在仿真里表现为 X 传播，从而暴露"X 不该传到的路径"。要验证的时序包括：**隔离使能先于断电、后于上电**，**retention 的 save/restore 时序**，**power switch 的 ACK**。测试平台用 `UPF::supply_on/supply_off` 建模片外供电。
+
+### 45.8.1 为什么传统仿真不够
+
+![](low_power_AI_assets/image-20260915215738781.png)
+
+图 8-1　Power-aware 仿真（Power aware simulation）
+
+传统功能仿真完全不管电压/功耗：它假设所有逻辑永远有电、永远正常工作。但低功耗设计里，域会断电、会降压，这些状态跳变的**顺序**直接决定对错。
+
+Power-aware 仿真的输入多了一层：
+
+```
+
+HDL (DUT) ─┐
+
+Libraries  ─┤
+
+(.v/.sv)   ├──►  Power-Aware 仿真器 ──►  波形 / 报告 / 覆盖率
+
+Power-aware │
+
+Testbench ─┤
+
+UPF       ─┘
+
+```
+
+它抓的是**控制时序（control sequence）**和**架构性（architectural）** bug：断电前有没有先隔离？上电后有没有先恢复再取消隔离？这些"先做什么、后做什么"的问题，只有仿真能验证。
+
+### 45.8.2 供电网络仿真与 X 传播
+
+Power-aware 仿真的核心机制是**供电网络仿真**：
+
+1. **仿真供电网络**：UPF 里的 supply net 被当作真实对象仿真，工具跟踪每个域当前是 ON 还是 OFF；
+
+2. **Shutdown corruption（断电损坏）**：当一个域进入 OFF（`simstate = CORRUPT`）状态，它的**输出在仿真里变成 X**——因为真实电路里断电域的浮动输出就是未知的；
+
+3. **X 传播**：这个 X 会沿着连线传到下游还开着的域，暴露"X 污染了不该污染的逻辑"；
+
+4. **Virtual ISO 插入**：如果 UPF 声明了隔离，仿真器在边界"虚拟插入"隔离单元，把 X 钳住、不让它传播——于是"有没有隔离"在仿真里就有了可见的行为差异。
+
+所以 power-aware 仿真能回答一个关键问题：**断电的域会不会把 X 漏到还开着的域？** 漏了就是 bug（要么缺隔离，要么断电时序错了）。
+
+### 45.8.3 Retention 仿真：save 与 restore
+
+保持寄存器的存/取时序，是 power-aware 仿真重点验证对象：
+
+```tcl
+
+set\_retention ret\_pd\_u11 -domain PD\_u11 -elements {U11/ret1} \
+
+-save\_signal   {U11/ret\_n high} \
+
+-restore\_signal {U11/ret\_n low}
+
+```
+
+仿真要确认：
+
+• **SAVE 时序**：断电前，`save` 信号要先有效，把状态存进保持单元——save 太晚，状态没存进去就断电了；
+
+• **RESTORE 时序**：上电后，`restore` 信号再把状态取回——restore 太早，供电还没稳定就取，取回的是垃圾；
+
+• **Partial retention（部分保持）**：只保持了一部分寄存器，要验证"**保持的够不够恢复到原始状态**"——保持少了，上电后状态不完整；保持多了，浪费面积和功耗。
+
+### 45.8.4 隔离、上电确认与测试平台
+
+**隔离（ISO）控制时序**：隔离使能（ISO\_EN）必须**在断电（PWR\_EN）之前有效、在上电之后撤销**：
+
+```
+
+ISO\_EN  ████████████████████          先隔离
+
+PWR\_EN        ████████████            再断电 / 后上电
+
+VDD               ▁▁▁▁▁███            电压掉下去再起来
+
+```
+
+顺序错了（比如先断电、隔离还没生效），就会出现"X 传播窗口"。
+
+**Power switch ACK**：真实电源开关从"命令上电"到"电压稳定"有延迟，`ACK` 信号用于确认域**真的上电完成**了。仿真里用 `ack_delay` 建模这个延迟：
+
+```
+
+PWR\_EN  ████████████
+
+VDD           ▁▁▁▁▁██████
+
+ACK                  ████  (ack\_delay 后)
+
+```
+
+只有 ACK 之后，才能做复位、撤销隔离——否则在电压没稳时就开始操作，会得到不确定行为。
+
+**Power-aware 测试平台**：测试平台里用 UPF 提供的 API 控制片外供电：
+
+```systemverilog
+
+initial begin
+
+UPF::supply\_on("VCORE", 0.8);   // 上电 0.8V
+
+UPF::supply\_on("VAO",   1.2);   // 上电 1.2V
+
+...
+
+UPF::supply\_off("VCORE");       // 关电
+
+...
+
+end
+
+```
+
+这样测试平台能主动演练"上电→工作→断电→恢复"的完整序列，配合断言检查每个阶段的正确性。
+
+◆ 记忆要点：Power-aware 仿真 = 功能仿真 + 供电网络仿真，核心是 **OFF 域 corruption → X 传播**，暴露隔离缺失/时序错误。要验：ISO\_EN 先于断电、后于上电；retention 的 save/restore 时序（保持够不够）；power switch ACK（ack\_delay）后才能复位/撤隔离。测试平台用 `UPF::supply_on/off` 控制片外供电。
+
+## 45.9 Power-Aware 覆盖率与签核
+
+静态验证清了结构错误，仿真清了时序错误，但"验得够不够"还得用**覆盖率**来度量。Power-aware 覆盖率回答的问题很直接：**设计为它而做的那些电源状态和转换，仿真向量到底跑到没有？**
+
+◆ 核心观点：功能覆盖率只看功能、不看功耗。Power-aware 覆盖率要覆盖三样东西——**系统电源状态**（每个设计状态都被跑到）、**合法转换**（每条合法状态跳变都被跑到）、**非法转换**（负测试，确认系统不会进入非法状态后行为不确定）。低功耗验证必须在 **RTL、网表、PG 网表**三个设计阶段都做。
+
+### 45.9.1 为什么需要 Power-Aware 覆盖率
+
+![](low_power_AI_assets/image-20260915215738782.png)
+
+图 9-1　Power-aware 覆盖率（Power aware coverage）
+
+功能覆盖率（Functional coverage）只针对**设计功能**，不考虑功耗效应。但一个低功耗芯片，"功能对了"不等于"功耗管理对了"——有可能功能向量跑了一大堆，却从来没进过"关电"状态，那 power gating 相关的 bug 一个都没暴露。
+
+Power-aware 覆盖率专门盯功耗维度，要覆盖三个对象：
+
+1. **系统电源状态覆盖**：设计为它定义的那些电源状态（如 `on`、`var1off`、`alloff`），仿真向量必须**每个都跑到**——不能只跑"正常工作"状态；
+
+2. **转换覆盖**：所有**合法**的状态转换（`describe_state_transition` 声明的），都要被仿真触发；
+
+3. **非法转换负测试**：用**负测试（negative test）**覆盖**非法**转换，确认系统进入非法状态时不会产生不确定行为（或者能被可靠阻止）。
+
+这套覆盖率的思路，和功能验证里的"功能覆盖率 + 断言负测试"完全同构——只是把"功能空间"换成了"功耗状态空间"。
+
+### 45.9.2 三个设计阶段都要验证
+
+低功耗验证不是只在一个阶段做，而是要在**三个抽象层次**都验证：
+
+|  |  |  |
+| --- | --- | --- |
+| 阶段 | 对象 | 验证重点 |
+| **RTL** | HDL + UPF | 功耗意图的逻辑正确性（状态机、控制时序） |
+| **网表（netlist）** | 综合后网表 + UPF | 隔离/电平转换/保持单元是否按意图插入 |
+| **PG 网表** | 带供电网络的网表 | 真实供电连接、电源开关、pad 供电是否正确 |
+
+• **RTL 阶段**：最便宜，抓架构性和控制时序 bug（静态验证 + 仿真 + 覆盖率都在这个阶段最早跑）；
+
+• **网表阶段**：综合插入单元后，确认"意图"和"实际单元"一致（比如第 7 章的 ISO 极性比对）；
+
+• **PG 网表阶段**：加入真实供电网络（power/ground 网络、电源开关），做最接近硅的验证。
+
+每个阶段的 bug 越早抓到越便宜——RTL 阶段抓一个 bug 的代价，可能只有网表阶段的十分之一、流片后的百分之一。
+
+### 45.9.3 结论：Power-Aware 验证是必须的
+
+教程的结论，也是这一篇的总结：
+
+1. 当今的 SoC **几乎都有低功耗设计**（power gating、multi-voltage、DVFS 是标配）；
+
+2. **Power-aware 验证在 RTL、网表、PG 网表三个阶段都是 must**，缺一环都可能流片失败；
+
+3. **静态验证**负责快速清结构错误（不用写测试向量）；
+
+4. **仿真**负责清控制时序和架构错误（需要 power-aware testbench）；
+
+5. **覆盖率**保证所有功耗场景都被验证过。
+
+对验证工程师来说，这意味着：**低功耗验证是验证职责的一部分，而不是"设计的事"**。验证工程师要能读懂 UPF、写 power-aware testbench、跑静态检查、盯 power-aware 覆盖率——这就是这篇笔记想给你的完整能力地图。
+
+◆ 记忆要点：Power-aware 覆盖率 = 系统电源状态覆盖 + 合法转换覆盖 + 非法转换负测试。低功耗验证在 **RTL / 网表 / PG 网表**三个阶段都要做（越早越便宜）。三件套：静态验证清结构、仿真清时序、覆盖率保完整。低功耗验证是验证工程师的分内事。

@@ -175,6 +175,15 @@
 　　[17.6 force debug 翻车现场速查](#176-force-debug-翻车现场速查)  
 　　[17.7 写在最后](#177-写在最后)  
 [18. Synopsys VCS编译选项总结](#18-synopsys-vcs编译选项总结)  
+[19. VCS单步法和三步法详解](#19-vcs单步法和三步法详解)  
+　　[19.1 三个阶段](#191-三个阶段)  
+　　[19.2 单步法](#192-单步法)  
+　　[19.3 三步法](#193-三步法)  
+　　[19.4 命令、中间文件对照](#194-命令中间文件对照)  
+　　[19.5 选项写在哪一步](#195-选项写在哪一步)  
+　　[19.6 filelist、波形和仿真怎么跑](#196-filelist波形和仿真怎么跑)  
+　　[19.7 什么时候用哪一种](#197-什么时候用哪一种)  
+　　[19.8 总结](#198-总结)  
 
 <!-- toc-end -->
 
@@ -3490,7 +3499,8 @@ fsdbreport force.fsdb -find\_forces -s "/\*" -level 0 -o force\_list.txt
 
 > 来源：https://mp.weixin.qq.com/s/DFyGawG7B2uFB9D8c8iS0g
 > 作者：cpu arch
-> update 2026/11/29 16 : 31
+> update 2026/12/13 20 : 10
+> **已截图**
 
 在数字芯片设计中，常用的仿真工具有Mentor公司的Modelsim，Synopsys公司的VCS(Verilog Compiler Simulator)，还有Cadence的Incisive均可以对RTL代码进行仿真验证。
 
@@ -3585,3 +3595,236 @@ VCS工具会将Verilog/SystemVerilog等文件进行编译，生成可执行文�
 1. VCS User Guide
 
 2.[【EDA】 VCS一些仿真option整理（干货）](https://mp.weixin.qq.com/s?__biz=MzI0Nzc3ODA1Mg==&mid=2247484965&idx=1&sn=db1a1aaccf27ba93dcf93b14c84d2d20&scene=21#wechat_redirect)
+
+---
+
+# 19. VCS单步法和三步法详解
+
+> 来源：https://mp.weixin.qq.com/s/LENyqGuMX0YagowKoAihmw
+> 作者：fifo的work小记
+> update 2026/12/13 20 : 05
+> **已截图**
+
+VCS 内部做三件事：分析源码、精化层次和跑仿真。差别在于用户敲几条命令、中间结果落在哪。手册里把「一条 vcs 编完再跑 simv」叫做 two-step flow，国内验证里习惯叫单步法。另一种是vlogan 或 vhdlan 先分析、vcs 再精化、simv 再跑，手册叫 VCS MX 或 UUM three-step flow，国内叫三步法。
+
+可以先把它想成搭积木。分析是检查积木、按盒子分类放好；精化是按说明书从顶层把整座模型搭起来，得到可执行文件 simv；仿真是让模型跑起来。单步法把检查和组装放在同一条流水线上一次做完；三步法可以分批分盒先备好，组装时只报顶层名。仿真永远是单独跑 simv。记住，单步法不是简单的「一条命令连仿真也做完了」，那只是后面要说的 `-R`。
+
+单步法适合纯 Verilog 或 SystemVerilog、文件不多、还不需要拆库。三步法适合 VHDL 混编、多库、VIP 和 RTL 要分开增量编译、以及厂商 IP 明确要求 MX 流程的场合。
+
+## 19.1 三个阶段
+
+| 阶段 | 做什么 |
+| --- | --- |
+| 分析 Analysis | 按编译单元做语法和语义检查，结果写入库。Verilog 或 SystemVerilog 用 vlogan，VHDL 用 vhdlan。产物主要是 AN.DB |
+| 精化 Elaboration | 从顶层模块把实例树绑起来，解析参数、generate、接口连接，生成可执行文件 simv，以及 simv.daidir |
+| 仿真 Simulation | 运行 simv。+UVM\_TESTNAME、fsdb dump、UVM verbosity 都在这一步才生效 |
+
+报错先看发生在哪一步。分析阶段是语法、找不到 include、宏没定义。精化阶段是顶层模块找不到、端口对不上、参数绑定失败。仿真阶段才是 UVM factory 找不到测试名、objection 在时间 0 结束、波形没 dump。
+
+![](VCS_VERDI_AI_assets/image-0200.png)
+
+图1 三个阶段在两种流程里分别落在哪条命令上。单步法把分析和精化藏在同一条 vcs 里，三步法把它们拆开，仿真两边都是 simv。
+
+## 19.2 单步法
+
+用户只发一条编译命令。vcs 自己完成分析和精化，当前目录下生成 simv。然后再跑。
+
+```
+vcs -full64 -sverilog -timescale=1ns/1ps \
+    +incdir+. +incdir+../tb \    -ntb_opts uvm-1.2 \    -debug_access+all -kdb \    -f filelist.f \    -top tb \    -o simv \    -l compile.log
+./simv +UVM_TESTNAME=apb_smoke_test \       +UVM_VERBOSITY=UVM_LOW \       -l sim.log
+```
+
+vcs 后面跟的是源文件或 `-f` 文件列表。`-top` 指定精化起点。不写 `-top` 时，VCS 按默认规则选顶层，文件一多就容易选错。顶层名是模块名，不是文件名：`tb.sv` 里的模块如果叫 `tb_top`，就要写 `-top tb_top`。`-o` 指定可执行文件名，默认仍是 simv。
+
+还有一种更短的写法：编译完立刻仿真。
+
+```
+vcs -full64 -sverilog -R -f filelist.f -top tb \
+    +UVM_TESTNAME=apb_smoke_test
+```
+
+`-R` 把 simv 立刻拉起来。调试一条小用例可以。回归里不要这样写：编译失败和仿真失败会混在同一份日志里，也无法在同一份 simv 上换 `+UVM_TESTNAME` 连跑多个测试。
+
+单步法的增量编译默认是开的。只改了一个 `.sv`，再跑同一条 vcs，工具会尽量只重编改过的单元，但仍会重新精化整棵树。`+define`、timescale、debug 开关变了，增量结果可能是错的，这时要把 simv、csrc、AN.DB、simv.daidir 一起删掉再编。
+
+## 19.3 三步法
+
+分析和精化分开。分析阶段可以按库、按 VIP、按 RTL 分多次 vlogan。精化阶段只给出顶层模块名，不再把 `.v` 或 `.sv` 再列一遍。vcs 这一行不要再跟源文件，再跟一遍等于把两套流程混起来，报错会很难读。
+
+纯 SystemVerilog 的最小写法：
+
+```
+vlogan -full64 -sverilog -timescale=1ns/1ps \
+       +incdir+. -f filelist.f \       -l vlogan.logvcs    -full64 -timescale=1ns/1ps \       -debug_access+all -kdb \       tb \       -o simv \       -l elab.log./simv +UVM_TESTNAME=apb_smoke_test -l sim.log
+```
+
+```
+vlogan -full64 -sverilog -ntb_opts uvm-1.2
+vlogan -full64 -sverilog -ntb_opts uvm-1.2 \       +incdir+. -f filelist.f -l vlogan.logvcs    -full64 -ntb_opts uvm-1.2 tb -l elab.log./simv +UVM_TESTNAME=apb_smoke_test -l sim.log
+```
+
+带 UVM 时，先单独分析 UVM 库，这一条后面不要跟用户源文件。然后再分析自己的 filelist。三条命令都要带同一套 `-ntb_opts`。缺任何一步，UVM 宏或类就会找不到。
+
+`-ntb_opts` 的取值随库版本变化，常见是 `uvm`、`uvm-1.1`、`uvm-1.2`、`uvm-ieee`。项目里定一个，三步都写同一个，不要自己再把一份 `uvm_pkg.sv` 加进 filelist。两份 UVM 编进同一次精化，后面会出现类对不上的错。
+
+![](VCS_VERDI_AI_assets/image-0201.png)
+
+图2 三步法可以按库分开分析，精化时只报顶层名。UVM 要先单独分析，那一条后面不要跟用户源文件。
+
+VHDL，或 VHDL 与 Verilog 混编，必须走三步。Verilog 用 vlogan，VHDL 用 vhdlan，逻辑库和磁盘目录写在 `synopsys_sim.setup` 里。
+
+```
+WORK     > DEFAULT
+DEFAULT  : ./workVIP_LIB  : ./vip_lib
+```
+
+```
+vhdlan -full64 -work VIP_LIB vip_pkg.vhd
+vlogan -full64 -sverilog -work work -f verilog.fvcs    -full64 tb./simv
+```
+
+`-work` 指定分析进哪一个逻辑库。vcs 精化时按 `synopsys_sim.setup` 去这些目录里找已经分析过的单元。工具会依次读安装目录、家目录和当前目录里的这份文件，后读到的覆盖先读到的。当前目录没有时，单元会落到默认位置，可能不是你以为的那个目录。也可以用环境变量 `SYNOPSYS_SIM_SETUP` 指向一份自备的 setup。写了 `-work` 但 setup 里没有这个逻辑库，分析就会失败。
+
+`-full64` 从分析到仿真都要带上。分析用 64 位、精化用默认 32 位，库会对不上。
+
+## 19.4 命令、中间文件对照
+
+| 对比 | 单步法 | 三步法 |
+| --- | --- | --- |
+| 分析 | 藏在 vcs 里 | vlogan 或 vhdlan，可多次、可按库 |
+| 精化 | 仍在同一条 vcs 里 | vcs 后面只写顶层名，不再列源文件 |
+| 仿真 |  |  |
+| filelist | `vcs -f filelist.f` | `vlogan -f filelist.f` |
+| UVM | vcs 上写 `-ntb_opts` | 先单独 `vlogan -ntb_opts`，再用户源，vcs 上再写一次 |
+| 混编 VHDL | 基本不用单步 | vhdlan + vlogan + vcs |
+| 增量 | 改一个文件仍会重新精化整树 | 可先只重分析改过的库，再精化 |
+| 适用 | 小环境、纯 SV、临时试一条 | SoC、VIP、多库、厂商要求 MX 的 IP |
+
+| 名字 | 来自哪一步 |
+| --- | --- |
+| AN.DB | 分析数据库。三步法里 vlogan 的主要产物。清掉它等于丢掉已经分析过的单元 |
+| csrc | 精化时生成的 C 中间代码 |
+| simv | 可执行仿真器。拷到另一台机器时，同目录的 simv.daidir 也要带上 |
+| simv.daidir | 精化信息、debug 和 Verdi 需要的数据。只拷 simv、不拷它，仿真或开波形会失败 |
+| compile.log / vlogan.log / elab.log | 各步自己的日志。报错先看对应那一份，不要只翻仿真 log |
+| ucli.key、\*.fsdb、\*.vpd | 仿真阶段产生，和编译方式无关 |
+
+选项变了却还用旧的 AN.DB 或 simv.daidir，是三步法里最常见的「明明改了没生效」。timescale、`+define`、`-debug_access`、`-full64`、`-ntb_opts` 这类变过之后，把 AN.DB、csrc、simv、simv.daidir 一起删掉再编。拷贝 simv 去另一台机器或另一个目录，simv.daidir 必须一起拷。只拷二进制会在启动或开 Verdi 时失败。
+
+![](VCS_VERDI_AI_assets/image-0202.png)
+
+图3 各步落下的中间文件。拷贝 simv 时必须带上 simv.daidir；编译选项变了，这几样要一起清掉再编。
+
+## 19.5 选项写在哪一步
+
+同一串字符，写错位置就不会按你想的生效。
+
+| 选项 | 写在分析或精化 | 写在 simv 上 |
+| --- | --- | --- |
+| `-sverilog` 、`+incdir`、`-f`、`` `include `` 搜索路径 | 要 | 无效 |
+| `+define+MACRO=1` | 要。源码里的 ifdef 靠它 | 无效。运行期的 plusarg 是另一回事 |
+| `-timescale` | vlogan 和 vcs 都建议写上 | 无效 |
+| `-ntb_opts uvm-1.2` | 三步都要 | 无效 |
+| `-debug_access` 、`-kdb` | 精化要带。单步就写在那条 vcs 上 | 不能事后补。没带就编过，想看波形只能重编 |
+| `-top` 或精化目标名 | 精化 | 无效 |
+| `+UVM_TESTNAME` 、`+UVM_VERBOSITY` | 无效 | 要 |
+| `+fsdb+` 、dump 控制、UCLI | `-debug` 一类要在精化打开 | 具体 dump 开关在运行期 |
+| `-l` 日志文件 | 可以，记的是编译日志 | 可以，记的是仿真日志，不要和编译日志用同一个名字 |
+
+`+define` 和 plusarg 不要混。`+define+DEBUG` 在编译期裁剪源码。`+DEBUG` 是仿真时的 plusarg，要用 `$test$plusargs` 或 `uvm_cmdline_processor` 去读。单步法里两者都写在同一条命令里时，更容易写错位置。
+
+`-timescale=1ns/1ps` 建议分析、精化都写。源文件自己还有 `` `timescale `` 时，以文件内部为准，多个文件单位不一致会在精化时报错或给出意外延迟。项目里定一套单位，RTL 和 TB 不要各写各的。
+
+编译日志和仿真日志不要都叫 `vcs.log`。分析失败时你还在翻仿真那一份，会漏掉真正的句子。
+
+![](VCS_VERDI_AI_assets/image-0203.png)
+
+图4 编译期开关和运行期 plusarg 不是一回事。`+define` 写在分析或精化，`+UVM_TESTNAME` 写在 simv 上；`-debug_access` 没在精化时带上，事后不能补。
+
+## 19.6 filelist、波形和仿真怎么跑
+
+`-f` 文件里一行一个源文件或再嵌一个 `-f`。注释用 `//` 或 `#`，具体以所用 VCS 版本为准。包要写在引用它的模块前面。UVM 的测试类所在的 package 必须被分析到，并且类上要有 `uvm_component_utils`，否则 `+UVM_TESTNAME` 在仿真开始时报 factory 找不到类，不是编译失败。这不是单步或三步的差别。
+
+```
++incdir+../tb
++incdir+../vip../tb/tb_pkg.sv../tb/apb_pkg.sv../rtl/dut.v../tb/tb.sv
+```
+
+`include &quot;xxx.svh&quot; </code> 的文件不要再作为独立编译单元写进 filelist，否则会重复定义。package 用`import`，不要用`include` 把整个 package 正文插进另一个文件。
+
+`三步法里有一个容易忽略的点：vlogan 没分析到顶层模块，vcs tb`
+
+就会在 DEFAULT 库里找不到 tb。单步法把文件都塞给 vcs，这个问题少一些。改三步法的 filelist 之后，先看 vlogan.log 里是否真的编进了顶层。并行 make 时，vlogan 之间若有 package 依赖，也要有顺序：VIP 没分析完就开始分析引用它的 TB，会在分析阶段失败。
+
+要给 Verdi 用，精化时加 `-kdb`，需要看到内部信号时加 `-debug_access+pp` 或 `+all`。这些开关会加编译时间和 simv 体积。回归用的 simv 不要带 `+all`。看波形的 simv 和回归的 simv 分开编。
+
+```
+vcs -full64 -kdb -debug_access+all tb
+./simv +UVM_TESTNAME=apb_smoke_testverdi -ssf novas.fsdb -dbdir simv.daidir
+```
+
+仿真里要dump fsdb，源码或运行选项里还要有 `$fsdbDumpfile` 和 `$fsdbDumpvars`，或厂商提供的 plusarg。只有 `-kdb` 没有 dump，Verdi 只能看结构，看不到时间上的值。
+
+同一份 simv 可以换测试名连跑，不必每条测试都重新精化。这是 UVM 回归的基本用法，单步法和三步法在这一步没有区别。编的是环境，跑的是用例。
+
+```
+./simv +UVM_TESTNAME=apb_smoke_test +UVM_VERBOSITY=UVM_LOW -l smoke.log
+./simv +UVM_TESTNAME=apb_err_test   +UVM_VERBOSITY=UVM_LOW -l err.log
+```
+
+| 选项 | 作用 |
+| --- | --- |
+| `+UVM_TESTNAME=名字` | 工厂按这个字符串创建测试 |
+| `+UVM_VERBOSITY=UVM_LOW` | 日志冗余度 |
+| `+UVM_TIMEOUT=1ms` | 仿真超时 |
+| `-l sim.log` | 仿真日志 |
+| `-ucli -do run.tcl` | 用 UCLI 脚本控制 run、dump |
+| `-gui` | 打开图形界面，回归不要用 |
+| seed 或 `+ntb_random_seed` | 随机种子，失败用例要能复现同一颗种子 |
+
+环境变量 `VCS_HOME`、`PATH`、license 在跑 vlogan、vcs、simv 的同一台 shell 里都要有效。只 source 了编译环境、仿真另开一个裸终端，会出现找不到共享库。
+
+![](VCS_VERDI_AI_assets/image-0204.png)
+
+![](VCS_VERDI_AI_assets/image-0205.png)
+
+图5 同一份 simv 换 `+UVM_TESTNAME` 即可连跑。编的是环境，跑的是用例。
+
+## 19.7 什么时候用哪一种
+
+小的 SV 环境、一个人在改 TB、只想尽快看到 simv，用单步法。命令短，filelist 出问题也容易看。
+
+下面这些情况用三步法。
+
+- VHDL，或 VHDL 和 Verilog 混在同一个顶层。
+- VIP、UVM 库、RTL、测试包要分库存，改测试时不想重编 VIP。
+- 同一份分析库给多条测试、多个顶层用。
+- 厂商 IP 的仿真脚本是 `vcsmx_setup.sh` 这一类，明确走 MX。Intel 或同类 FPGA IP 的说明若写了只能用 VCS MX，不要把所有 `.v` 塞进一条 vcs。结果可能不是编不过，而是仿真结果不对。
+- 准备上 partition compile：先按块 vlogan，精化时再 `-partcomp`。partition compile、PIP、shared object 都建立在三步法上，不是单步法能直接打开的开关。环境还在单步法时，先改成 vlogan 加 vcs，再考虑这些加速手段。
+
+团队流程常见分法：UVM 和 VIP 分析一次，放进独立目录；每人自己的 run 目录只 vlogan 测试包和 TB，再 vcs 精化。测试名只出现在 simv 的命令行上。
+
+最小对照。单步法，分析和精化在一条命令里：
+
+```
+vcs -full64 -sverilog -ntb_opts uvm-1.2 -f filelist.f -top tb -o simv
+./simv +UVM_TESTNAME=apb_smoke_test
+```
+
+三步法，分析、精化、仿真分开：
+
+```
+vlogan -full64 -sverilog -ntb_opts uvm-1.2
+vlogan -full64 -sverilog -ntb_opts uvm-1.2 -f filelist.fvcs    -full64 -ntb_opts uvm-1.2 tb./simv +UVM_TESTNAME=apb_smoke_test
+```
+
+![](VCS_VERDI_AI_assets/image-0206.png)
+
+![](VCS_VERDI_AI_assets/image-0207.png)
+
+图6 常见现象先对照发生在哪一步，再去翻对应的那份日志。
+
+## 19.8 总结
+
+今天介绍了VCS仿真的两种方法的原理和区别，希望帮助大家对SoC验证环境能多一些理解，了解一次仿真跑完的过程，如果有机会也可以自己搭一下vcs仿真的环境，祝大家天天开心，推荐一首歌吧今天，薛之谦的《聊表心意》，非常的好听呀，一个人也要好好生活。

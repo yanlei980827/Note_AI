@@ -6034,7 +6034,8 @@ Laviv 在圆桌中强调，每一次加速都可能遇到新的瓶颈；如果 F
 
 > 来源：https://mp.weixin.qq.com/s/4CCwh4Zb9NOwlNw8bR2IFA
 > 作者：SJ66
-> update 2026/11/29 16 : 37
+> update 2026/12/13 20 : 13
+> **已截图**
 
 芯片验证 · 工程方法
 
@@ -6101,7 +6102,7 @@ Laviv 在圆桌中强调，每一次加速都可能遇到新的瓶颈；如果 F
 
    在芯片研发流程中的适用范围。
 
-   ![](AI在芯片中的实际应用_assets/image-0044.png)
+   ![](AI在芯片中的实际应用_assets/image-0048.png)
 
    图 1 · 常用命令的三个梯队
 
@@ -6127,7 +6128,7 @@ MCP 工具描述；
 
 Agent 读取的代码、日志和命令输出。
 
-![](AI在芯片中的实际应用_assets/image-0045.png)
+![](AI在芯片中的实际应用_assets/image-0049.png)
 
 图 2 · Context Window 的组成
 
@@ -6395,7 +6396,7 @@ Formal Counterexample 归因；
 /effort high
 ```
 
-![](AI在芯片中的实际应用_assets/image-0046.png)
+![](AI在芯片中的实际应用_assets/image-0050.png)
 
 图 3 · 按任务复杂度选择模型与 Effort
 
@@ -6629,7 +6630,7 @@ Claude Code 的价值，并不只是帮助工程师写几段 RTL、Python 或 Sh
 
 主 Agent 负责理解目标和做关键决策，Subagent 负责专业任务，Skill 固化工程方法，MCP 连接外部系统，Workflow 负责大规模编排。
 
-![](AI在芯片中的实际应用_assets/image-0047.png)
+![](AI在芯片中的实际应用_assets/image-0051.png)
 
 图 4 · 分工清晰的 Agent 系统
 
