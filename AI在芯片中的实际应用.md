@@ -407,6 +407,37 @@
 　　[25.13 `/workflows`：让脚本负责大规模 Agent 编排](#2513-workflows让脚本负责大规模-agent-编排)  
 　　　　[25.13.1 芯片验证场景：大规模 Lint Waiver 审计](#25131-芯片验证场景大规模-lint-waiver-审计)  
 　　[25.14 结语：真正重要的不是命令，而是任务架构](#2514-结语真正重要的不是命令而是任务架构)  
+[26. XVERIF 1.0.0 正式发布](#26-xverif-100-正式发布)  
+　　[26.1 xdebug 解决什么问题](#261-xdebug-解决什么问题)  
+　　[26.2 分层：frontend 与 engine 分开](#262-分层frontend-与-engine-分开)  
+　　[26.3 action 是唯一入口，schema 是合同](#263-action-是唯一入口schema-是合同)  
+　　[26.4 session：摊掉打开成本，同时盯住资源身份](#264-session摊掉打开成本同时盯住资源身份)  
+　　[26.5 同一 session，同一份分析只扫一遍 FSDB](#265-同一-session同一份分析只扫一遍-fsdb)  
+　　[26.6 combined：把时间点接到设计因果上](#266-combined把时间点接到设计因果上)  
+　　[26.7 输出层：XOUT 默认，JSON 显式](#267-输出层xout-默认json-显式)  
+　　[26.8 常用 action 怎么用](#268-常用-action-怎么用)  
+　　　　[26.8.1 目录与 session](#2681-目录与-session)  
+　　　　[26.8.2 层次与路径](#2682-层次与路径)  
+　　　　[26.8.3 取值与统计](#2683-取值与统计)  
+　　　　[26.8.4 信号列表](#2684-信号列表)  
+　　　　[26.8.5 事件与时间游标](#2685-事件与时间游标)  
+　　　　[26.8.6 验证与四态检查](#2686-验证与四态检查)  
+　　　　[26.8.7 设计因果与联合定位](#2687-设计因果与联合定位)  
+　　　　[26.8.8 协议分析](#2688-协议分析)  
+　　　　[26.8.9 导出与波形视图](#2689-导出与波形视图)  
+　　　　[26.8.10 常用 action 展开](#26810-常用-action-展开)  
+　　[26.9 xcov 解决什么问题](#269-xcov-解决什么问题)  
+　　[26.10 URG 负责读，NPI 负责写](#2610-urg-负责读npi-负责写)  
+　　[26.11 从 modinfo 到 XOUT](#2611-从-modinfo-到-xout)  
+　　[26.12 exclusion：CSV 存决定，EL 存执行结果](#2612-exclusioncsv-存决定el-存执行结果)  
+　　[26.13 实例级 exclusion 按真实 elaborate 层次展开](#2613-实例级-exclusion-按真实-elaborate-层次展开)  
+　　[26.14 内容寻址缓存：把 URG 的重复执行压到一次](#2614-内容寻址缓存把-urg-的重复执行压到一次)  
+　　[26.15 fail-closed 的 schema 与预算](#2615-fail-closed-的-schema-与预算)  
+　　[26.16 两个工具共用的技术路线](#2616-两个工具共用的技术路线)  
+　　[26.17 MCP：统一的接入方式](#2617-mcp统一的接入方式)  
+　　　　[26.17.1 MCP 的三种运行形态](#26171-mcp-的三种运行形态)  
+　　[26.18 其他工具在 MCP 里的位置](#2618-其他工具在-mcp-里的位置)  
+　　[26.19 版本与验证](#2619-版本与验证)  
 
 <!-- toc-end -->
 
@@ -817,9 +848,9 @@ Synopsys 的 VSO.ai 在 VCS 里做覆盖驱动的约束求解，宣传的数据�
 
 > 来源：https://mp.weixin.qq.com/s/JPJMb_WtbNge857dP66kCg
 > 作者：福尔摩芯
-> update 2026/08/22 11 : 21
+> update 2026/12/20 20 : 37
 
-![](AI在芯片中的实际应用_assets/image-0008.png)
+![](AI在芯片中的实际应用_assets/image-0052.png)
 
 ## 5.1 一周没更新，后台炸了
 
@@ -843,53 +874,16 @@ Synopsys 的 VSO.ai 在 VCS 里做覆盖驱动的约束求解，宣传的数据�
 
 ```
 // AI 生成的"精彩"代码
-// AI 生成的"精彩"代码
-class
-class
- apb_driver
-extends
-extends
- uvm_driver;
-    def run_phase(self, phase):
-// 这是 Python 吧？！
-// 这是 Python 吧？！
-while
-while
- True:
-            item = self
-.seq_item_port
-.seq_item_port
-.get_next_item
-.get_next_item
-()
-            self
-.drive
-.drive
-(item)
-function
-function
- drive(item):
-// SV 里混 Python？
-// SV 里混 Python？
-if
-if
- item
-.direction
-.direction
- ==
-"READ"
-"READ"
-:
-            self
-.vif
-.vif
-.paddr
-.paddr
- = item
-.addr
-.addr
-// ...
-// ...
+class apb_driver extends uvm_driver;
+    def run_phase(self, phase):  // 这是 Python 吧？！
+        while True:
+            item = self.seq_item_port.get_next_item()
+            self.drive(item)
+
+    function drive(item):  // SV 里混 Python？
+        if item.direction == "READ":
+            self.vif.paddr = item.addr
+            // ...
 ```
 
 **我：？？？这是 UVM？**
@@ -912,26 +906,13 @@ UVM 里混杂了 Python 的 `def`、`self`、`while True`，还有一堆不伦�
 
 ```
 // 基础测试用例
-// 基础测试用例
-class
-class
- apb_basic_test
-extends
-extends
- uvm_test;
-// 1. 单次读操作
-// 1. 单次读操作
-// 2. 单次写操作
-// 2. 单次写操作
-// 3. 随机读写操作
-// 3. 随机读写操作
-// 4. 连续读（back-to-back read）
-// 4. 连续读（back-to-back read）
-// 5. 连续写（back-to-back write）
-// 5. 连续写（back-to-back write）
-// 6. 读写交替操作
-// 6. 读写交替操作
-endclass
+class apb_basic_test extends uvm_test;
+    // 1. 单次读操作
+    // 2. 单次写操作
+    // 3. 随机读写操作
+    // 4. 连续读（back-to-back read）
+    // 5. 连续写（back-to-back write）
+    // 6. 读写交替操作
 endclass
 ```
 
@@ -971,128 +952,22 @@ AI 开发的 UVC 终于能编译通过、仿真成功了。但是……实际操
 
 ```
 {
-"signal"
-"signal"
-: [
-    {
-"name"
-"name"
-:
-"PCLK"
-"PCLK"
-,
-"wave"
-"wave"
-:
-"p....."
-"p....."
-},
-    {
-"name"
-"name"
-:
-"PSEL"
-"PSEL"
-,
-"wave"
-"wave"
-:
-"01.0.."
-"01.0.."
-},
-    {
-"name"
-"name"
-:
-"PENABLE"
-"PENABLE"
-,
-"wave"
-"wave"
-:
-"0.10.."
-"0.10.."
-},
-    {
-"name"
-"name"
-:
-"PWRITE"
-"PWRITE"
-,
-"wave"
-"wave"
-:
-"0....."
-"0....."
-},
-    {
-"name"
-"name"
-:
-"PADDR"
-"PADDR"
-,
-"wave"
-"wave"
-:
-"x=x..."
-"x=x..."
-,
-"data"
-"data"
-: [
-"addr"
-"addr"
-]},
-    {
-"name"
-"name"
-:
-"PRDATA"
-"PRDATA"
-,
-"wave"
-"wave"
-:
-"x.=x.."
-"x.=x.."
-,
-"data"
-"data"
-: [
-"data"
-"data"
-]},
-    {
-"name"
-"name"
-:
-"PREADY"
-"PREADY"
-,
-"wave"
-"wave"
-:
-"x.10.."
-"x.10.."
-}
+  "signal": [
+    {"name": "PCLK",    "wave": "p....."},
+    {"name": "PSEL",    "wave": "01.0.."},
+    {"name": "PENABLE", "wave": "0.10.."},
+    {"name": "PWRITE",  "wave": "0....."},
+    {"name": "PADDR",   "wave": "x=x...", "data": ["addr"]},
+    {"name": "PRDATA",  "wave": "x.=x..", "data": ["data"]},
+    {"name": "PREADY",  "wave": "x.10.."}
   ],
-"config"
-"config"
-: {
-"hscale"
-"hscale"
-:
-2
-2
-}
+  "config": {"hscale": 2}
 }
 ```
 
 用这种格式，我可以把时序**精确地、结构化地**告诉 AI，而不是用一大段自然语言去描述。
 
-![](AI在芯片中的实际应用_assets/image-0009.png)
+![](AI在芯片中的实际应用_assets/image-0053.png)
 
 时序图效果
 
@@ -1136,32 +1011,12 @@ UVC 毕竟是给别人用的，需要满足一些工程规范：
 
 ```
 // ✅ DO: Use config to control active/passive
-// ✅ DO: Use config to control active/passive
-if
-if
- (cfg
-.is_active
-.is_active
- == UVM_ACTIVE)
-begin
-begin
-    drv = my_driver::type_id::create(
-"drv"
-"drv"
-,
-this
-this
-);
+if (cfg.is_active == UVM_ACTIVE) begin
+    drv = my_driver::type_id::create("drv", this);
 end
-end
+
 // ❌ DON'T: Use config_db for config within UVM hierarchy
-// ❌ DON'T: Use config_db for config within UVM hierarchy
-uvm_config_db
-#(int)::get(this, "", "is_active", is_active)
-#(int)::get(this, "", "is_active", is_active)
-;
-// WRONG
-// WRONG
+uvm_config_db#(int)::get(this, "", "is_active", is_active);  // WRONG
 ```
 
 但是这样一来，skill 的内容就变得非常大，很快就把上下文窗口占满了。UVC 迭代两轮，上下文就没了。
@@ -1205,19 +1060,11 @@ AI 不擅长什么？**保证代码结构的一致性、遵循复杂的规范。
 效果立竿见影——AI 生产出来的 UVC 非常符合我的预期了：
 
 ```
-#
-#
- 第一步：脚本生成 UVC 框架
- 第一步：脚本生成 UVC 框架
+# 第一步：脚本生成 UVC 框架
 python3 uvc_gen.py -n apb -m single -v v1.0 -o ./my_project
-#
-#
- 第二步：AI 填充时序和逻辑
- 第二步：AI 填充时序和逻辑
-#
-#
- 此时 AI 只需要关注 drive_trans() 和 rcv_data_phase() 的实现
- 此时 AI 只需要关注 drive_trans() 和 rcv_data_phase() 的实现
+
+# 第二步：AI 填充时序和逻辑
+# 此时 AI 只需要关注 drive_trans() 和 rcv_data_phase() 的实现
 ```
 
 脚本保证了代码结构、命名规范、TLM 连接等"骨架"部分的正确性，AI 只需要往里面填"肉"。
@@ -1249,9 +1096,8 @@ uvc\_gen 是一个 Python 脚本，支持生成常见的 UVM 组件框架：
 
 ```
 # 安装
-# 安装
 npx skills add HolmeXin2630/ic-verifier -g
-# 使用（自动调用 uvc_gen）
+
 # 使用（自动调用 uvc_gen）
 > /env-builder
 > Create an APB UVC with driver, monitor, and sequencer
@@ -1291,7 +1137,7 @@ npx skills add HolmeXin2630/ic-verifier -g
 
 在 TDD 开发过程中，你需要告知 AI 你所使用的 EDA 工具是什么（VCS、Xcelium、Questa 等），它会自动配置编译和仿真命令。
 
-![](AI在芯片中的实际应用_assets/image-0010.png)
+![](AI在芯片中的实际应用_assets/image-0054.png)
 
 ---
 
@@ -6637,3 +6483,564 @@ Claude Code 的价值，并不只是帮助工程师写几段 RTL、Python 或 Sh
 当这些能力组合起来之后，Claude Code 才真正从一个终端聊天工具，升级为芯片研发流程中的智能工作台。
 
 — END —
+
+---
+
+# 26. XVERIF 1.0.0 正式发布
+
+> 来源：https://mp.weixin.qq.com/s/fRdBxlz_tiaiyWJ7hI5MLg
+> 作者：摸鱼执行者
+> update 2026/12/20 20 : 20
+
+仓库里的工具不少，但有两个需要链接商业 EDA 软件，架构上也最费功夫：`xdebug` 和 `xcov`。一个查设计和波形，一个查覆盖率。它们的输入都是 EDA 工具产出的数据库，都受同样的三个约束：打开成本高、扫描成本高、结论要能被复核。
+
+这篇讲这两个工具怎么分层、做了哪些取舍、1.0 定下来的技术路线；中间会把 xdebug 的 73 个 action 全部列出，并挑常用的展开；最后是 MCP 接入和其他工具。
+
+仓库地址：https://github.com/BLANK2077/xverif
+
+## 26.1 xdebug 解决什么问题
+
+`xdebug` 的输入是编译产生的 `daidir` 和仿真产生的 FSDB。它回答的问题包括：
+
+- 这个信号的 driver 和 load 分别是谁；
+- 某个时间点的值是多少，某个条件在窗口内是否一直成立；
+- APB、AXI、stream 接口上发生了什么，异常 transaction 是哪一笔；
+- 某拍出现的 X 是从哪一级传播过来的；
+- 某个波形值在那一刻由哪条 RTL 赋值语句驱动。
+
+这五类问题的共同点是：答案必须能落到具体的信号路径、时间点和源码行。它对外提供 73 个公开 action，其中 65 个 stable、8 个 experimental。
+
+## 26.2 分层：frontend 与 engine 分开
+
+`xdebug` 构建出两个进程：
+
+- `xdebug/xdebug`：frontend，负责请求解析、schema 校验、action 分发和输出渲染。
+- `xdebug/libexec/xdebug-engine`：内部 engine，NPI、FSDB 和设计数据库的读取逻辑都在这里。
+
+frontend 不承载 NPI 重逻辑。这样切之后，engine 可以按 session 长期复用，frontend 只做短生命周期的请求处理；engine 崩溃和 frontend 崩溃也能分开诊断。两边共享 `src/core/` 下的通用组件，session、schema、日志这些能力只有一份实现。
+
+engine 内部按能力再分层：design 负责设计数据库解析、signal resolve、driver/load、AST 和控制依赖；waveform 负责 FSDB 读取、时间解析、clock sampling、event 表达式、协议分析；combined 同时使用两者，把波形时间点接到 RTL 因果关系上。
+
+## 26.3 action 是唯一入口，schema 是合同
+
+所有能力都通过 action 暴露。`specs/actions/actions.yaml` 是 action 清单的 source of truth，记录每个 action 的名称、category、状态、所需资源、handler 类型、schema 和 example 路径。
+
+每个 action 都有独立的 request schema 和 response schema，配一份可执行 example。contract test 会校验 runtime registry、`actions.yaml`、schema、example 四者一致。请求在填默认值之前先过 action-specific schema，handler 返回后再用同一 action 的 response schema 校验公开结果。未知字段直接返回 `SCHEMA_INVALID`，不会静默忽略。
+
+维护这么多 schema 是有成本的，换来的是 MCP 工具、skill 文档和 runtime 不会各自漂移。参数名、enum、默认值和 required 语义只有一个来源。
+
+## 26.4 session：摊掉打开成本，同时盯住资源身份
+
+FSDB 的打开成本很高，大型后仿波形尤其明显。`xdebug` 用持久 session 解决复用问题：`session.open` 之后，后续查询通过 `session_id` 走已经打开的 handle。
+
+session 同时承担一个更重要的职责：确认查询用的还是同一份资源。open 时记录 FSDB 的 canonical path、device、inode、size 和纳秒级 mtime；每个 session-bound query 在进入旧 handle 前重新比对完整指纹。任一变化、资源缺失或类型变化，都返回 `RESOURCE_CHANGED`，不自动 reopen，也不切到别的数据源。
+
+session 状态按目录存放：`~/.xdebug/engine/sessions/<hash>/state.json`。普通 query 按规范化 id 直接定位，只有 list 和 gc 才遍历目录；写 `last_active` 不会阻塞查询返回。frontend 和 backend 的 session 映射可以单独诊断，backend 崩溃后 frontend 不会假装 session 仍然健康。
+
+## 26.5 同一 session，同一份分析只扫一遍 FSDB
+
+协议分析是 `xdebug` 里开销最大的部分。如果每个 action 各扫一遍波形，光是重复遍历就够把交互拖垮。engine 里的 `AnalysisRepository` 负责避免这件事。
+
+AXI 侧，`AxiAnalyzer` 对每个 session 和 config 只做一次完整的 FSDB clock scan。配对状态机只有一份：AW 和 W 按 AW acceptance order 绑定，允许整个 W burst 在 AW 之前完成；BID 绑定同 ID 最老的 data-complete write，RID 绑定同 ID 最老的 AR。之后 query、analysis、pair、timeline、outlier、cursor、export 全部复用同一份 `AxiResult`。address、ID 和 handshake 索引按需单独建立，不复制 transaction 本身。
+
+APB 侧，`ApbAnalyzer` 把 completed transfer 发布到同一个 repository；按地址查询用独立的懒加载 `AddressIndex`，索引只保存 canonical position。
+
+stream 侧拆成了两层：`StreamBaseAnalysis` 保存时间、控制、stall 和 X/Z 统计这类元数据，完整 field column 只在需要时与 transfer ordinal 对齐；`StreamQueryView` 从 base 重建窗口内的 cycle、packet index、stall 边界和 filter evidence，base 的内部 sample id 不进入公开响应。
+
+这套 repository 由每个 engine 唯一持有，key 里包含 FSDB identity、版本化语义 fingerprint 和查询范围。内存预算分 soft 和 hard 两级，默认 1 GiB 和 2 GiB；计费用确定性估算值乘以固定的 safety factor 2.0；淘汰时先清索引，再清 canonical 结果；构建失败的对象不会发布。
+
+## 26.6 combined：把时间点接到设计因果上
+
+只有 daidir 能回答“谁驱动这个信号”，只有 FSDB 能回答“这一刻它是什么值”。`trace.active_driver` 把两者合起来：给定信号和时间点，返回当前生效的驱动证据。
+
+这类联合分析定了几条明确的限制。`trace.active_driver_chain` 只在 `npiRhs` 明确给出直接 signal 时继续往下追；遇到多个 active assignment 或多个 RHS source，就停在 `ambiguous`，同时按语句返回 `active_time` 之前和该时刻的最终值。它不接受 `clk_period`，也不引入半周期窗口或邻近时钟沿这类启发式。因 `max_depth` 停止时，响应会给出 `depth_frontiers` 和可直接续查的参数。
+
+`trace.x_origin` 处理 X 传播。它先确认查询点的值里确实含 X，再按 DFS 同等追踪含 X 的 RHS 和控制信号，穿过 module port、interface 和 modport。每一跳都重新定位该信号连续 X 区间的起点，所以时间可以多次往更早推进。仅由 port、interface、modport 或 ref alias 跳转不同造成的重复路径会按非 port 语义前缀归并，最终返回的是有效语义链。Z 不等同于 X。
+
+## 26.7 输出层：XOUT 默认，JSON 显式
+
+`xdebug` 默认输出 XOUT 结构化文本，需要完整字段、schema 校验或结构化持久化时再取 JSON。
+
+XOUT 的第一段不是固定模板。共享层负责 canonical 完整性字段、嵌套 output 和 range 的投影，以及可证明的同义去重；领域层只挑这个 action 必要的首段字段。如果 summary 只是重复紧随其后的 config 或 stream section，handler 可以整段省略，但 session identity、输出路径、verdict、finding 总览和 incomplete 证据不能丢。投影只生成渲染副本，不改 response、schema 和 example。
+
+## 26.8 常用 action 怎么用
+
+xdebug 的 action 覆盖设计数据库、波形、协议、验证和产物导出。下面先把 73 个 action 按用途全部列出来，再挑几个常用的展开。这 73 个里有 65 个 stable、8 个 experimental，标为 experimental 的是 `apb.transfer_window`、`axi.channel_stall`、`axi.latency_outlier`、`axi.outstanding_timeline`、`axi.request_response_pair`、`signal.sampled_pulse.inspect`、`signal.xz_verify` 和 `trace.x_origin`。
+
+### 26.8.1 目录与 session
+
+| action | 说明 |
+| --- | --- |
+| `actions` | 列出当前运行时公开 action catalog。 |
+| `schema` | 返回指定 action 的 request/response JSON schema。 |
+| `batch` | 批量执行多个 xdebug request。 |
+| `session.open` | 打开 design/waveform session。 |
+| `session.list` | 列出当前 session。 |
+| `session.close` | 以 graceful 或 force 模式关闭一个或全部 session。 |
+| `session.doctor` | 诊断当前 session。 |
+| `session.gc` | 清理过期 session。 |
+
+### 26.8.2 层次与路径
+
+| action | 说明 |
+| --- | --- |
+| `scope.roots` | 发现 waveform/design 根。 |
+| `scope.list` | 有界列出 waveform、design 或 merged 层级对象，并保留来源与可查询/可追踪能力证据。 |
+| `signal.resolve` | 解析设计信号。 |
+| `signal.canonicalize` | 返回信号 canonical 名称。 |
+| `expr.normalize` | 规范化表达式。 |
+
+### 26.8.3 取值与统计
+
+| action | 说明 |
+| --- | --- |
+| `value.at` | 按一个或多个指定时间读取单信号、命名信号列表或接口配置维护的值。 |
+| `expr.eval_at` | 在指定时间求布尔/表达式值。 |
+| `signal.changes` | 读取信号变化点。 |
+| `signal.statistics` | 统计信号活动。 |
+| `counter.statistics` | 统计计数器行为。 |
+
+### 26.8.4 信号列表
+
+| action | 说明 |
+| --- | --- |
+| `list.load` | 从 JSON 配置加载并验证一个或多个命名波形信号列表。 |
+| `list.create` | 创建命名信号列表。 |
+| `list.add` | 向信号列表追加一个信号。 |
+| `list.delete` | 从信号列表删除信号或 index。 |
+| `list.show` | 显示信号列表内容。 |
+| `list.validate` | 验证 list 中信号是否存在。 |
+| `list.first_change` | 查找 list 在时间窗口内的首次差异。 |
+
+### 26.8.5 事件与时间游标
+
+| action | 说明 |
+| --- | --- |
+| `event.config.load` | 加载事件查询配置。 |
+| `event.config.list` | 列出事件配置。 |
+| `event.find` | 查找满足表达式的事件样例。 |
+| `event.export` | 导出满足表达式的事件。 |
+| `waveform.cursor.set` | 保存命名时间游标。 |
+| `waveform.cursor.get` | 读取命名游标。 |
+| `waveform.cursor.list` | 列出游标。 |
+| `waveform.cursor.use` | 激活游标。 |
+| `waveform.cursor.delete` | 删除游标。 |
+
+### 26.8.6 验证与四态检查
+
+| action | 说明 |
+| --- | --- |
+| `verify.conditions` | 在单个时间验证条件集合。 |
+| `window.verify` | 按 clock 在窗口内验证条件。 |
+| `signal.stability` | 检查信号窗口内是否稳定。 |
+| `signal.xz_verify` | 检查信号在闭合时间窗口内是否始终满足指定的 X 或 Z 状态。 |
+| `signal.anomaly.inspect` | 扫描常见波形异常。 |
+| `signal.sampled_pulse.inspect` | 检查未被 clock 采到的 valid 短脉冲。 |
+
+### 26.8.7 设计因果与联合定位
+
+| action | 说明 |
+| --- | --- |
+| `trace.driver` | 查找信号直接 driver。 |
+| `trace.load` | 查找信号 load。 |
+| `trace.active_driver` | 在指定时间找 active driver。 |
+| `trace.active_driver_chain` | 展开 active driver 链。 |
+| `trace.x_origin` | 从指定信号和时间按有效语义 DFS 多分支追溯 X 的产生位置或不可见边界。 |
+
+### 26.8.8 协议分析
+
+| action | 说明 |
+| --- | --- |
+| `protocol.handshake.inspect` | 检查 valid/ready 握手。 |
+| `apb.config.load` | 加载 APB 配置。 |
+| `apb.config.list` | 列出 APB 配置。 |
+| `apb.query` | 按方向以及 exact、range 或 mask 地址条件查询已完成 APB transfer。 |
+| `apb.statistics` | 按方向和地址过滤统计已完成 APB 事务。 |
+| `apb.export` | 预览或导出完整时间范围内过滤后的 APB 事务。 |
+| `apb.transaction.cursor` | 在 APB transfer 间移动游标。 |
+| `apb.transfer_window` | 实验性 APB 窗口分析。 |
+| `axi.config.load` | 加载 AXI 配置。 |
+| `axi.config.list` | 列出 AXI 配置。 |
+| `axi.query` | 按通道握手，或按方向、地址、ID 与地址握手时间查询重建后的 AXI transaction。 |
+| `axi.statistics` | 按方向、ID 和地址过滤统计已完成 AXI 事务。 |
+| `axi.export` | 导出 AXI 数据。 |
+| `axi.analysis` | 汇总 AXI 行为。 |
+| `axi.transaction.cursor` | 在 AXI transfer 间移动游标。 |
+| `axi.latency_outlier` | 实验性 AXI latency 异常。 |
+| `axi.outstanding_timeline` | 实验性 AXI outstanding 时间线。 |
+| `axi.request_response_pair` | 实验性 AXI 请求响应配对。 |
+| `axi.channel_stall` | 实验性 AXI stall 分析。 |
+| `stream.config.load` | 加载 stream 配置。 |
+| `stream.config.list` | 列出 stream 配置。 |
+| `stream.config.get` | 读取一个已保存的原始 stream 配置，不解析波形元数据。 |
+| `stream.describe` | 显示 stream 定义和摘要。 |
+| `stream.validate` | 验证 stream 配置；动态验证可显式选择 full 或 range 基础分析缓存范围。 |
+| `stream.query` | 查询通用 valid-ready transfer、stall 或 packet，并对多个自定义字段执行 exact、range 或 mask 过滤。 |
+| `stream.export` | 从显式 full 或 range 基础分析缓存范围导出 stream 查询结果。 |
+
+### 26.8.9 导出与波形视图
+
+| action | 说明 |
+| --- | --- |
+| `list.export` | 导出 list 数据。 |
+| `nwave.rc.generate` | 根据分组生成波形 rc。 |
+
+### 26.8.10 常用 action 展开
+
+下面挑几个常用的展开说。这些调用在本机直连、LSF 和 ssh 远端三种 MCP 部署下写法一致，例子只写 action 和 args，统一走 MCP 的 `xverif_debug_query(session_id, action, args, limits, output_format)`，session 由 `session_id` 指定。
+
+#### 26.8.10.1 先拿到 leaf path：scope.list
+
+`value.at` 只接受最终 leaf signal，查值之前要先确认路径。`scope.list` 从根或指定 path 开始列对象，`level` 控制进入 module 的层数，`kind` 可以只筛 module、interface、gen\_scope、port、signal。
+
+```
+{"action": "scope.list",
+ "args": {"source": "wave", "path": "top", "level": 1, "kind": "all"}}
+```
+
+`source` 有三个取值：`wave` 读 FSDB 层次，`design` 读纯设计层次，`merged` 两边一起用。返回的每个对象带 `sources`、`queryable` 和 `traceable`，只有 `queryable=true` 才能继续做波形查询，`traceable=true` 才能进入设计追踪。结果被截断时先看 `visited_count`、`returned_count` 和 `truncation_scopes`，再缩小 path、level 或 kind 重查。
+
+#### 26.8.10.2 找区间里第一个变化的时间点：list.first\_change
+
+排查卡死时经常要回答一个问题：这组相关信号里，最早是哪一拍开始不对。如果信号组已经存进 list，直接用 `list.first_change` 查闭区间。
+
+```
+{"action": "list.first_change",
+ "args": {"name": "handshake_context",
+          "time_range": {"begin": "100ns", "end": "200ns"}}}
+```
+
+返回的 `summary` 给出三个字段：`diff_found`、`diff_time`、`changed_signal_count`。`data.changed_signals[]` 逐个列出信号、`before_time`、`change_time` 以及变化前后的值。它回答的是这组信号里最早出现差异的时刻，并顺带把现场带回来。`time_range` 的 `begin` 和 `end` 可以分别省略，省略的一侧用可用波形窗口的边界。
+
+需要单个信号的完整跳变时间线时用 `signal.changes`，只读某个精确时刻的值用 `value.at`。
+
+#### 26.8.10.3 按条件找发生时刻：event.find
+
+`list.first_change` 看的是值变没变，`event.find` 看的是条件成不成立。表达式支持布尔组合和数值比较，可以直接写 counter 阈值。
+
+```
+{"action": "event.find",
+ "args": {"clock": "top.u.clk",
+          "signals": {"valid": "top.u.valid", "ready": "top.u.ready",
+                      "wait_count": "top.u.dbg_wait_count"},
+          "expr": "valid && !ready && wait_count >= 512",
+          "mode": "all", "line_limit": 5}}
+```
+
+`mode` 有 `first`、`last`、`all` 三种。临时查询直接传 `expr`、`clock` 和 `signals` 就行，不会留下持久 event config；要反复使用同一组条件再走 `event.config.load`。返回的 `summary` 里有 `first`、`last`、`sample_count` 和计数，`data.events` 是命中明细。`max_samples` 是采样预算，耗尽时 `analysis_complete` 为 `false`。
+
+#### 26.8.10.4 一次看一组信号的多个时间点：list.load 与 value.at
+
+已经知道几个可疑时刻，想把同一组信号在这些时刻的值并排看，不必一个信号一个信号地读。先把信号组装进 list：
+
+```
+{"action": "list.load",
+ "args": {"config": {"lists": [{"name": "handshake_context",
+                                "signals": ["top.u.valid", "top.u.ready", "top.u.data"]}]},
+          "mode": "replace"}}
+```
+
+再用同一个 `value.at` 一次提交多个时间点：
+
+```
+{"action": "value.at",
+ "args": {"list": "handshake_context",
+          "times": ["100ns", "120ns", "140ns"],
+          "value_format": "hex"}}
+```
+
+`times` 是有序且不重复的时间列表，按请求顺序返回。多个时间点一次提交就够，不要在 MCP 层面对同一个 action 反复调用 `xverif_batch`。省略 `clock` 时读的是这些时刻的 FSDB 最终值，返回的 `sampling_mode` 是 `raw_time`；带上 `clock` 时按边沿采样，同时返回 clock context。没有 `clock` 却传 `edge` 或 `sample_point` 会返回 `INVALID_ARGUMENT`。
+
+`value.at` 只接受最终 leaf signal，unpacked array 和 struct 不会自动展开。要逐元素看，先把实际 leaf path 加进 list。
+
+#### 26.8.10.5 统计一个 counter：counter.statistics
+
+想知道一个 counter 在有效窗口内的最小值、最大值和平均值，逐拍看波形太慢。`counter.statistics` 按 clock 采样 `cnt`，用 `vld` 限定哪些采样算有效。
+
+```
+{"action": "counter.statistics",
+ "args": {"clock": "top.clk", "edge": "posedge",
+          "time_range": {"begin": "100ns", "end": "200ns"},
+          "vld": {"expr": "gate_a && permit_b",
+                  "signals": {"gate_a": "top.valid", "permit_b": "top.ready"}},
+          "cnt": "{top.cnt_hi,top.cnt_lo}"}}
+```
+
+返回的 `summary` 有 `sample_count`、`valid_count`、`valid_false_count`、`unknown_count`，以及 `min_value`、`max_value`、`average_value`；`data` 里给 `min_first_time`、`max_first_time` 和 `evidence`。`vld` 可以是信号，也可以是带 `signals` 别名的表达式；`cnt` 支持把多个信号拼成一个宽 counter。只看一般信号的活动率和变化次数用 `signal.statistics`。
+
+#### 26.8.10.6 证明条件在区间内一直成立：window.verify
+
+想知道 `ready` 拉低期间 `valid` 是不是一直保持，或者某个状态在窗口内从未出现，用 `window.verify`。它按 clock 采样，在窗口内验证一组条件，条件有三种模式：`always` 要求每个采样点都成立，`eventually` 要求至少成立一次，`never` 要求任何采样点都不成立。
+
+```
+{"action": "window.verify",
+ "args": {"clock": "top.u.clk",
+          "signals": {"valid": "top.u.valid", "ready": "top.u.ready"},
+          "conditions": [{"expr": "valid == 1", "mode": "always"}],
+          "time_range": {"begin": "0ns", "end": "1us"}}}
+```
+
+返回里先看 `verdict`、`all_passed`、`sample_count`、`failed_samples` 和 `unknown_samples`。`proof_begin` 和 `proof_end` 给出实际证明覆盖的范围，`stop_reason` 说明扫描为什么结束。`max_samples` 是采样预算，预算耗尽时 `analysis_complete` 为 `false`，这时不能把结果当成整段窗口的证明。`edge` 和 `sample_point` 控制采样点，响应里会分别返回 requested 和 effective 采样设置。
+
+`window.verify` 不替代事件搜索。找第一次出现用 `event.find`，只验证一个时刻用 `verify.conditions`，只看单信号稳定性用 `signal.stability`。
+
+#### 26.8.10.7 解释握手和 stall：protocol.handshake.inspect
+
+valid/ready 接口上的空闲和 backpressure 不等于 bug，关键是分清哪些是正常的等待、哪些是违规。`protocol.handshake.inspect` 按 clock 采样 valid 和 ready，给出 transfer 数量、最大 stall 周期、data stability 和 valid hold 的违规情况。
+
+```
+{"action": "protocol.handshake.inspect",
+ "args": {"clock": "top.u.clk", "valid": "top.u.valid",
+          "ready": "top.u.ready", "data": "top.u.data"}}
+```
+
+`summary` 里的 `transfer_count`、`max_stall_cycles`、`ready_without_valid_cycles`、`data_stability_violations`、`valid_hold_violations` 是主要判据。`ready_without_valid` 默认按 summary 粒度报告，它本身是活动信息，不算协议违规。传 `data` 并把 `rules.check_data_stable_when_stalled` 打开，才会检查 stalled 期间数据是否变化。`valid_wait_open_at_window_end` 说明窗口结束时还有一笔等待没完成，不能据此判定 hang。需要 AXI 或 APB 专用事务语义时改用 `axi.*` 或 `apb.*`。
+
+#### 26.8.10.8 通用 valid-ready 数据流：stream.query
+
+接口只要能表示成 `clock + vld + data`，可选 `rdy`、`bp`、`sop`、`eop`、`channel_id`，就可以用 stream 分析，不必是标准协议。加载 `stream.config.load` 之后用 `stream.query` 查 transfer、stall 或 packet。
+
+```
+{"action": "stream.query",
+ "args": {"stream": "req_stream", "query": "summary",
+          "time_range": {"begin": "0ns", "end": "1us"}}}
+```
+
+`query` 支持 `summary`、`first_transfer`、`last_transfer`、`transfer_window`、`first_stall`、`last_stall`、`stall_window`；配置了 packet 字段后还支持 packet 查询。首次查询建立 canonical 分析并缓存，后续查询复用同一份结果。跨窗口重复查询用默认的 `cache_scope: full`，一次性窄窗口可以显式用 `range`。`stream.config.load` 的返回值里已经包含解析后的信号路径、位宽和采样预检，先看它再启动大窗口扫描。
+
+#### 26.8.10.9 证明闭区间内一直是 X 或 Z：signal.xz\_verify
+
+X 只出现过一次，和 X 在整个区间里一直存在，是两个不同的问题。`signal.xz_verify` 回答后者。
+
+```
+{"action": "signal.xz_verify",
+ "args": {"signal": "top.xz_bus", "expected_state": "x", "match_mode": "exact",
+          "time_range": {"begin": "85ns", "end": "94ns"}}}
+```
+
+`match_mode` 为 `exact` 时要求区间内每一位都是目标态，为 `contains` 时只要求每个值至少有一位是目标态。返回的 `verdict`、`always_matched`、`checked_value_count` 和 `stop_reason` 是结论，`data.first_mismatch` 给出第一个不匹配的位置和值。只想知道窗口内有没有出现过 X/Z，用 `signal.anomaly.inspect`；按 clock 验证已知值表达式用 `window.verify`。
+
+#### 26.8.10.10 生成 nWave 的 rc 文件：nwave.rc.generate
+
+调完一轮，想把这次用到的信号组和分组结构留给 nWave，下次直接加载，用 `nwave.rc.generate` 生成 `signal.rc`。
+
+```
+{"action": "nwave.rc.generate",
+ "args": {"config_path": "wave_view.json", "output": {"path": "signal.rc"}}}
+```
+
+配置里的信号路径用点分层次写，生成前会校验信号在 FSDB 里存在，写 rc 时转换成 `/top/u/sig` 风格。分组支持 subgroup，生成的 `addGroup` 和 `addSubGroup` 固定不带 `-e`。返回的 `summary` 给出 `group_count`、`signal_count`、`written`、`valid`，并附一段 `rc_preview`。
+
+这个 action 只写 signal list 和 view 部分，不写 `openDirFile` 和 `activeDirFile`，打开 FSDB 仍由 nWave 会话负责。
+
+#### 26.8.10.11 导出波形数据：list.export
+
+`xwaveform` 需要 `list.export` 产出的 manifest。还是先 `list.load` 建 list，再由 `list.export` 写出逐信号数据和 manifest，然后渲染成 JPG 和 stats JSON。
+
+```
+{"action": "list.export",
+ "args": {"name": "handshake_context",
+          "time_range": {"begin": "0ns", "end": "1us"},
+          "output": {"path": "artifacts/handshake_export", "file_format": "u64bin"}}}
+```
+
+返回的 `summary` 给 `row_count`、`format`、`status`、`output_written` 和 `manifest_path`。不传 `output.path` 时只返回 export preview，不是完整导出。渲染出来的图片用于观察长窗口的整体形态，结论仍要回到 `value.at`、`event.find`、`window.verify` 这些 action 上确认。
+
+## 26.9 xcov 解决什么问题
+
+`xcov` 的输入是 `simv.vdb` 或 `merged.vdb`。它回答的问题包括：
+
+- 某个 scope 的 line、toggle、branch、condition、fsm、functional 覆盖率是多少，子模块怎么排名；
+- 具体缺哪个 bin，对应源码哪个文件的哪一行；
+- 从源码 `file/line/window` 反查有哪些 coverage item 落在上面；
+- 哪些缺口应该补激励，哪些应该带理由排除，排除记录怎么复查、怎么迁移到新 VDB。
+
+最后一个问题决定了 `xcov` 的架构，它比其他覆盖率查询工具多了一层持久化和审核的设计。
+
+## 26.10 URG 负责读，NPI 负责写
+
+`xcov` 把工具边界划得很清楚：覆盖率统计和报告导出交给 URG，NPI 只用于 exclusion。
+
+读 summary 固定使用 `urg -full64 -xml_verbose -format text -show summary`，产出 typed `session.xml` 和五个 summary 文本，不生成完整 HTML，也不依赖 `modinfo.txt` 和 `grpinfo.txt`。父实例的统计直接采用 URG 给出的 subtree score，不把子实例重新累加。多 metric scope 的 `coverage_pct` 按 URG SCORE 语义取所选 metric 百分比的算术平均；不同 metric 的计数单位不能相加，所以多 metric scope 不返回 aggregate count。
+
+只读路径不加载 pynpi。只有首次执行 exclusion、需要修改原生 exclusion 状态时，才在当前 session 内惰性创建一次 NPI 上下文，诊断输出走 stderr，stdout 保持机器可解析。
+
+这样分工之后，日常覆盖率查询不碰 NPI，也就避开了 NPI 全树遍历容易出现的重复计数和性能问题。出错时能分清是 URG 读取层还是 NPI 写入层的问题。
+
+## 26.11 从 modinfo 到 XOUT
+
+原始 `modinfo` 面向传统报告工具，信息完整，篇幅也大。一个条件表达式可能展开成多组 truth table，分支和 FSM 还夹着大量上下文。人在 Verdi 里可以逐页翻，模型直接读这些文本会浪费大量上下文，还容易把报告结构当成语义。
+
+`xcov` 解析 `modinfo`，只保留定位缺口需要的信息：源码位置、实例、表达式、分支取值、状态跳转，然后按 coverage 类型重新组织：
+
+- line coverage 按过程块列出未覆盖语句；
+- condition 和 branch coverage 把表达式中的条件标成可引用项，列出尚未覆盖的取值组合；
+- FSM 按状态机组织缺失的 state、transition 和 sequence。
+
+每个语义缺口得到一个 `gap_id`，例如 `L0001`、`B0002`、`C0003`、`F0001`、`A0001`、`FC0001`。这个 ID 是后续 exclusion 的操作句柄。模型不用重新描述一长串源码位置和 truth table，只要引用对应 `gap_id`；审核者回到同一份 XOUT，也能看到它对应哪条语句、哪组条件或哪个状态跳转。
+
+condition 的分组做得更细：同一组 values 的 EXPRESSION 和 SUB-EXPRESSION 会合并成一个语义 gap。响应里 `coverage_object_gap_count` 对应 URG 原始 missing，`gap_count` 对应实际需要补的语义组合，两个数字分开给。
+
+## 26.12 exclusion：CSV 存决定，EL 存执行结果
+
+原生 EL 文件能被 Synopsys 工具加载，但不适合管理 exclusion。
+
+它不保存排除理由。过一段时间再看到某条 exclusion，很难判断它来自规格限制、不可达状态，还是一次临时规避。它还与生成它的设计和 VDB 存在 checksum 关系，RTL、编译参数或层次一变，旧 EL 就可能因为 module checksum mismatch 无法用于新 VDB。
+
+`xcov` 因此把 CSV 作为自有 exclusion 的持久化来源。CSV 保存可移植的语义定位信息，每条记录必须带非空 `reason`。模型可以提出 exclusion，但不能只说“建议排除”，必须写清楚原因，例如规格禁止该状态组合、当前产品配置未例化该功能、分支只用于故障注入、该实例在此配置下被静态关闭。
+
+完整流程是：
+
+```
+旧 VDB
+  -> URG 统计与导出
+  -> XOUT gap
+  -> gap_id / instance exclusion
+  -> 带 reason 的 CSV
+  -> 当前 VDB 的 EL
+
+新 VDB
+  -> 加载同一份 CSV
+  -> 在新数据库中重新解析目标
+  -> NPI 实时执行 exclusion
+  -> 生成与新 VDB 匹配的新 EL
+```
+
+新 VDB 上的重新解析必须得到唯一对象，零匹配和多匹配都会失败，避免把旧设计里的决定套到新设计上。被复用的是经过 review 的 exclusion 决定，EL 每次根据当前 VDB 重新生成。既不用改原生文件，也不会把 checksum mismatch 当成可以忽略的警告。
+
+## 26.13 实例级 exclusion 按真实 elaborate 层次展开
+
+一个实例在当前配置里根本不启用时，它下面可能有成百上千个缺口。逐条处理不现实，`xcov` 提供实例级排除，可以只排除当前 instance，也可以带上它的子 instance。
+
+这里的“递归”不是字符串前缀匹配。`xcov` 用 URG XML 里记录的实例层次展开目标，只处理真实存在的 elaborated instance，避开 generate scope、相似实例名和层次前缀带来的误伤。每个展开后的目标保留精确身份，后续 remove 只撤销原来记录的 ownership，不会根据新层次扩大范围。
+
+## 26.14 内容寻址缓存：把 URG 的重复执行压到一次
+
+URG 的执行成本不低，同样的 VDB 反复跑 summary 是浪费。`xcov` 的固定 summary 使用内容寻址 cache。
+
+key 里包含 VDB 内容 hash、URG 的绝对路径和 release、URG 文件身份、固定 argv、parser 和 cache 版本、merged selection，以及当前 EL hash。命中时校验六个文件的 hash、size 和 semantic count。同一个 key 的并发冷启动用 per-key `fcntl` claim 保证只真正执行一次 URG，完成后经 fsync 和 atomic rename 发布。
+
+容量是软准入，默认 20 GiB 和 128 个 entry。超过阈值后新的冷启动返回 `XCOV_CACHE_CAPACITY_EXCEEDED`，已经发布的 entry 仍可读取，直到显式维护清理。损坏的 entry 会被隔离并重建，超过 24 小时的 abandoned staging 才会清理。
+
+## 26.15 fail-closed 的 schema 与预算
+
+`xcov` 的 schema 校验比一般查询工具严。dispatcher 在填充 `request_id`、`target`、`args` 默认值之前，先用 action-specific request schema 校验原始请求；handler 返回后、公开结果之前，再用同一 action 的严格 response schema 校验一次。top-level、`target`、`args`、`query`、`sort`、`limits` 和导出参数里的未知字段都会返回 `SCHEMA_INVALID`。
+
+`SessionManager` 把真实 NPI、测试 Fake 和 factory 注入统一包成同一个严格 adapter。score 的 primitive、值域、`covered <= coverable`、`missing`、百分比、status 和 evidence 任一项不一致就 fail-closed：真实 NPI 返回 `NPI_CONTRACT_VIOLATION`，注入 backend 返回 `BACKEND_CONTRACT_VIOLATION`。不接受 `-1` 表示不适用，不适用值必须是 JSON `null`。
+
+资源预算也是前置的：请求上限 1 MiB，inline response 上限 16 MiB 且最多 10,000 行，单个 artifact 上限 1 GiB，六件套合计 2 GiB。超限返回 `REQUEST_BUDGET_EXCEEDED`、`RESPONSE_BUDGET_EXCEEDED` 或 `RESOURCE_BUDGET_EXCEEDED`，不会先构造一个无限大的内存对象再截断。
+
+导出路径同样收紧：相对路径写到 `.xverif/xcov_exports/`，包含 `..` 的路径直接拒绝，绝对路径必须显式开启并落在声明的根目录内。任一中间路径是 symlink、规范化后逃逸允许范围或超出发布预算，都 fail-closed。文件在同一个 staging 目录里生成、校验、fsync 之后才发布；CSV 多文件更新会先保留逐文件 backup，任一步失败就按逆序恢复。
+
+## 26.16 两个工具共用的技术路线
+
+把上面这些取舍归拢一下，`xdebug` 和 `xcov` 走的是同一条路线。
+
+结果必须可追溯。每条结论都要能落到 action、信号路径或 scope、时间点或源码行。
+
+失败必须显式。session 打不开不自动重建，资源变了不自动 reopen，数据源不可用不静默切换，部分枚举不伪装成完整结果。所有成功和错误响应都带完整性字段，`truncated`、`scan_complete`、`analysis_complete` 这类状态调用方一定看得到。
+
+合同必须可执行。schema 不只是文档，runtime 用它拦请求，也用它校验响应。示例是可执行合同，不是宣传材料。
+
+成本必须摊开。打开一次的资源用 session 复用，扫描一次的分析用 repository 复用，执行一次的外部工具用内容寻址 cache 复用。三处复用都带明确的生命周期和失效条件。
+
+## 26.17 MCP：统一的接入方式
+
+xverif 通过一个 MCP server 暴露全部能力。`xdebug` 和 `xcov` 是 stateful backend，每个 MCP session 对应一个独立的 backend 进程，不同 session 可以并行，同一 session 内的请求串行。`xbit`、`xentry`、`xloc`、`xsva` 都是 stateless adapter，不持有跨请求的会话。
+
+debug 侧工具：
+
+- `xverif_debug_session_open` / `list` / `doctor` / `close` / `gc`
+- `xverif_debug_query`
+- `xverif_debug_list_actions` / `xverif_debug_get_schema`
+
+cov 侧工具：
+
+- `xverif_cov_session_open` / `list` / `doctor` / `close` / `kill` / `gc`
+- `xverif_cov_query`
+- `xverif_cov_list_actions` / `xverif_cov_get_schema`
+
+公共工具：
+
+- `xverif_tools`：无参数的 action 发现入口，返回精简的 action 名和用途；
+- `xverif_batch`：按 NDJSON 文件接收一批 MCP tool 请求，严格串行执行后把结果写到另一个 NDJSON 文件；
+- `xverif_output_path` / `xverif_output_append`：把响应同时写入文件，写入失败返回 `OUTPUT_WRITE_FAILED`。
+
+查询统一走 `xverif_debug_query(session_id, action, args, limits, output_format)` 和对称的 `xverif_cov_query`。MCP 不通过 query 暴露 native session 生命周期，open、close、doctor、gc 各有独立工具。`xverif_debug_get_schema` 返回的是 MCP 投影：`args_schema` 和 `limits_schema` 是 query 内层参数的字段合同，`constraints` 补充跨字段语义，`minimal_call` 可以直接复制。
+
+一个最小配置：
+
+```
+{
+  "mcpServers": {
+    "xverif": {
+      "command": "<conda-env>/bin/python",
+      "args": ["-m", "xverif_mcp.server"],
+      "env": {
+        "PYTHONPATH": "<xverif>/xverif_mcp/src:<xverif>",
+        "XVERIF_HOME": "<xverif>",
+        "VERDI_HOME": "<verdi-install>",
+        "LD_LIBRARY_PATH": "<verdi-install>/share/NPI/lib/LINUX64"
+      }
+    }
+  }
+}
+```
+
+### 26.17.1 MCP 的三种运行形态
+
+调用面不随部署方式变化，变的只是 backend 进程跑在哪里。
+
+本地直连是最简单的形态：MCP server 在本机启动 `xdebug` 和 `xcov` 的 backend 进程，上面那段配置就是它。
+
+LSF 把 `XVERIF_MCP_BACKEND` 设为 `lsf`，MCP server 改用 `bsub -I` 把每个 session 的 backend 提交成一个独立的 interactive job。不同 session 是不同的 job，可以并行；同一 session 内的请求仍然串行。队列用 `XVERIF_LSF_SESSION_QUEUE` 指定，`PATH` 要能找到 `bsub` 和 `bkill`。xcov 的 native loop 本身只允许一个 live VDB session，多 VDB 并发由 MCP manager 起多个 job 完成。
+
+```
+"env": {
+  "XVERIF_MCP_BACKEND": "lsf",
+  "XVERIF_LSF_SESSION_QUEUE": "interactive"
+}
+```
+
+FSDB 或 daidir 较大、LSF 排队较久时，把 `XVERIF_MCP_STARTUP_TIMEOUT_SEC`、`XVERIF_MCP_REQUEST_TIMEOUT_SEC` 和 `XDEBUG_SESSION_START_TIMEOUT_SEC` 一起调大。这些变量要写进 MCP client 的 `env`，只在外层 shell 里 export 通常不会生效。
+
+ssh 远端用于 EDA 机器和 agent 不在同一台的情况。用 `mcp_ssh` 把远端的 xverif MCP server 通过 ssh 暴露成本地 stdio server，对 MCP client 来说它和本地 server 没有区别。
+
+```
+{"command": "<conda-env>/bin/python",
+ "args": ["-m", "mcp_ssh"],
+ "env": {"PYTHONPATH": "<xverif>/xverif_mcp/src",
+         "XVERIF_MCP_SSH_HOST": "user@eda-host",
+         "XVERIF_MCP_SSH_REMOTE_ROOT": "/shared/xverif",
+         "XVERIF_MCP_SSH_REMOTE_PYTHON": "<shared>/xverif/.conda-xverif/bin/python"}}
+```
+
+`XVERIF_MCP_SSH_HOST` 是 ssh 目标，`XVERIF_MCP_SSH_REMOTE_ROOT` 是远端仓库根目录，`XVERIF_MCP_SSH_REMOTE_PYTHON` 是远端解释器，要求 Python 3.11 以上。`mcp_ssh` 只做转发：`tools/list` 的 schema 和 `tools/call` 的结果原样透传，工具语义始终由远端 server 决定，每个 MCP 连接对应一个独立的远端进程。凭据形状的变量名和描述本机的变量（`HOME`、`USER`、`SSH_AUTH_SOCK` 等）不会转发，两台机器也不需要共享 `$HOME`，session 状态落在远端自己的 `$HOME/.xdebug` 下。
+
+## 26.18 其他工具在 MCP 里的位置
+
+`xbit` 负责确定性的 bit 和表达式计算：SV literal 转换、signed/unsigned 解释、slice、concat、mask、popcount、onehot、常量表达式和条件检查。它的语义用 SystemVerilog 仿真跑过 oracle 对照。
+
+`xentry` 按外部 config 把多拍 byte fragments 拼起来，切出 raw field slices 和 provenance。它不读波形、不判断 valid/ready、不做字段类型解码。
+
+`xloc` 把 UVM 日志里的长路径压成 `L_XXXXXXXX`，需要时再还原，另附热点统计和源码上下文查询。
+
+`xsva` 把 SVA 从文本编译成 Surface、Sequence、Timeline 三层 IR，解释全部从 IR 生成，并输出 `match_paths`、`obligations` 和 `signals_to_query`。
+
+`xwaveform` 把 `list.export` 的波形数据渲染成 JPG 和 stats，用于观察长窗口的整体形态；结论仍要回到确定性 action 验证。
+
+仓库里还有五个面向 agent 的 skill：`xverif` 做能力路由，`xverif-admin` 负责安装、会话和运维排障，`x-npi` 负责用 pynpi 写批量离线分析脚本，`xsimdebug` 通过终端 PTY 实时操作 VCS UCLI 或 Xcelium Tcl，`xwiki` 维护项目的持续记忆。
+
+## 26.19 版本与验证
+
+1.0.0 把全部组件的版本号统一，仓库打上 `xverif-1.0.0` tag。
+
+测试走统一的 catalog-driven pytest 门禁。最近一次 `fast` 门禁 716 项通过；沙箱外的 `regression` 门禁在真实 NPI 和 license 环境下 1582 项通过。schema、example、skill 和 runtime registry 之间的一致性由 contract test 保证。
+
+环境要求：Python 3.11+ 用于 MCP、xsva 和 xcov，xbit、xentry、xloc 为 3.10+；GCC 5.0+，且编译器的 libstdc++ ABI 要与本地 `libnpiL1.so` 一致；当前基于 Verdi V-2023.12-SP2 开发和测试。NPI engine 是 source-only wrapper，构建前会先做一个最小链接预检，把环境问题和代码问题分开。
+
+授权边界需要说明：本仓库以 MIT License 发布的范围只包含项目独立开发的源码和文档。Synopsys Verdi NPI、FSDB Reader、coverage runtime 及其 headers、libraries、documentation 不在其中。`xdebug` 和 `xcov` 的部分能力需要你自行取得合法授权并在本地安装对应软件，能访问这些文件不代表获得了 NPI/FSDB API 的使用权。
+
+仓库地址：https://github.com/BLANK2077/xverif
+
+\*免责声明：本文由作者原创。文章内容系作者个人观点，路科验证转载仅为了分享与讨论，不代表路科验证对该观点的赞同或支持，如果有任何异议，欢迎联系路科验证。

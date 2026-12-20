@@ -2,13 +2,42 @@
 
 # 目录
 
-[1. UCIe 2.0协议 -- FDI和RDI接口详解](#1-ucie-20协议-fdi和rdi接口详解)  
+[1. 专栏汇总](#1-专栏汇总)  
+　　[1.1 UCIe 合集 | 芯片原力场](#11-ucie-合集-芯片原力场)  
+[2. UCIe 2.0协议 -- FDI和RDI接口详解](#2-ucie-20协议-fdi和rdi接口详解)  
+[3. 芯片原力场UCIe专题系列（3）：从 NPU 到 SRAM，AI 芯片如何用 UCIe 跨裸片传输 64 B 数据？](#3-芯片原力场ucie专题系列3从-npu-到-sramai-芯片如何用-ucie-跨裸片传输-64-b-数据)  
+　　[3.1 先跟着这 64 B 走一遍](#31-先跟着这-64-b-走一遍)  
+　　[3.2 DMA 怎么知道该往哪颗裸片写？](#32-dma-怎么知道该往哪颗裸片写)  
+　　　　[3.2.1 地址的最高四位决定出口](#321-地址的最高四位决定出口)  
+　　[3.3 B 的计算结果，为什么要传五拍？](#33-b-的计算结果为什么要传五拍)  
+　　　　[3.3.1 同样叫 Flit，长度却不同](#331-同样叫-flit长度却不同)  
+　　[3.4 一个 256 B Flit，能放下几笔请求？](#34-一个-256-b-flit能放下几笔请求)  
+　　　　[3.4.1 三笔请求正好是 240 B](#341-三笔请求正好是-240-b)  
+　　[3.5 Bridge 怎样把三笔请求拼起来？](#35-bridge-怎样把三笔请求拼起来)  
+　　[3.6 在 FDI 上找到 W1 的每个字节](#36-在-fdi-上找到-w1-的每个字节)  
+　　　　[3.6.1 看到数据，怎样判断这一拍发出去了？](#361-看到数据怎样判断这一拍发出去了)  
+　　[3.7 数据第 3 拍就齐了，为什么还要等到第 5 拍？](#37-数据第-3-拍就齐了为什么还要等到第-5-拍)  
+　　　　[3.7.1 先看正常接收](#371-先看正常接收)  
+　　　　[3.7.2 如果 CRC1 出错](#372-如果-crc1-出错)  
+　　[3.8 到了 Die B，数据落在哪个地址？](#38-到了-die-b数据落在哪个地址)  
+　　　　[3.8.1 按事务号把收发两端对上](#381-按事务号把收发两端对上)  
+　　[3.9 链路已经确认，DMA 能报完成吗？](#39-链路已经确认dma-能报完成吗)  
+　　　　[3.9.1 换个块长，同样三笔请求要传多少字节？](#391-换个块长同样三笔请求要传多少字节)  
+　　[3.10 Flit 再大一倍，划算吗？](#310-flit-再大一倍划算吗)  
+　　　　[3.10.1 如果总有数据可发呢？](#3101-如果总有数据可发呢)  
+　　　　[3.10.2 大块数据还会让谁等？](#3102-大块数据还会让谁等)  
 
 <!-- toc-end -->
 
 ---
 
-# 1. UCIe 2.0协议 -- FDI和RDI接口详解
+# 1. 专栏汇总
+
+## 1.1 UCIe 合集 | 芯片原力场
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzY0MDYzODg5OQ==&action=getalbum&album_id=4824194000779886598&subscene=90&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMzY0MDYzODg5OQ%3D%3D%26mid%3D2247486292%26idx%3D1%26sn%3D1dd7efb433fc6234b172c30de494e02e%26chksm%3Df119b0cfc087643c7bb5b82736b3566ffab0536c963025449df48bfbc0e6c611e215958af152%26xtrack%3D1%26req_id%3D1797207651982457%26scene%3D90%26subscene%3D93%26sessionid%3D1797206358%26flutter_pos%3D30%26clicktime%3D1797207766%26enterid%3D1797207766%26finder_biz_enter_id%3D4%26ranksessionid%3D1797207652%26jumppath%3D20020_1797207696615%252CWebViewStubProxyUI_1797207697492%252C20020_1797207697632%252C50094_1797207759896%26jumppathdepth%3D4%26ascene%3D56%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8561519-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1797207766039%26devicetype%3Dandroid-34%26version%3D28005053%26nettype%3D3gnet%26abtest_cookie%3DAAACAA%253D%253D%26lang%3Dzh_CN%26session_us%3Dgh_5cdd5857f24f%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQhHy75rNrhj51L2e3PKcszBLfAQIE97dBBAEAAAAAAEjJItukLngAAAAOpnltbLcz9gKNyK89dVj06SnBk2U%252FkBXXlNlPzDKmd3OY0kO2d5UJGkNnEw2sZF%252Fcqg9wDAvPUAjNwUL0JpzhyGQd5Dhww6BKk3NiA5KkxNNub%252FSKYsA42KzjM94THG9pDauJ6%252FdhnKU2y0AxAR3R%252FI2ZT%252FVIxZ4ysoh%252FOs%252Bh86OVvoekiBDPRCKVfCL5WHotq2cMzy8Ff0FDHL1lcdCT6HFFcNihsoEliFziQov0pC2AFjz8NcSGK1vZ5QmTZJTTkQ6VimwKycc%253D%26pass_ticket%3DTTKXXr%252F2OEEgQOIRNi0Q0xsVEtQMPUZajKsx6UZUxsibQQdUnFicBcBOqAv2oH6b6s6PoUtUhgVkxjnRiin5xw%253D%253D%26wx_header%3D3&nolastread=1#wechat_redirect
+
+
+# 2. UCIe 2.0协议 -- FDI和RDI接口详解
 
 > 来源：https://mp.weixin.qq.com/s/nRfbycx2yMbyu7cfIKmhXw
 > 作者：cpu arch
@@ -634,3 +663,321 @@ RDI接口的L2退出示例：
 ![](UCIE_AI_assets/image-0034.png) 
 
 参考： UCIe 2.0 spec
+
+---
+
+# 3. 芯片原力场UCIe专题系列（3）：从 NPU 到 SRAM，AI 芯片如何用 UCIe 跨裸片传输 64 B 数据？
+
+> 来源：https://mp.weixin.qq.com/s/ek1jJGuxikJ6JRxq8EhKjw
+> 作者：芯片原力场
+> update 2026/12/20 20 : 33
+
+一颗 AI 芯片上，Die A 的 NPU 算出 64 B 结果，要写到 Die B 的 SRAM。等这笔写请求到达 UCIe 接口时，它已经和另外两笔请求装进了同一个 256 B Flit。
+
+如果把 Flit 加大到 512 B，甚至 1024 B，一次就能多带几笔请求。为什么不干脆做大一点？
+
+【芯片原力场UCIe 系列专题】
+
+[芯片原力场UCIe专题系列（1）：UCIe 架构解析：数据如何从一颗裸片传到另一颗？](https://mp.weixin.qq.com/s?__biz=MzY0MDYzODg5OQ==&mid=2247486256&idx=1&sn=013ef71e241079b6dcb3ee25055e0219&scene=21#wechat_redirect)
+
+[芯片原力场UCIe专题系列（2）：UCIe 传输格式详解](https://mp.weixin.qq.com/s?__biz=MzY0MDYzODg5OQ==&mid=2247486278&idx=1&sn=c633442ae6629ba2a6ddcf0329cfb6ea&scene=21#wechat_redirect)
+
+## 3.1 先跟着这 64 B 走一遍
+
+三笔请求一共占 240 B。用 256 B 的 Flit，现在就能发。换成 512 B，立即发就用不到一半的空间。可要等下一笔，又得等多久？
+
+先看中间那笔写请求 **W1** 走一遍，看看这 240 B 从哪儿来。图 1 左上角的 NPU 算完后，让 DMA 发起写操作。
+
+![跨裸片写请求路径](UCIE_AI_assets/image-0035.png)
+
+**图 1**W1 从计算裸片出发，经封装内互连，到达存储裸片。图中只画写请求方向。
+
+两颗裸片各有一个 **NoC–UCIe Bridge**。在这个设计里，Bridge 承担 UCIe 协议层的功能。两端约定使用 Streaming 传输自定义 NoC 数据包，省去了先转成 PCIe TLP 的步骤。
+
+Bridge 通过 FDI 把 Flit 交给 D2D Adapter，后者再通过 RDI 送往物理层（PHY）。
+
+这条路径上有两次打包。第一次把写地址和数据装成 NoC Packet，第二次把几笔 Packet 装进 UCIe Flit。
+
+## 3.2 DMA 怎么知道该往哪颗裸片写？
+
+两颗裸片共用一个物理地址空间。DMA 发出 W1 时，给出的是系统地址 **0x8000\_1040**。根据地址选择出口的工作交给 NoC。
+
+| 地址范围 | 目标设备 | 所属 Die |
+| --- | --- | --- |
+| 0x0000\_0000 ~ 0x0FFF\_FFFF | Local SRAM | Die A |
+| 0x1000\_0000 ~ 0x1FFF\_FFFF | NPU Register | Die A |
+| 0x8000\_0000 ~ 0x8FFF\_FFFF | Remote SRAM | Die B |
+| 0x9000\_0000 ~ 0xFFFF\_FFFF | DDR | Die B |
+
+### 3.2.1 地址的最高四位决定出口
+
+下面只看 32 位地址范围内的译码。高四位为 8 的地址发往远端 SRAM，未单独列出的地址由 OTHER\_PORT 继续处理。
+
+```
+always_comb begin     case (addr[31:28])         4'h0: dst_port = LOCAL_SRAM;         4'h1: dst_port = NPU_REG;         4'h8: dst_port = UCIE_PORT;         default: dst_port = OTHER_PORT;     endcase end
+```
+
+0x8000\_1040 的最高四位是 8，命中 UCIE\_PORT。于是，NoC Router 将这笔写请求发往 Bridge。后面可以一直用事务号 **0x002B** 找到它。
+
+| 属性 | 数值 |
+| --- | --- |
+| Operation | WRITE |
+| Source ID | 0x03 |
+| Destination ID | 0x12 |
+| Transaction ID | 0x002B |
+| Address | 0x8000\_1040 |
+| Length | 64 B |
+| Data | 0x00, 0x01, ... 0x3F |
+
+为了在接收端逐字节核对，我们让数据从 0x00 递增到 0x3F。第一个字节应该落在目标地址，最后一个字节应该写到 0x8000\_107F。
+
+## 3.3 B 的计算结果，为什么要传五拍？
+
+Die B 收到数据后，要知道往哪里写、写多少、由谁发起，以及响应要回给哪笔请求。我们把这些信息放进一个 16 B 的 NoC 包头。
+
+| 字段 | 位宽 | 内容 |
+| --- | --- | --- |
+| Opcode | 8 bit | WRITE |
+| SrcID | 8 bit | 0x03 |
+| DstID | 8 bit | 0x12 |
+| Length | 8 bit | 64 |
+| TxnID | 16 bit | 0x002B |
+| Flags / Reserved | 16 bit | 属性信息 |
+| Address | 64 bit | 0x8000\_1040 |
+| 合计 | 128 bit | 16 B |
+
+**16 B（Header）+ 64 B（Data）= 80 B**
+
+假设 NoC 每拍传 128 bit，也就是 16 B。包头占第一拍，后四拍才是 NPU 的计算结果。SOP 和 EOP 分别标记一笔 Packet 的开始和结束。
+
+![NoC五拍传输](UCIE_AI_assets/image-0036.png)
+
+**图 2**依次发送 T0 至 T4。T0 的 SOP 为 1，T4 的 EOP 为 1，其余起止标记为 0。
+
+### 3.3.1 同样叫 Flit，长度却不同
+
+| 概念 | 本例大小 | 作用 |
+| --- | --- | --- |
+| NoC Flit | 16 B | NoC 内部传输单位 |
+| NoC Packet | 80 B | 一笔完整的写请求 |
+| UCIe Flit | 256 B | UCIe 链路传输和可靠性处理单位 |
+| FDI Beat | 64 B | 片内接口每拍传输的数据量 |
+
+前两行由这颗 SoC 的 NoC 设计决定。后两行描述本例的 UCIe 传输格式和片内接口。**Bridge 收到的是 80 B 一笔的请求，送出时却要按每拍 64 B 组织数据。** 它把包头放在哪儿，还得看 Flit 里哪些字节能用。
+
+## 3.4 一个 256 B Flit，能放下几笔请求？
+
+两端选择 Streaming 协议。先把六种格式放在一起，看看每种格式能留给上层多少空间。表中的“协议内容区”包括 NoC 自己的包头。
+
+| 对比项目 | F1 | F2 | F3 |
+| --- | --- | --- | --- |
+| 格式 | Raw | 68B | End Header |
+| FDI 每单元字节数 | 自定义 | 64 | 256 |
+| 链路传输字节数 | 自定义 | 68 | 256 |
+| 协议内容区 | 自定义 | 64B | 240B |
+| Adapter Header | 无 | 2B | 2B |
+| Adapter CRC | 无 | 2B | 4B |
+| Reserved | 自定义 | 0B | 10B |
+| 协议内容占比 | 100%\* | 94.12% | 93.75% |
+| Adapter Retry 能力 | 不提供 | 支持 | 支持 |
+| 128B 提前消费 | 自定义 | — | 否 |
+| 最大速率超过32 GT/s | 可用 | 不支持 | 可用 |
+
+| 对比项目 | F4 | F5 | F6 |
+| --- | --- | --- | --- |
+| 格式 | Start Header | 低延迟 | 低延迟增强 |
+| FDI 每单元字节数 | 256 | 256 | 256 |
+| 链路传输字节数 | 256 | 256 | 256 |
+| 协议内容区 | 240B | 236B | 250B |
+| Adapter Header | 2B | 2B | 2B |
+| Adapter CRC | 4B | 4B | 4B |
+| Reserved | 10B | 14B | 0B |
+| 协议内容占比 | 93.75% | 92.19% | 97.66% |
+| Adapter Retry 能力 | 支持 | 支持 | 支持 |
+| 128B 提前消费 | 否 | 是 | 是 |
+| 最大速率超过32 GT/s | 可用 | 可用 | 可用 |
+
+\* Raw 透传上层交出的全部字节。100% 只表示适配层没有再加格式开销。上层自己安排的头、校验或填充仍会占空间。表中的可用性还取决于两端能力和协商结果。
+
+### 3.4.1 三笔请求正好是 240 B
+
+标准格式 F3 和 F4 各有 240 B，装三笔刚好用完。F5 的 236 B 差了 4 B。F6 有 250 B，装完三笔还剩 10 B。这里先按整笔装入计算。
+
+**只看能否装下三笔，F3 和 F4 已经够用。** 选 F6 还有一个好处。前 128 B 到齐，接收端就能先验一次 CRC。
+
+| Byte Offset | 内容 | 大小 |
+| --- | --- | --- |
+| B0–1 | Flit Header | 2 B |
+| B2–125 | Protocol Payload | 124 B |
+| B126–127 | CRC0 | 2 B |
+| B128–253 | Protocol Payload | 126 B |
+| B254–255 | CRC1 | 2 B |
+| 总计 |  | 256 B |
+
+顺着字节编号看，前半段有 124 B 协议空间，后半段有 126 B。中间的 CRC0 把这两段隔开了。排在第二位的 W1 恰好会跨过这道边界。
+
+## 3.5 Bridge 怎样把三笔请求拼起来？
+
+假设初始化时，两端已经协商好 Format 6。下表列出本例的链路配置和本地 FDI 位宽。Bridge 按这套配置打包。
+
+| 参数 | 配置 |
+| --- | --- |
+| Protocol | Streaming |
+| Flit Format | Format 6 |
+| Flit Size | 256 B |
+| FDI Width | 512 bit |
+| Retry | Enable |
+| Stack | Stack 0 |
+
+![发送端Bridge](UCIE_AI_assets/image-0037.png)
+
+**图 3**发送端 Bridge 的一种实现。实线传送数据，虚线传送调度、配置和打包控制信息。
+
+NoC 送来的 Packet 先进入 FIFO。调度器查看包头和远端可用的接收空间，再决定哪些包可以发送。本例的 Credit Manager 管理两端 Bridge 自己约定的接收额度。
+
+| Packet | TxnID | 大小 |
+| --- | --- | --- |
+| W0 | 0x002A | 80 B |
+| W1（我们跟踪的请求） | 0x002B | 80 B |
+| W2 | 0x002C | 80 B |
+
+此时 W0、W1、W2 都在队列里。打包器按顺序放入三笔请求，再填上约定的 10 B 空闲内容。Flit Buffer 按 FDI 位宽依次送出。
+
+如果队列里只有 W1，后面一直没有新请求呢？本例允许超时后发送，接收端按双方约定识别空闲位置。**等多久才发，是 Bridge 设计者要做的选择。**
+
+## 3.6 在 FDI 上找到 W1 的每个字节
+
+前半段的 124 B 协议空间里，W0 先占了 80 B，W1 的包头又占 16 B。第一次遇到 CRC 时，W1 只来得及放入 **124 − 80 − 16 = 28 B** 数据。
+
+![W1分包与校验边界](UCIE_AI_assets/image-0038.png)
+
+**图 4**W1 的包头和数据分布在两个半段里。FH 为 Flit 头，Pad 为填充。图中窄字段已放大。
+
+发送端 FDI 宽 512 bit，每次有效传输 64 B。一个 256 B Flit 分四次送完。把这四次传输记作 C1 到 C4，图中每行从左往右读。
+
+![FDI字节布局](UCIE_AI_assets/image-0039.png)
+
+**图 5**四行共 256 B。橙色是 W1 包头，蓝色是它的 64 B 数据。色块宽度按字节数绘制。
+
+W1 的包头从 B82 开始，前 28 B 数据排在 B98–125，跳过 CRC0，后 36 B 数据排在 B128–163。C4 留给 W2 最后的 52 B、10 B 填充和 2 B CRC1 位置。
+
+### 3.6.1 看到数据，怎样判断这一拍发出去了？
+
+```
+assign fdi_tx_fire = lp_irdy &&                      lp_valid &&                      pl_trdy;
+```
+
+在 lclk 上升沿，三个信号同时为高才算传输。本例没有反压，四拍的 lp\_stream 都是 04h，表示 Stack 0 的 Streaming。协议层给适配层留出 CRC 位置，CRC 值由适配层随后填写。
+
+## 3.7 数据第 3 拍就齐了，为什么还要等到第 5 拍？
+
+发送端 D2D Adapter 填入由它负责的头字段，生成 CRC0、CRC1，管理序列号，并为启用的 Retry 保留重放所需的信息。PHY 经 RDI 接到数据，完成 Lane 映射和物理传输。
+
+在 Die B 上，我们从接收端 FDI 重新计时，用 R1 到 R4 表示连续接收的四拍。假设接收端支持 pl\_flit\_cancel。每个 128 B 半段传完后的下一拍，协议层要检查该半段有没有被取消。
+
+![接收与取消时序](UCIE_AI_assets/image-0040.png)
+
+**图 6**同一笔 W1 的两条接收路径。R3 既收到最后 36 B，又要判断前半段是否有效。
+
+### 3.7.1 先看正常接收
+
+R2 结束时，W1 的包头和前 28 B 数据已经到达。R3 收到剩下的 36 B，前半段也在这一拍确认有效。此时 W0 可以交付，W1 还得留在 Bridge 里。
+
+R4 收完后半段，R5 才知道它是否被取消。**数据收齐和允许提交，差了两拍。** 若没有取消，Bridge 就能把 W1 作为一笔完整写请求发给本地 NoC。
+
+### 3.7.2 如果 CRC1 出错
+
+R5 取消后半段时，Bridge 留下已经有效的包头和前 28 B 数据，丢弃本次收到的后 36 B。发送端重放整个 Flit。接收适配层可在重放时压低前半段的 pl\_valid，也可以送出后再取消它。
+
+这样，W0 只写一次。重放的后半段通过检查后，W1 用新收到的 36 B 补齐。
+
+## 3.8 到了 Die B，数据落在哪个地址？
+
+接收端从线上的字节恢复出上层的写请求。Adapter 校验传输，Bridge 解释自定义包头，地址和目的端口最终由片内互连使用。
+
+| 接收模块 | 具体操作 |
+| --- | --- |
+| PHY | 恢复各 Lane 上的数据 |
+| Adapter | 检查 CRC、序列号，处理重传 |
+| FDI | 将 Flit 数据交给 Protocol Layer |
+| Flit Unpacker | 提取自定义 NoC Packet |
+| RX Packet FIFO | 缓存完整且有效的 Packet |
+| NoC Bridge | 根据地址和 DstID 重新注入 NoC |
+| NoC Router | 路由到 SRAM Controller |
+| SRAM Controller | 执行实际写入 |
+
+### 3.8.1 按事务号把收发两端对上
+
+| 字段 | 恢复后的内容 |
+| --- | --- |
+| Opcode | WRITE |
+| SrcID | 0x03 |
+| DstID | 0x12 |
+| TxnID | 0x002B |
+| Address | 0x8000\_1040 |
+| Data | 0x00 ~ 0x3F |
+
+SRAM Controller 使用本地偏移地址。用系统地址减去远端 SRAM 基址即可。
+
+**0x8000\_1040 − 0x8000\_0000 = 0x1040**
+
+| SRAM Offset | 写入数据 |
+| --- | --- |
+| 0x1040 | 0x00 |
+| 0x1041 | 0x01 |
+| 0x1042 | 0x02 |
+| … | … |
+| 0x105C | 0x1C |
+| … | … |
+| 0x107F | 0x3F |
+
+现在能核对 W1 了。0x1040 写入 0x00，0x107F 写入 0x3F，前后正好覆盖 64 B。还有个问题，发起这笔写的 DMA 收到什么信号才算完成？
+
+## 3.9 链路已经确认，DMA 能报完成吗？
+
+在这个例子里，DMA 要等目标 SRAM 完成写入并返回响应。即使 UCIe 链路已经确认收到了 Flit，数据也可能还在接收端 Bridge 的队列里。
+
+![链路确认和写响应](UCIE_AI_assets/image-0041.png)
+
+**图 7**链路确认止于两端适配层。写响应由目标端产生，再经反向路径送回 DMA。图中箭头间距不代表时延。
+
+发送端 Adapter 可以依据链路确认回收相应的重传资源。DMA 则根据上层返回的事务号 0x002B，结束 W1。这是本例给自定义写协议规定的完成条件。
+
+### 3.9.1 换个块长，同样三笔请求要传多少字节？
+
+现在把 W0、W1、W2 放在一起。三笔共 240 B。假设两端也能选择 F2，每个 68 B Flit 只装 64 B 协议内容。即使允许 Packet 跨 Flit 连续排列，三笔也至少需要 4 个 Flit，在线路上占 **4 × 68 B = 272 B**。
+
+F6 用一个 256 B Flit 就够了，比前面少传 16 B。小块也有自己的好处。如果只有 W1，F2 只要发送两块，共 136 B，F6 仍要发满 256 B。
+
+可见，哪种格式省带宽，跟打包器封口时手里有几笔请求有关。如果把块长再翻一倍，能省下多少？
+
+## 3.10 Flit 再大一倍，划算吗？
+
+假设第四笔一直没来。立即发走三笔请求，240 B 协议内容占 256 B 的 **93.75%**，换成 512 B、1024 B，就只占 **46.88%、23.44%**。其中 NPU 真正算出的数据始终是 192 B。
+
+### 3.10.1 如果总有数据可发呢？
+
+假设每块开销固定为 6 B，装满时从 256 B 增到 512 B，协议空间占比从 97.66% 升至 98.83%，只多了 1.17 个百分点。为此要付出多少代价？
+
+| 块长 | 积累时间 | 单块重传量 | 256 个条目的容量 |
+| --- | --- | --- | --- |
+| 64 B | 1 拍 | — | — |
+| 68 B | — | 68 B | 17 KiB |
+| 128 B | 2 拍 | — | — |
+| 256 B | 4 拍 | 256 B | 64 KiB |
+| 512 B | 8 拍 | 512 B | 128 KiB |
+| 1024 B | 16 拍 | 1024 B | 256 KiB |
+
+三列独立估算。每拍积累 64 B，按整块容量计时。出错只重传一块。Retry Buffer 固定存 256 块，不计元数据。512 B、1024 B 及其固定开销均为假设，横线表示未比较。
+
+分段校验让 W0 提前交付，却没有缩小整块重传的代价。实际缓存条目数还取决于带宽、往返延迟和 ACK 周期。
+
+### 3.10.2 大块数据还会让谁等？
+
+![仲裁等待](UCIE_AI_assets/image-0042.png)
+
+**图 8**一个不可抢占的发送机会。B 在第 1 拍结束后就绪，假设当前块结束后立刻轮到 B。
+
+假设协议 A 正在传大块数据，协议 B 突然发来高优先级的一致性请求。若只能在 Flit 边界重新仲裁，每拍传 64 B，B 要等的时间就从 3 拍变成 7 拍或 15 拍。即使 B 的优先级最高，也不能打断正在发送的块。这会影响 QoS 和尾延迟。
+
+回到 W1。三笔请求合计 240 B，256 B 刚好四拍送完，W0 还能提前交付。再考虑与 PCIe、CXL 既有布局的衔接，256 B 是合理的折中。换一组请求长度和到达间隔，最合算的块长也会变。

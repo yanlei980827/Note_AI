@@ -8,6 +8,7 @@
 　　[1.3 芯片漫谈](#13-芯片漫谈)  
 　　[1.4 SoC验证手记](#14-soc验证手记)  
 　　[1.5 验证主线 | IC验证小站Vrfy-lab](#15-验证主线-ic验证小站vrfy-lab)  
+　　[1.6 Cortex-M3启动全流程：从 ROM 到 APP | OneChan讲SoC嵌入式](#16-cortex-m3启动全流程从-rom-到-app-onechan讲soc嵌入式)  
 [2. 芯片验证工程师应该具备的七种能力](#2-芯片验证工程师应该具备的七种能力)  
 　　[2.1 RTL 设计理解](#21-rtl-设计理解)  
 　　[2.2 验证方法学](#22-验证方法学)  
@@ -855,6 +856,88 @@
 　　[95.10 附录：POR 设计与验证黄金检查清单](#9510-附录por-设计与验证黄金检查清单)  
 　　[95.11 设计检查清单](#9511-设计检查清单)  
 　　[95.12 验证检查清单](#9512-验证检查清单)  
+[96. WUJIAN100 TSMC28 全流程学习总结：RTL 综合 → PR 网表/SDF → 后仿](#96-wujian100-tsmc28-全流程学习总结rtl-综合-pr-网表sdf-后仿)  
+　　[96.1 目录](#961-目录)  
+　　[96.2 结果摘要](#962-结果摘要)  
+　　[96.3 重要说明：当前流程的扁平化网表](#963-重要说明当前流程的扁平化网表)  
+　　　　[96.3.1 先明确“扁平化”发生在哪一步](#9631-先明确扁平化发生在哪一步)  
+　　　　[96.3.2 层次保留 vs. 当前扁平化对比](#9632-层次保留-vs-当前扁平化对比)  
+　　　　[96.3.3 为什么真实项目通常保留层次](#9633-为什么真实项目通常保留层次)  
+　　[96.4 全流程总览](#964-全流程总览)  
+　　[96.5 阶段一：RTL 前端综合（DC）](#965-阶段一rtl-前端综合dc)  
+　　　　[96.5.1 配置与工艺角](#9651-配置与工艺角)  
+　　　　[96.5.2 宏集成：IO PAD 与 RAM 黑盒](#9652-宏集成io-pad-与-ram-黑盒)  
+　　　　[96.5.3 综合结果（2026-12-17）](#9653-综合结果2026-12-17)  
+　　[96.6 阶段二：Formality LEC 与零延迟 GLS](#966-阶段二formality-lec-与零延迟-gls)  
+　　　　[96.6.1 Formality LEC](#9661-formality-lec)  
+　　　　[96.6.2 零延迟 GLS](#9662-零延迟-gls)  
+　　[96.7 阶段三：OpenROAD 学习版物理流程与 SDF 生成](#967-阶段三openroad-学习版物理流程与-sdf-生成)  
+　　　　[96.7.1 定位与限制](#9671-定位与限制)  
+　　　　[96.7.2 物理流程步骤与脚本](#9672-物理流程步骤与脚本)  
+　　　　[96.7.3 SDF 统计](#9673-sdf-统计)  
+　　　　[96.7.4 物理流程踩坑记录](#9674-物理流程踩坑记录)  
+　　[96.8 阶段四：SDF 反标与 SoC 后仿](#968-阶段四sdf-反标与-soc-后仿)  
+　　　　[96.8.1 SDF 反标的基本要求](#9681-sdf-反标的基本要求)  
+　　　　[96.8.2 VCS SDF 反标 smoke](#9682-vcs-sdf-反标-smoke)  
+　　　　[96.8.3 ksim 接入与快捷参数](#9683-ksim-接入与快捷参数)  
+　　　　[96.8.4 TB 的 PR\_SIM 适配](#9684-tb-的-pr_sim-适配)  
+　　　　[96.8.5 后仿结果（2026-12-18）](#9685-后仿结果2026-12-18)  
+　　[96.9 问题与排查方法总结](#969-问题与排查方法总结)  
+　　[96.10 复现命令清单](#9610-复现命令清单)  
+　　　　[96.10.1 综合与综合后验证](#96101-综合与综合后验证)  
+　　　　[96.10.2 OpenROAD 学习版 PR 与 SDF 导出](#96102-openroad-学习版-pr-与-sdf-导出)  
+　　　　[96.10.3 ksim SoC 后仿](#96103-ksim-soc-后仿)  
+　　[96.11 结论与对真实项目的启示](#9611-结论与对真实项目的启示)  
+[97. 把I2S外设验证讲明白：时钟、帧格式、主从、CPU和VIP怎么对打](#97-把i2s外设验证讲明白时钟帧格式主从cpu和vip怎么对打)  
+　　[97.1 I2S 在验什么](#971-i2s-在验什么)  
+　　[97.2 接口信号](#972-接口信号)  
+　　[97.3 时序与格式](#973-时序与格式)  
+　　　　[97.3.1 标准 I2S（Philips）](#9731-标准-i2sphilips)  
+　　　　[97.3.2 左对齐、右对齐](#9732-左对齐右对齐)  
+　　　　[97.3.3 字长与槽宽](#9733-字长与槽宽)  
+　　　　[97.3.4 TDM / DSP 模式](#9734-tdm-dsp-模式)  
+　　　　[97.3.5 主从与 MCLK](#9735-主从与-mclk)  
+　　[97.4 谁驱动、要不要 VIP](#974-谁驱动要不要-vip)  
+　　[97.5 CPU 和 TB 怎么对齐](#975-cpu-和-tb-怎么对齐)  
+　　[97.6 要验哪些功能](#976-要验哪些功能)  
+　　　　[97.6.1 烟测](#9761-烟测)  
+　　　　[97.6.2 格式矩阵](#9762-格式矩阵)  
+　　　　[97.6.3 字长 / 槽宽](#9763-字长-槽宽)  
+　　　　[97.6.4 采样率与 MCLK 比](#9764-采样率与-mclk-比)  
+　　　　[97.6.5 主机与从机](#9765-主机与从机)  
+　　　　[97.6.6 TDM（IP 有才验）](#9766-tdmip-有才验)  
+　　　　[97.6.7 FIFO 水位 / 欠载 / 过载](#9767-fifo-水位-欠载-过载)  
+　　　　[97.6.8 中断](#9768-中断)  
+　　　　[97.6.9 其余有则验](#9769-其余有则验)  
+　　[97.7 例子：CPU 发、VIP 收再回](#977-例子cpu-发vip-收再回)  
+　　[97.8 调试时看哪些波](#978-调试时看哪些波)  
+　　[97.9 注意点](#979-注意点)  
+　　[97.10 总结](#9710-总结)  
+[98. SV与C的双向交互——以外部中断验证为例](#98-sv与c的双向交互以外部中断验证为例)  
+[99. 你以为 hex 和 bin 只是后缀不同？它们决定你能不能烧进去](#99-你以为-hex-和-bin-只是后缀不同它们决定你能不能烧进去)  
+[100. 功能覆盖率：摆错层、切错 bin、收爆 cross—覆盖率白收的三种死法](#100-功能覆盖率摆错层切错-bin收爆-cross覆盖率白收的三种死法)  
+　　[100.1 写在最前](#1001-写在最前)  
+　　[100.2 covergroup 摆在哪一层](#1002-covergroup-摆在哪一层)  
+　　[100.3 bin 怎么切](#1003-bin-怎么切)  
+　　[100.4 cross 怎么收](#1004-cross-怎么收)  
+　　[100.5 翻车现场速查表](#1005-翻车现场速查表)  
+　　[100.6 写在最后](#1006-写在最后)  
+[101. 服务器CPU芯片 BOOTROM 完整启动细节深度解析](#101-服务器cpu芯片-bootrom-完整启动细节深度解析)  
+　　[101.1 BOOTROM 硬件基础：HPC 芯片专属设计](#1011-bootrom-硬件基础hpc-芯片专属设计)  
+　　　　[101.1.1 HPC 与嵌入式 MCU BOOTROM 核心差异](#10111-hpc-与嵌入式-mcu-bootrom-核心差异)  
+　　[101.2 BOOTROM 完整启动流水线（8大阶段）](#1012-bootrom-完整启动流水线8大阶段)  
+　　　　[101.2.1 阶段 1：硬件冷复位，进入 M-mode 复位向量](#10121-阶段-1硬件冷复位进入-m-mode-复位向量)  
+　　　　[101.2.2 阶段 2：基础芯片平台最小初始化](#10122-阶段-2基础芯片平台最小初始化)  
+　　　　[101.2.3 阶段 3：读取 Bootstrap 引脚，判定启动介质](#10123-阶段-3读取-bootstrap-引脚判定启动介质)  
+　　　　[101.2.4 阶段 4：安全启动信任链根校验（HPC 核心）](#10124-阶段-4安全启动信任链根校验hpc-核心)  
+　　　　[101.2.5 阶段 5：FSBL 镜像搬运至片上 SRAM](#10125-阶段-5fsbl-镜像搬运至片上-sram)  
+　　　　[101.2.6 阶段 6：最小化硬件预检测（RAS 基础诊断）](#10126-阶段-6最小化硬件预检测ras-基础诊断)  
+　　　　[101.2.7 阶段 7：M-mode 运行环境收尾配置](#10127-阶段-7m-mode-运行环境收尾配置)  
+　　　　[101.2.8 阶段 8：跳转 FSBL，移交 M-mode 控制权](#10128-阶段-8跳转-fsbl移交-m-mode-控制权)  
+　　[101.3 HPC BOOTROM 三大核心独有能力](#1013-hpc-bootrom-三大核心独有能力)  
+　　[101.4 架构边界与分层约束（关键红线）](#1014-架构边界与分层约束关键红线)  
+　　[101.5 典型故障场景与处理逻辑](#1015-典型故障场景与处理逻辑)  
+　　[101.6 BOOTROM 在完整 RISC-V 服务器启动链的定位](#1016-bootrom-在完整-risc-v-服务器启动链的定位)  
 
 <!-- toc-end -->
 
@@ -873,6 +956,10 @@
 ## 1.4 SoC验证手记
 
 ## 1.5 验证主线 | IC验证小站Vrfy-lab
+
+## 1.6 Cortex-M3启动全流程：从 ROM 到 APP | OneChan讲SoC嵌入式
+> Cortex-M3启动全流程：从 ROM 到 APP/OneChan讲SoC嵌入式
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=Mzg3ODEzNjg5OQ==&action=getalbum&album_id=4768984194809020419&from_itemidx=2&from_msgid=2247489842&subscene=169&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3Fchksm%3Dcf19021ef86e8b08feec0936f3459f58108512fcbb657ca9d47a397d7d185d5469a685501fcc%26exptype%3Dunsubscribed_card_recommend_article_u2i_mainprocess_coarse_sort_tlfeeds%26ranksessionid%3D1797336410_1%26req_id%3D1797336410465594%26mid%3D2247489842%26sn%3D27083a60cc77fc0b45314c64cb04639a%26idx%3D2%26__biz%3DMzg3ODEzNjg5OQ%253D%253D%26scene%3D169%26subscene%3D200%26sessionid%3D1797339068%26flutter_pos%3D28%26clicktime%3D1797339914%26enterid%3D1797339914%26finder_biz_enter_id%3D5%26jumppath%3D20020_1797339589761%252CWebViewStubProxyUI_1797339590610%252C20020_1797339590752%252C50094_1797339593887%26jumppathdepth%3D4%26ascene%3D56%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8566873-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1797339914911%26devicetype%3Dandroid-34%26version%3D28005054%26nettype%3DWIFI%26abtest_cookie%3DAAACAA%253D%253D%26lang%3Dzh_CN%26session_us%3Dgh_40dd0cfda06c%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQifK3cVQ17bL%252BcY74W5bQ4hLkAQIE97dBBAEAAAAAANLyB0SP7jEAAAAOpnltbLcz9gKNyK89dVj0vM1he99%252ByDsFV9ldNHKZplO%252FWP4V3PkF9syshA7Inskw9o7MTLSLiRFgHDa21vCVKYzVUVTpOsYq%252FI8gwUzZNx%252BqcbEeVmJjUVvs40jpuxhuk4LdLqSbmHJOG%252Bjx8x5o5KA4e13b%252FTP179AREWAA6Zvlq%252B72zFjbL289TAI2JprjpwSFHoFqDH9BDu3jnL0wnazOMgQj8PryQQVZuAcaFqU5y%252FbOrKb5ZnHDNLGjSArP1vyCu62BUe00gXzNDw%253D%253D%26pass_ticket%3D7JVUhawCGYIbL%252BUFLRI9qQsP894i%252FmbPZSaits5mpQ4%252FcpAOlR%252FlzLJxfT9QaQ5Np12n%252FZSBHE095oG63Jp%252BVQ%253D%253D%26wx_header%3D3&nolastread=1#wechat_redirect
 
 
 # 2. 芯片验证工程师应该具备的七种能力
@@ -8664,14 +8751,13 @@ $cast(stored, t.clone());   // 不 clone，存的就是别人的句柄expected
 
 > 来源：https://mp.weixin.qq.com/s/AYfiRzhXCCIZ7Ie1KAqCRA
 > 作者：勇开芯扉
-> update 2026/11/29 11 : 08
-> **已截图**
+> update 2026/12/20 20 : 22
 
 做数字IC和FPGA的同行，大多遇到过类似的讨论。一款SoC进入系统级仿真，软件还没就绪，进度压力就在眼前。有的团队选择让CPU跑起真实代码；也有的团队搭建总线访问模型，直接读写外设寄存器，绕过CPU，省下编写和调试软件的时间，必要时还用force把某个内部信号强制到目标值，几个CASE跑通，联调就算完成。
 
 我所在的公司这些年不断发展，分公司越来越多，我和各分公司的同事在系统验证上合作、磨合，上面这些方法以及它们的组合，我都亲身经历、一起排查过。两条路线在业界都有广泛应用，各有支撑它们的工程背景。这里不评判对错，只把它们的价值、代价与风险摊开，供不同场景参考。
 
-![](https://mmbiz.qpic.cn/mmbiz_png/Tfemv2Opic9TpwcC0NCc1gqwHbJBTtUIq5OMxuaIFXJRLQWAyE8D56iaVS3GsGbfPfIDxJuEuibH4EOhiad28o6qeuQ7bQvcAxdXSBCZp3uD6Ds/640?wx_fmt=png&from=appmsg)
+![](SoC验证_AI_assets/image-0294.png)
 
 ## 63.1 路线一：真实软件驱动的系统仿真
 
@@ -15567,3 +15653,1357 @@ POR 只能保证上面提到的四件事。除此之外，它什么都不保证�
 ---
 
 🔍 关注我，每周分享一个芯片设计硬核知识点，带你避开那些年我们踩过的坑。
+
+---
+
+# 96. WUJIAN100 TSMC28 全流程学习总结：RTL 综合 → PR 网表/SDF → 后仿
+
+> 来源：https://mp.weixin.qq.com/s/8pnHBkPjDSxhvwRaEVX5Vw
+> 作者：芯工人
+> update 2026/12/20 20 : 19
+
+
+本文记录 WUJIAN100 SoC 使用 TSMC28HPC+ 工艺库完成一次完整学习流程的经验：
+RTL 前端综合、Formality 等价性检查、零延迟门级仿真、OpenROAD 学习版物理流程、
+post-CTS 网表/SDF 导出，以及 VCS/ksim 的 SDF 后仿。
+
+**流程定位**：这是学习用途的全流程演练，不是签核（signoff）流程，也不是可直接流片的数据。
+当前用于后仿的 post-CTS 网表把模块化 RTL/综合网表**全部打平**成单一模块，目的是先跑通
+“综合 → 物理实现 → SDF 反标 → UVM 后仿”的完整链路；**实际项目中一般会保留整个模块化
+层次结构**，详见第 2 节。
+
+---
+
+## 96.1 目录
+
+1. 结果摘要
+2. 重要说明：当前流程的扁平化网表
+3. 全流程总览
+4. 阶段一：RTL 前端综合（DC）
+5. 阶段二：Formality LEC 与零延迟 GLS
+6. 阶段三：OpenROAD 学习版物理流程与 SDF 生成
+7. 阶段四：SDF 反标与 SoC 后仿
+8. 问题与排查方法总结
+9. 复现命令清单
+10. 结论与对真实项目的启示
+
+---
+
+## 96.2 结果摘要
+
+| 阶段 | 使用工具 | 关键产物 | 结果 |
+| --- | --- | --- | --- |
+| RTL 综合 | Design Compiler X-2025.06 | `syn_tsmc28/output/wujian100_top_synth.v/.ddc/.sdc/.svf` | 75,674 叶单元（时序 15,067），面积 1.0414 mm²（含 4×RAM 黑盒 800,000 µm²）；setup 全部 MET |
+| 等价性检查 | Formality | `reports/lec_verify.rpt` | SUCCEEDED：15,390 passing / 0 failing；4 个参考 DFF 未匹配（与 sky130 基线一致） |
+| 零延迟 GLS | VCS + ksim | DC 综合网表 + RAM/TSMC 模型 | `dma``UVM_CASE_PASS` @22,557.020 ns，UVM\_ERROR=0/FATAL=0 |
+| 学习版 PR | OpenROAD 26Q4 dev + KLayout | `pr/or_out/wujian100_postcts.v` 、`wujian100_top.sdf`、`.spef`、`.def` | post-CTS 约 87,004 实例；SDF 3.0，129 MB |
+| SDF 反标 smoke | VCS X-2025.06 | `pr/smoke/` | `Doing SDF annotation ...... Done` ，Total errors: 0，warnings 123,891 |
+| SoC 功能后仿 | VCS + ksim + UVM | `--pr_sim=MAX` | 编译 PASSED\*；SDF 反标 0 errors；`dma``UVM_CASE_PASS` @39,111.986 ns，UVM\_ERROR=0/FATAL=0 |
+
+关键设计约束：保持 **40/20/10 MHz** 基线（EHS 25 ns、ELS 50 ns、JTAG 100 ns）；不修改原始 RTL；
+不插入 DFT/扫描链；RAM 使用 4 个参数化占位黑盒，不直接综合行为级 SRAM。
+
+---
+
+## 96.3 重要说明：当前流程的扁平化网表
+
+### 96.3.1 先明确“扁平化”发生在哪一步
+
+严谨地说，**DC 综合网表**通过 `compile_ultra -no_autoungroup` 保留了 RTL 层次：
+`wujian100_top_synth.v` 中共有 667 个 `module` 定义（含顶层，综合报告记录 666 层层次）。
+
+但是，本次用于物理流程和 post-CTS 后仿的网表是 **OpenROAD 导出的**
+`pr/or_out/wujian100_postcts.v`。该网表只有一个模块 `wujian100_open_top`：
+所有子模块、寄存器实例、ROM/RAM 封装、门控时钟单元都被打平到同一层，层次信息仅以
+转义实例名的一部分保留，例如：
+
+```
+\x_retu_top/x_smu_top/x_sms_top/x_isram_top/x_sms_sram/x_fpga_spram
+```
+
+因此，**当前这条网表流程只是为了把全流程走一遍而采用了扁平化结果**：
+
+- 层次打平后，网表中的 `x_cpu_top`、`x_pdu_top`、`x_retu_top`、`x_aou_top`、
+  `x_cal_crc_top` 等模块层级都不存在。
+- 原本面向 RTL/DC 层次结构的 TB `force`/backdoor `assign` 路径会直接触发 VCS
+  `Error-[XMRE] Cross-module reference resolution error`。
+- 为了让后仿跑通，TB 中必须为扁平网表增加 `PR_SIM` 分支，改用顶层扁平信号、
+  转义实例路径，或对不存在的子环境接口置空闲常量。
+- 部分常量/端口被综合优化掉（例如 `cpu_hmain0_m2_htrans[0]`），TB 也要相应调整
+  观察方式（仅解码 `htrans[1]`）。
+
+**结论**：当前扁平网表适合学习“如何从 RTL 走到 SDF 反标后仿”，但不代表真实项目
+的标准网表形态。**实际项目中，综合、P&R、CTS、ECO、DFT、STA 和门级仿真通常都
+会保留整个模块化层次结构**，至少不会无条件把所有模块全部打平。
+
+### 96.3.2 层次保留 vs. 当前扁平化对比
+
+![保留层次vs扁平化](SoC验证_AI_assets/image-0283.jpg)
+
+保留层次vs扁平化
+
+### 96.3.3 为什么真实项目通常保留层次
+
+| 方面 | 当前学习流程 | 真实项目常见做法 |
+| --- | --- | --- |
+| 综合网表层次 | DC 通过 `-no_autoungroup` 保留 | 保留层次，按需对局部模块做 selective ungroup |
+| P&R/后仿网表层次 | OpenROAD 导出为单一扁平模块 | 保留模块边界与层次，便于调试、ECO 和分区实现 |
+| 后仿 TB 路径 | 需要为扁平网表写 `PR_SIM` 转义路径/常量分支 | 大多沿用 RTL 层次路径，仅适配少量优化/重命名点 |
+| 调试与 ECO | 扁平实例名可读性差，backdoor 路径脆弱 | 层次名直接对应 RTL，波形、force、ECO 定位快 |
+| 后端协同 | 只有 global route 和 RC 估计 | 完整 LEF/NDM、真实 SRAM 宏、detailed route、PDN、DRC/LVS、签核 STA |
+| DFT/电源/时钟 | 未插入扫描链，未做真实功耗/电源域 | 层次化 DFT、isolation/level shifter、时钟/复位树、UPF 等 |
+
+保留层次的实际价值包括：
+
+1. **可调试性**：波形和网表层次能直接映射 RTL 模块，缩短定位时间。
+2. **ECO 与增量流程**：后端修改局部模块时不必处理整个扁平网表。
+3. **时序与约束**：层次化约束、clock gating、false path/multicycle 更容易管理。
+4. **验证复用**：门级 TB 中的 backdoor、force、monitor 层次路径更稳定。
+5. **DFT/低功耗/多电压域**：扫描链、电源域隔离和层次化功耗分析依赖模块边界。
+6. **团队协作与分区实现**：大 SoC 按子系统分块实现、分块验证和签核。
+
+---
+
+## 96.4 全流程总览
+
+![](SoC验证_AI_assets/image-0284.png)
+
+全流程总览
+
+---
+
+## 96.5 阶段一：RTL 前端综合（DC）
+
+### 96.5.1 配置与工艺角
+
+- 工具：Design Compiler / Library Compiler X-2025.06，经典 `dc_shell`。
+- 标准单元：`tcbn28hpcplusbwp12t40p140`（SVT 12t），慢角 `ssg0p81v125c`。
+- IO：`tphn28hpcpgv18`（1.8 V GPIO），慢角 `ssg0p81v1p62v125c`。
+- 时钟：EHS 25 ns（40 MHz）、ELS 50 ns（20 MHz）、JTAG 100 ns（10 MHz）。
+- 综合策略：`compile_ultra -no_autoungroup`；不做 DFT/扫描链插入。
+- 原始 RTL 不修改；综合脚本位于 `syn_tsmc28/scripts/wujian100_top_synth.tcl`，
+  启动脚本 `syn_tsmc28/run_synth_top.sh`，完整综合约 26 分钟。
+
+### 96.5.2 宏集成：IO PAD 与 RAM 黑盒
+
+![](SoC验证_AI_assets/image-0285.png)
+
+Mermaid Diagram
+
+关键经验：
+
+1. **清理旧 WORK 残留**：参考目录中遗留的旧 `fpga_spram-verilog.pvl` / `FPGA_SPRAM.mr`
+   会掩盖“参数化 RAM 实例无法 elaborate”的问题。干净环境必须先 analyze
+   `rtl/fpga_spram_stub.v` 端口壳，否则报
+   `Cannot find the design 'fpga_spram' in library 'WORK' (LBR-1)`，且实例未正确链接到 RAM 宏。
+2. **黑盒库生成**：`lc_shell` 生成 `fpga_spram_blackbox.db` 时可能返回 rc=139，
+   但 `.db` 文件已正常生成，流程以文件存在为准即可。
+3. **Tcl 环境变量正则**：`fl_expand_env` 的 `${VAR}` 正则必须写成
+   `"\\$\{$v\}"`，否则 Tcl 解析会被破坏。
+4. **无真实 SRAM 的取舍**：本次学习目标不要求真实流片，使用 200,000 µm² 占位宏和
+   5 ns access 占位时序；这会主导 RAM→CPU 路径，是学习流程的已知限制。
+
+### 96.5.3 综合结果（2026-12-17）
+
+- 叶单元：75,674（时序单元 15,067）。
+- 面积：1,041,400.12 µm²（约 1.0414 mm²，其中 4×RAM 黑盒占 800,000 µm²）。
+- 层级：666 层（`wujian100_top_synth.v` 中共 667 个 module 定义，含顶层）。
+- Setup：三时钟域全部 MET：
+
+- EHS 40 MHz：+0.912 ns
+- ELS 20 MHz：0.000 ns
+- JTAG 10 MHz：+18.656 ns
+- 关键路径：RAM 宏 → CPU `cr_iu_pcgen`
+
+- 其他报告：hold 15,950 条（理想时钟带来的固有问题，留给 CTS/后端修复）、
+  max\_transition 128、max\_capacitance 1；`cal_crc` 有 4 个未约束锁存器端点。
+- 无未映射逻辑。
+
+经验：综合阶段的 hold 违例、ideal clock 和零线负载是“综合视角”的正常现象；
+要结合后端 CTS/propagated clock 和实际寄生参数再判断时序。
+
+---
+
+## 96.6 阶段二：Formality LEC 与零延迟 GLS
+
+### 96.6.1 Formality LEC
+
+- 脚本：`syn_tsmc28/scripts/lec_rtl2gate.tcl` + `scripts/formality_pad_adapter.v`。
+- PAD adapter 映射：
+
+- `PAD_DIG_IO` → `PDDW08DGZ_H_G`
+- `PAD_OSC_IO` → `PDXOEDG_H_G`，`DS0/DS1 = 0`
+
+- 结果：**SUCCEEDED**，15,390 passing / 0 failing
+  （DFF 14,995、LAT 68、BBPin 208、BBNet 57、Port 62）；4 个参考 DFF 未匹配，
+  与 sky130 基线一致。
+- 重要设置：`verification_verify_unread_tech_cell_pins false`。
+  否则 TSMC IO 的 `REN/DS0/DS1` 等无功能 unread pin 会产生 13 个误报 BBPin 比较点。
+
+### 96.6.2 零延迟 GLS
+
+- 脚本：`syn_tsmc28/run_gate_dma.sh`，使用 ksim `--gate_sim`。
+- filelist：`syn_tsmc28/output/wujian100_gls.f`，包含：
+
+- `+define+FUNCTIONAL`、`+define+UNIT_DELAY=#0`、`+define+GATE_SIM`、
+  `+define+USE_GATE_SIM`
+- DC 综合网表 `wujian100_top_synth.v`
+- RAM 行为模型 `wujian100_ram_model.v`、`fpga_spram.v`、`fpga_byte_spram.v`
+- TSMC28 标准单元与 IO Verilog 模型
+
+- 结果：`dma` 用例 **PASS**：
+
+- `UVM_CASE_PASS` @22,557.020 ns
+- `UVM_ERROR=0` / `UVM_FATAL=0`
+
+GLS 使用 DC 综合网表，因此仍保留模块层次；与后续扁平 post-CTS 后仿相比，
+TB 兼容性问题少得多。但也已遇到综合优化后的观察点差异，例如
+`cpu_hmain0_m2_htrans[0]` 被优化掉，GATE\_SIM 下 TB 改为只解码 `htrans[1]`。
+
+---
+
+## 96.7 阶段三：OpenROAD 学习版物理流程与 SDF 生成
+
+### 96.7.1 定位与限制
+
+⚠️ **不是签核流程，也不是真实流片数据**
+
+- RAM 使用占位宏（447.2 × 447.2 µm，5 ns access 占位时序），不是真实 SRAM 编译器宏。
+- std/IO LEF 由真实 GDS 几何抽象而来：单元宽高和 pin 位置来自 GDS，但 pin 形状、
+  OBS/阻挡层、天线/密度规则做了简化；没有真实 PDK 的完整 LEF/NDM。
+- 只做到 global route，没有 detailed route、精修 CTS、PDN、DRC/LVS、IR/EM、签核 STA；
+  互连延迟来自 `estimate_parasitics -global_routing` 的估算。
+- 未做 hold 修复。
+- 本阶段导出的 netlist 是**扁平单模块**，原因见第 2 节。
+
+### 96.7.2 物理流程步骤与脚本
+
+各阶段结果：
+
+1. **抽象物理库**
+
+- `tsmc28_tech.lef`：M1–M6 布线层、VIA1–VIA5、`SITE core`（0.14 × 1.2 µm）。
+- `tsmc28_stdcells.lef`：102 个标准单元（设计用到的 96 个 + CTS 候选
+  `CKBD4/8/12/16`、`BUFFD4/8`）。
+- `tsmc28_io.lef`：`PDDW08DGZ_H_G`、`PDXOEDG_H_G`。
+- `tsmc28_sram_dummy.lef`：447.2 × 447.2 µm 占位 SRAM，84 个 pin。
+- 裁剪 Liberty：102-cell std、2-cell IO、RAM blackbox（access 5 ns，setup 1 ns/hold 0.5 ns）。
+
+2. **Floorplan / Placement**
+
+- Die：1374.4 × 1374.4 µm；Core：1114.4 × 1114.4 µm（对齐后 1,240,839.94 µm²）。
+- 4 个占位 SRAM 固定在 2×2 象限；60 个 GPIO pad 在四边，2 个 OSC pad 在底边。
+- 初始 75,674 个标准单元实例；`global_placement -density 0.40`。
+- post-CTS 后标准单元面积 916,938 µm²，含宏的总 core 利用率约 74%。
+
+3. **CTS + repair\_design**
+
+- `clock_tree_synthesis` 在 7 s 内完成：主时钟 `ehs_pmu_clk` 12,008 sinks，
+  子网 `pwm.../clksrc_tmp` 1,176 sinks；约插入 1,610 个 leaf clock buffers。
+- `repair_design` 修复 3,682 个 slew、2,719 个 cap 违例：
+  resize 1,905 instances，在 3,916 nets 上插入 7,654 个 buffers，最终 violations=0。
+- 最终网表约 **87,004 实例**。
+
+4. **Global route / 寄生估计**
+
+- CUGR `global_route -use_cugr -allow_congestion -congestion_iterations 20`：
+  88,002 nets，总绕线长 3,674,317 µm，via 644,550 个；
+  使用 `-allow_congestion` 后仍有总拥塞 335.11（主要在 M2/M3 的 via 需求）。
+- 显式设置线 RC：
+
+- signal M3：`3.5e-3 kΩ/µm`、`1.6e-4 pF/µm`
+- clock M4：`3.0e-3 kΩ/µm`、`1.5e-4 pF/µm`
+
+- 同一 GRT session 内执行
+  `estimate_parasitics -global_routing -spef_file ...` 导出 SPEF。
+- 导出产物：`wujian100_postcts.v`（39 MB）、`wujian100_top.sdf`（129 MB）、
+  `wujian100_postcts.spef`（272 MB）、`wujian100_postcts.def`（44 MB）、
+  `wujian100_postcts.sdc`、`pre_drt.odb`。
+
+5. **STA 摘要**
+
+- `report_worst_slack -max` 显示 0.00 ns 是受 latch time borrowing 端点影响；
+  实际打印出的最差 setup/recovery 路径为 MET，最差 recovery 余量约 +23.1 ns。
+- WNS min = **-0.69 ns**，TNS min = **-2481.98 ns**（未做 hold 修复）。
+- `repair_design` 后只剩 9 个 IO pad 端口的 max-slew 违例，无 max-cap 违例。
+
+### 96.7.3 SDF 统计
+
+`python3 scripts/sdf_stats.py or_out/wujian100_top.sdf` 的结果：
+
+| 指标 | 数值 |
+| --- | --- |
+| 文件大小 | 134.28 MB（磁盘约 129 MB） |
+| SDFVERSION / TIMESCALE | 3.0 / 1 ns |
+| DESIGN | `wujian100_open_top` |
+| cells / instances | 87,005 / 87,004 |
+| IOPATH | 606,698 条，其中非零 556,702 条，最大 5.0000 ns |
+| INTERCONNECT | 245,121 条，其中非零 100,131 条，最大 0.8430 ns |
+| timing checks | 171,461 条 |
+| unique CELLTYPEs | 103（标准单元 + IO + 占位 RAM 宏） |
+
+### 96.7.4 物理流程踩坑记录
+
+1. **`clock_tree_synthesis` 卡死/不收敛**
+
+- 现象：在大量 gated clock 上做 latency balancing，超过 8 分钟仍未收敛，
+  内存占用持续升高。
+- 解决：加 `-no_insertion_delay`，CTS 约 7 秒完成。
+
+2. **`set_layer_rc` + `set_wire_rc -layer` 寄生异常**
+
+- 现象：RC 估计异常放大，预修 TNS 约 -9e7，误插 9,547 个 buffers。
+- 原因：OpenSTA 的 `set_wire_rc` 参数单位来自 Liberty（ns/pF/kΩ），
+  配合 layer 设置会出现异常估算。
+- 解决：使用显式
+  `set_wire_rc -signal -resistance 3.5e-3 -capacitance 1.6e-4` /
+  `set_wire_rc -clock -resistance 3.0e-3 -capacitance 1.5e-4`。
+
+3. **SPEF 写出顺序与 RCX-0134**
+
+- 现象：没有详细提取数据时 `write_spef` 报 `RCX-0134`；
+  写完 GRT 后重新读 ODB 再做估计报 `EST-0026 Missing route to pin`。
+- 解决：在同一个 GRT session 内用
+  `estimate_parasitics -global_routing -spef_file ...` 直接写出 SPEF。
+
+4. **OpenROAD 报告捕获**
+
+- `puts [report_...]` 会得到空值，改为重定向到文件再读取，
+  例如 `report_worst_slack -max > file`。
+
+5. **`report_worst_slack -max` 显示 0.00**
+
+- 受 latch time borrowing 端点影响，不能只看摘要数字；
+  要查看 `report_checks` 打印的最差路径，确认实际 setup/recovery 是否 MET。
+
+---
+
+## 96.8 阶段四：SDF 反标与 SoC 后仿
+
+### 96.8.1 SDF 反标的基本要求
+
+后仿使用 `syn_tsmc28/pr/inputs/wujian100_sdf.f`：
+
+- **不要定义**`FUNCTIONAL` 或 `UNIT_DELAY=#0`，否则会禁用 specify 延迟。
+- 编译必须带 `+neg_tchk`，否则 SDF 中的负 hold/removal 检查会导致
+  48,079 条 `SDFCOM_NNTC` errors。
+- PR\_SIM 下 TSMC 模型定义 `NTC` + `RECREM`（TSMC 负时序检查模型）。
+- PR\_SIM 下不要添加 `+notimingcheck` / `+nospecify`，保留
+  IOPATH/INTERCONNECT 和 timing check（普通非 SDF 的 GATE\_SIM 才使用
+  `+notimingcheck +nospecify`）。
+- TB 中通过 `$sdf_annotate` 对 `tb_top.dut` 反标：
+
+```
+`ifdef POST_SIM
+initial begin
+  `ifdef SDF_MIN
+    $sdf_annotate(".../wujian100_top.sdf", tb_top.dut, , "sdf_ann.log", "MINIMUM");
+  `else
+    $sdf_annotate(".../wujian100_top.sdf", tb_top.dut, , "sdf_ann.log", "MAXIMUM");
+  `endif
+end
+`endif
+```
+
+### 96.8.2 VCS SDF 反标 smoke
+
+`pr/smoke/run_smoke.sh` 用最小 testbench 翻转 `PIN_EHS`，验证反标是否完成：
+
+- 编译成功；运行打印 `Doing SDF annotation ...... Done`，仿真在 200 ns 正常结束。
+- `sdf_ann.log`：**Total errors: 0**，Total warnings: 123,891。
+- 警告分类（属于模型/条件差异，不是反标失败）：
+
+- `SDFCOM_CFTC` 114,385：SDF 条件 `&&& ..._SDFCHK` 与 TSMC 模型
+  `$setuphold` 条件写法不完全一致，VCS 跳过该部分 timing check；
+- `SDFCOM_NL` 8,908：TSMC IO/单元模型不支持负 recovery/removal 值；
+- `SDFCOM_TANE` 408 / `SDFCOM_IANE` 128：占位 RAM 宏和部分 IO cell 没有 specify
+  block，无法反标 timing check/IOPATH（RAM 是行为模型，属预期）；
+- `SDFCOM_UHICD` 62：IO pad 的层级间 interconnect delay 处理。
+
+### 96.8.3 ksim 接入与快捷参数
+
+最终在 WUJIAN100 UVM 环境中通过 ksim 运行：
+
+```
+cd /home/IC_verify/project/WUJIAN100/dv
+tcsh -c 'source ./dv.cshrc; ksim -t soc::soc_top.py -n dma --pr_sim=MAX'
+```
+
+接入要点：
+
+- `dv/build/vcs.yml`：
+
+- `--gate_sim`：添加 `+define+GATE_SIM`，并设置 `--simdir gate_sim`；
+- `--pr_sim=MAX|MIN`：添加
+  `+define+POST_SIM+PR_SIM +define+SDF_<MAX|MIN> +neg_tchk`，
+  并嵌套 `--gate_sim`，因此命令行无需再手写 `--gate_sim`。
+
+- `vcs_soc_rtl.file`：GATE\_SIM + PR\_SIM 时选择
+  `syn_tsmc28/pr/inputs/wujian100_sdf.f`；普通 GATE\_SIM 选择
+  `syn_tsmc28/output/wujian100_gls.f`。
+- `rtl_vlogan_opts.file`：PR\_SIM 时定义 `NTC` + `RECREM`；
+  非 PR/SDF 的 GATE\_SIM 定义 `TSMC_CM_UNIT_DELAY`。
+- ksim 的 `expand_shortcuts` 修复了嵌套快捷参数展开：
+
+- 递归调用不能传入已转换的临时 `sub_commands`（`list2dict` 会再次去掉前两个字符，
+  把 `gate_sim` 变成 `te_sim`，导致 `KeyError: 'gate_sim'`），应递归传入原始
+  `commands`；
+- 去掉 `setenv` 的 `depth==0` 限制，保证嵌套 `--gate_sim` 也能导出
+  `MINUS_GATE_SIM=1`；
+- 基本/native 参数处理使用 `continue`，避免跳过同一 local\_group 的后续 shortcut。
+
+- ksim 参数语义注意：`-co` 实际是“只编译不仿真”，`-so` 是“不编译只仿真”
+  （与 `--help` 文本相反）；`-so` 会删除 build 目录下 `*log`（包括
+  `sdf_ann.log`），需要保留时先复制。
+
+### 96.8.4 TB 的 PR\_SIM 适配
+
+具体改动分布：
+
+| 文件 | PR\_SIM 适配内容 |
+| --- | --- |
+| `tb_top/soc_top_include/soc_top_program_download.sv` | CPU 复位 `force tb_top.dut.pad_core_rst_b`；ISRAM/SMS0 backdoor 加载改用扁平转义路径 `tb_top.dut.\x_retu_top/.../x_fpga_spram .x_fpga_byteN_spram.mem[...]` |
+| `tb_top/soc_top_include/busmnt.v` | `sysclk/sysrst_b` 接顶层 `ehs_pmu_clk`/`pad_core_rst_b`；CPU AHB 观察信号接顶层扁平信号；`htrans[0]` 被优化，GATE\_SIM 下只解码 `htrans[1]` |
+| `tb_top/soc_top_include/virtual_counter.v` | 同 busmnt，使用扁平顶层信号；PR\_SIM 下 CPU 时钟复位改顶层网 |
+| `tb_top/tb_top.sv` | `op_clk` 在 PR\_SIM 下接 `tb_top.dut.ehs_pmu_clk`；`POST_SIM` 下 `$sdf_annotate` |
+| `tb_top/soc_top_include/soc_top_interface_assignment.sv` | AHB VIP `hclk/hresetn` 接 `ehs_pmu_clk`/`pad_core_rst_b`；cal\_crc 层级在扁平网表不存在，PR\_SIM 下 `cal_output_vif` 置空闲并跳过 `cal_crc_interface_assignment.sv` |
+| `tb_top/soc_top_include/soc_top_itf_inst.sv` 、`env/soc_top_env_config.svh`、`tb_top/soc_top_include/soc_top_itf_config.sv`、`tests/uvm_test/soc_top_base_test.svh` | PR\_SIM 下时钟接口由 300/200/100 MHz 改为 40/20/10 MHz，4 处 `clock_if` 虚拟接口参数类型必须同步修改，否则报 `Error-[ICVITFC]` |
+
+**为什么要把 TB 时钟改为 40/20/10 MHz？**
+
+原 TB 使用 300/200/100 MHz。300 MHz 半周期为 1.67 ns，与 `PDXOEDG_H_G` pad 的
+SDF 路径延迟（1.34/1.75 ns）处于同一量级，窄脉冲被 VCS 的惯性脉冲过滤
+（inertial pulse rejection）滤掉，导致 `ehs_pmu_clk` 恒为 0、CPU 没有时钟、
+仿真永远不结束（工程中没有 UVM timeout，ksim 会一直等到 7200 s 超时）。
+PR\_SIM 下改为与综合约束一致的 40/20/10 MHz 后，时钟正常翻转，CPU 恢复执行。
+
+### 96.8.5 后仿结果（2026-12-18）
+
+- 编译：`PASSED*`（约 133 s compile + 17 s elab + 5 s link），无 Error。
+- SDF 反标：**Total errors: 0**，Total warnings 102,490
+  （`SDFCOM_CFTC` 101,892 / `TANE` 408 / `IANE` 128 / `UHICD` 62）；
+  不再出现 `SDFCOM_NNTC`。
+- `dma` 仿真：`PASSED*`：
+
+- `UVM_CASE_PASS` + `WUJIAN TEST END` @39,111.986 ns
+- `UVM_ERROR = 0`，`UVM_FATAL = 0`
+- CPU Time 约 21.6 s
+- 日志：`/home/IC_verify/simdir/WUJIAN100_gate_sim/test/soc_top.dma/dma.log`
+
+---
+
+## 96.9 问题与排查方法总结
+
+| 现象 | 根因 | 处理方式 |
+| --- | --- | --- |
+| 恢复 RTL 层次接口赋值后 PR\_SIM 编译报 `XMRE` | OpenROAD 导出 post-CTS 网表为扁平单模块，`x_cpu_top/x_pdu_top/x_cal_crc_top` 不存在 | 为 TB 层次引用增加 `PR_SIM` 分支：改用顶层扁平信号、转义路径，或对不存在的子环境置空闲 |
+| SDF 反标报大量 `SDFCOM_NNTC` | 缺少 `+neg_tchk`，负 hold/removal 检查被禁用/替换 | 在 PR\_SIM 编译参数增加 `+neg_tchk`；模型定义 `NTC` + `RECREM` |
+| 编译通过但仿真挂死 | 300 MHz TB 时钟被 pad SDF 延迟过滤，CPU 无时钟，无 UVM timeout | PR\_SIM 下 TB 时钟改 40/20/10 MHz；同步修改所有 `clock_if` 虚拟接口参数类型，避免 `ICVITFC` |
+| 门级网表 `htrans[0]` 为 X/被优化 | 综合优化掉 don't-care 位，仅 `htrans[1]` 有效 | GATE\_SIM/PR\_SIM 下 TB 只解码 `htrans[1]` |
+| cal\_crc 相关 TB 路径找不到 | SoC RTL 中 cal\_crc 功能端口本为空连接，扁平化后无对应层级 | PR\_SIM 下跳过 cal\_crc 层级接口赋值，将顶层监视接口置空闲；RTL/GLS 保持原样 |
+| `--pr_sim` 嵌套 `--gate_sim` 时 `KeyError: 'gate_sim'` | ksim `expand_shortcuts` 递归传入了已去掉 `--` 的临时 commands，`list2dict` 再次截断名字 | 递归传原始 `commands`；去掉 `setenv` 的 depth 限制；basic arg 用 `continue` |
+| CTS 卡死不收敛 | 大量 gated clock 上做 latency balancing | `clock_tree_synthesis -no_insertion_delay` |
+| 线 RC 估算异常放大 | `set_layer_rc` + `set_wire_rc -layer` 组合在当前 OpenROAD 版本异常 | 使用显式 `set_wire_rc -resistance/-capacitance` |
+| SPEF 写出报 `RCX-0134` / `EST-0026` | 无详细提取数据；写 GRT 后重新读 ODB | 同一 GRT session 内 `estimate_parasitics -global_routing -spef_file` |
+| Formality 误报 13 个 BBPin | TSMC IO unread 技术引脚 | 设置 `verification_verify_unread_tech_cell_pins false` |
+| `compile_ultra` 前 elaborate 报 `LBR-1` | 旧 WORK 库残留掩盖参数化 RAM 端口壳问题 | 清理 WORK；先 analyze `rtl/fpga_spram_stub.v` |
+
+---
+
+## 96.10 复现命令清单
+
+### 96.10.1 综合与综合后验证
+
+```
+cd /home/IC_verify/project/WUJIAN100
+
+# 全量综合（约 26 分钟）
+./syn_tsmc28/run_synth_top.sh
+
+# 仅验证 analyze/elaborate/link/constraints（约 2 分钟）
+./syn_tsmc28/run_synth_top.sh --elab-only
+
+# 零延迟门级 GLS（ksim --gate_sim）
+./syn_tsmc28/run_gate_dma.sh
+```
+
+### 96.10.2 OpenROAD 学习版 PR 与 SDF 导出
+
+```
+cd /home/IC_verify/project/WUJIAN100/syn_tsmc28/pr
+
+# 1) 生成抽象 LEF（已有 inputs/tsmc28_std_geom.json 时可跳过 KLayout 步骤）
+python3 scripts/gen_physical_lef.py
+
+# 2) 裁剪 Liberty、准备综合网表/约束副本
+python3 scripts/extract_libs.py
+
+# 3) Floorplan + placement
+openroad -no_init -exit scripts/openroad_place.tcl > logs/openroad_place.log 2>&1
+
+# 4) CTS + repair_design
+openroad -no_init -exit scripts/openroad_cts.tcl > logs/openroad_cts.log 2>&1
+
+# 5) CUGR global route + RC 估计 + 导出网表/SDF/SPEF/DEF
+openroad -no_init -exit scripts/openroad_grt_sdf.tcl > logs/openroad_grt_sdf.log 2>&1
+
+# 6) SDF 统计
+python3 scripts/sdf_stats.py or_out/wujian100_top.sdf
+
+# 7) VCS SDF 反标 smoke
+cd smoke && bash run_smoke.sh
+```
+
+### 96.10.3 ksim SoC 后仿
+
+```
+cd /home/IC_verify/project/WUJIAN100/dv
+tcsh -c 'source ./dv.cshrc; ksim -t soc::soc_top.py -n dma --pr_sim=MAX'
+```
+
+编译与仿真分开时：
+
+```
+# 只编译不仿真
+tcsh -c 'cd /home/IC_verify/project/WUJIAN100/dv; source ./dv.cshrc; ksim -t soc::soc_top.py -n dma --pr_sim=MAX -co --clean'
+
+# 不编译只仿真（注意会清理 build 目录下的 *log）
+tcsh -c 'cd /home/IC_verify/project/WUJIAN100/dv; source ./dv.cshrc; ksim -t soc::soc_top.py -n dma --pr_sim=MAX -so'
+```
+
+---
+
+## 96.11 结论与对真实项目的启示
+
+1. **本次学习目标已达成**：从 RTL 综合、LEC、零延迟 GLS，到 OpenROAD post-CTS/global-route
+   网表与 SDF 导出，再到 VCS SDF 反标和 ksim UVM `dma` 后仿，完整链路已经跑通，
+   且 SDF 反标 0 errors、功能仿真 PASS。
+2. **当前网表流程是“走通全流程”的学习版**：
+
+- DC 综合网表保留了模块化层次（667 个 module）；
+- 但 OpenROAD 导出的 post-CTS 网表把整个设计打平为单一模块；
+- 这种扁平化放大了 TB 层次路径、backdoor 和优化端口带来的适配工作，也降低了网表
+  可读性和调试/ECO 便利性。
+
+3. **真实项目中一般会保留模块层次**：
+
+- 保留层次有助于波形定位、ECO、层次化约束、DFT/低功耗、团队分工和验证复用；
+- 真实流程会在后端、DFT、电源意图、详细布线和签核 STA 上投入更多约束与检查，
+  不会依赖占位 SRAM、抽象 LEF、全局布线 RC 估算和扁平单模块网表做流片决策。
+
+4. **后续如果需要更接近真实项目，可继续完善**：
+
+- 使用真实 SRAM compiler 宏与完整 LEF/NDM；
+- 在 OpenROAD/后端流程中保留模块层次（或至少关键子系统边界），
+  TB 层次路径尽量沿用 RTL 结构；
+- 增加 hold 修复、detailed route、PDN、DRC/LVS、签核 STA/IR/EM；
+- 引入 DFT/扫描链、UPF/电源域和门级功耗验证；
+- 将后仿用例扩展到更多 SoC 功能测试，而不仅是 `dma` smoke。
+
+---
+
+# 97. 把I2S外设验证讲明白：时钟、帧格式、主从、CPU和VIP怎么对打
+
+> 来源：https://mp.weixin.qq.com/s/lv70_7gMI9Q9OgeDFSgvUw
+> 作者：fifo的work小记
+> update 2026/12/20 20 : 21
+
+GPIO 那篇是电平和边沿，UART 那篇是没有共享时钟的异步比特流，这篇是带共享时钟的音频帧。I2S 要证的是：时钟关系对、帧格式对、字长和左右声道（或 TDM 槽位）里的采样对，以及 padmux 把这组脚交给了 I2S。SoC 上验证它，就是：CPU 配好本端，片外用 VIP 或第二路 I2S 当对端，核对发出去的采样和收进来的采样，再把主从、字长、采样率、FIFO、欠载/过载、中断逐项打开。不要用片内 loopback 代替 pad 上的对打。loopback 能跑通 FIFO 和分频，但验不到 IO 复用，也验不到对端按真实 BCLK / WS 来采样。寄存器位域、复用功能号、分频和 MCLK 比，以当前芯片的寄存器手册为准。
+
+## 97.1 I2S 在验什么
+
+I2S 把 CPU 写入的采样拆成比特，按约定的帧格式和位时钟从数据线送出去；对端送来的比特，再按同一套约定拼回采样，放进 RX。要证的是五件事：时钟关系对（BCLK / SCK、WS / LRCLK，以及有则要验的 MCLK）、帧格式对、字长和左右声道（或 TDM 槽位）里的采样对、主从角色对，以及 padmux 把这组脚交给了 I2S，而不是交给 GPIO 或其他外设。
+
+只看寄存器不够。分频写进去了，TX 使能也打开了，读状态也对，还不能算过：脚可能仍在 GPIO 上，线上没有波形；也可能本端配的是 Philips I2S（WS 边沿后再延迟 1 个 SCK 才出 MSB），对端按左对齐在采，VIP 一侧每个采样都偏一位；还可能 DUT 配成从机，VIP 却没有驱动 BCLK 和 WS，FIFO 看起来像死了，其实是钟没来。GPIO 那篇要看脚上的电平；UART 那篇要看脚上的比特流有没有按 1/baud 走完一帧；这篇要看脚上的采样有没有落在正确的声道槽里，并且和 BCLK、WS 的相位对得上。
+
+![](SoC验证_AI_assets/image-0286.png)
+
+图1 经典 Philips I2S。WS 低为左声道、高为右声道（不少芯片可把极性配反，双方必须一致，以手册为准）。WS 边沿之后再过 1 个 SCK，数据线才给出这一声道的 MSB，随后按高位到低位移位。立体声下一帧的 WS 周期等于 1/fs，左和右各占半帧。
+
+采样通常按二进制补码、MSB 先发。发送端和接收端字长可以不同：短的一端采到自己需要的位数即可，多出来的低位可以忽略或补 0，具体以双方手册为准。这也是为什么格式对不上时，失败常常不是「完全没收」，而是每个采样整体偏一位、声道对调，或者高位被吃掉。
+
+欠载和过载跟格式错位不是一类问题。欠载是发送 FIFO 空了还继续出数据，线上可能吐出陈旧采样或 0；过载是接收 FIFO 满了还往里灌，新采样丢失。格式错位时 FIFO 往往还在动，只是采到的数不对。调试时不要一看到「数不对」就先查欠载标志。
+
+## 97.2 接口信号
+
+看控制器接到 pad 或 VIP 的那一组，不要看封装里的模拟缓冲。VIP 打的是测试台顶层上的芯片脚，不必进到 pad 单元的模拟模型里。
+
+| 信号 | 方向（相对 DUT） | 作用 |
+| --- | --- | --- |
+| SCK / BCLK | 主出 / 从入 | 位时钟。每一位数据对应一个 SCK 周期（采样边沿以格式和手册为准） |
+| WS / LRCLK / FS | 主出 / 从入 | 声道选择或帧同步。立体声下常为 50% 方波；TDM / DSP 下常为短脉冲 |
+| SD / SDOUT | 输出 | DUT 发出的串行采样。全双工时单独一根 |
+| SDIN | 输入 | DUT 接收。VIP 或第二路 I2S 打在这根线上 |
+| MCLK | 主出或外部输入 | 主时钟，常见 256× / 384× fs。不少 codec 需要，控制器不一定强制要有 |
+| i2s\_irq / dma\_req | 输出 | FIFO 水位、欠载、过载、传输完成等，或到一根或分成几根 |
+| pclk, presetn, APB/AHB | 总线 | CPU 配寄存器、读写 FIFO 都走这里 |
+
+全双工通常是两根数据线：SDOUT 和 SDIN 共用同一组 BCLK 和 WS。半双工或只有单根 SD 的 IP，方向由寄存器切换，不要按全双工去假设。主从决定谁驱动 BCLK 和 WS：DUT 做主机时 VIP 做从机；DUT 做从机时 VIP（或测试台）必须驱动这两根钟。从机没有钟，FIFO 像死了，这不是数据通路坏了。
+
+![02-signals-sdin-sdout.png](SoC验证_AI_assets/image-0287.png)
+
+图2 看控制器接到 pad 或 VIP 的那一组。主机驱动 BCLK 和 WS；全双工时 DUT 的 SDOUT 接对端 SDIN，SDIN 接对端 SDOUT。接反时双方都在发，线上有波形，谁也收不到正确采样。
+
+有 padmux 时，功能号决定这组脚交给 I2S 还是交给 GPIO、UART。号写错，寄存器全对，线上也没有 I2S 的帧。不要拿已经交给调试口或其他外设的脚来做 I2S 烟测，具体哪些脚被占用，看当前芯片的引脚复用表。功能号本身以复用表为准，不要沿用 GPIO 或 UART 那篇例子里的号。
+
+## 97.3 时序与格式
+
+### 97.3.1 标准 I2S（Philips）
+
+WS 在某一声道的 MSB 之前一个 SCK 周期翻转。也就是说：WS 边沿出现时，线上仍可能是上一声道的 LSB；再过 1 个 SCK，才出现新声道的 MSB。经典极性是 WS=0 左、WS=1 右。不少 SoC 和 codec 允许把 WS 极性、采样边沿配反，烟测里双方必须写成同一套，以当前芯片的寄存器手册为准，不要把某一种极性当成宇宙定律。
+
+接收端通常在 SCK 的上升沿锁存数据；发送端可以在下降沿改数据，给对端半个周期的建立时间。这是 Philips 原文里的常见做法。具体 IP 的 CKPOL、采样沿选择，以手册为准。不要在用例里写死「全世界都在下降沿改、上升沿采」——两边配成一样才是硬约束。
+
+### 97.3.2 左对齐、右对齐
+
+左对齐（left-justified）：MSB 与 WS 边沿对齐，没有那 1 个 SCK 的延迟。右对齐（right-justified）：LSB 贴着下一声道的 WS 边沿，字长短于槽宽时，高位一侧会空出若干 bit。这三种格式在示波器上看几乎一样，只差一位偏移和 WS 极性。烟测里最常见的静默失败，就是一端配 I2S、另一端配左对齐：每个采样整体偏一位，听起来像失真，波形上却「好像有数据」。
+
+![03-i2s-lj-rj.png](SoC验证_AI_assets/image-0288.png)
+
+图3 上中下分别是 I2S（1-bit 延迟）、左对齐（MSB 贴 WS）、右对齐（LSB 贴下一 WS）。字长小于槽宽时，空出来的 bit 通常补 0，以手册为准。一端 I2S、一端左对齐，是最常见的格式错位。
+
+### 97.3.3 字长与槽宽
+
+字长是有效采样位数，常见 16 / 24 / 32。槽宽是一个声道在帧里占多少个 SCK。16-bit 数据放进 32-bit 槽很常见：高位对齐或低位对齐由格式决定，空出来的位置补 0。双方字长、槽宽、对齐方式必须一致。只改一端，失败是预期。
+
+### 97.3.4 TDM / DSP 模式
+
+立体声 I2S 一帧里通常只有左、右两个槽。TDM（或不少芯片里的 DSP / PCM 模式）用一根 FS 脉冲标出帧起点，后面排多个槽。此时 BCLK 不再是「2 × 字长 × fs」那么简单，而是 fs × 槽数 × 槽宽。槽数、槽宽、FS 脉宽（短帧 / 长帧）、有效槽从第几格开始，都以双方手册为准。IP 没有 TDM，就不要塞进烟测。
+
+![04-stereo-vs-tdm.png](SoC验证_AI_assets/image-0289.png)
+
+图4 左：立体声 I2S，WS 约 50% 方波，左右各半帧。右：TDM，FS 短脉冲标帧起点，其后槽 0、1、2… 依次出现。BCLK = fs × 槽数 × 槽宽。
+
+### 97.3.5 主从与 MCLK
+
+主机驱动 BCLK 和 WS；从机只跟钟、收发数据。DUT 做从机时，VIP 必须先起钟，再谈 FIFO 和采样。否则失败看起来像「发不出去、收不进来」，根因却是从机没有时钟。
+
+MCLK 常取 256× 或 384× fs，codec 侧用它产生内部过采样钟。SoC 上的 I2S 控制器不一定强制引出 MCLK；有的芯片由时钟树另送。不要假装「凡是 I2S 就必须有 MCLK」。有这条脚、手册要求打开时，再单独验频率比和相位；没有就不要写进烟测。
+
+采样率换档时，BCLK、WS、以及有则存在的 MCLK，都要按实际分频重算。VIP 的钟和格式必须从 DUT 当前配置推出来，不要口算一个「常见的 48 kHz / 16-bit」。分频字段以手册为准。
+
+## 97.4 谁驱动、要不要 VIP
+
+CPU 永远配 DUT、写 TX FIFO、读 RX FIFO、清中断。片外对端有三种接法。
+
+| 接法 | 能验到 | 验不到 |
+| --- | --- | --- |
+| 片内 loopback | FIFO、分频、中断、基本收发 | pad、IO 复用、真实主从钟、对端格式偏差 |
+| TX 短到本端 RX | pad 出去又回来 | 独立的全双工；自己发自己收，对端错误注入不真实 |
+| VIP 或第二路 I2S | 帧格式、主从、TDM、真实时钟、全双工 | VIP 配错格式或钟时，失败像 DUT 坏了 |
+
+![05-three-hookups.png](SoC验证_AI_assets/image-0290.png)
+
+图5 片内 loopback 验不到 pad 和真实主从钟；SDOUT 短到本端 SDIN 能看到脚出去又回来，但不是独立的全双工；SoC 级至少留一条路径走 VIP，CPU 发 VIP 收，再反过来。
+
+IP 级可以用 loopback 做回归里的快测。SoC 级至少一条路径走 VIP：CPU 发，VIP 收并核对；VIP 发，CPU 从 RX FIFO 读回。GPIO 那种把脚 force 成 0/1 的办法，这里不够用。I2S 必须按 BCLK 移位，少一个延迟 bit、主从角色反了，对端看到的就不是那一组采样。
+
+VIP 要配成和 DUT 同一套：格式（I2S / 左对齐 / 右对齐 / TDM）、字长、槽宽、采样率、主从角色、WS 极性、采样沿。BCLK 和 WS 的频率从 DUT 当前分频推算，不要硬编码。配反了会出现「DUT 发出去，VIP 每个采样都偏一位」或「从机侧 FIFO 一直空」。VIP 自己配错时，失败看起来会像 DUT 坏了，所以先量 DUT 侧 BCLK 是否在跑、WS 周期是否等于 1/fs，再回头查 VIP。
+
+## 97.5 CPU 和 TB 怎么对齐
+
+C 看不见线上的波形，VIP 看不见 C 的局部变量。两边只能通过两件事会合：事先约好的握手，以及 DUT 自己的寄存器、FIFO 和中断。对齐靠约定，不要靠 sleep。事件通道和 GPIO、UART 那篇是同一类：C 写入一个约定好的事件号，测试台把它转成全局事件。下面用 `tb_notify(EV_DUT_TX)`、`tb_notify(EV_VIP_TX)` 表示这件事，不绑定某一种地址或命名规则。
+
+1. C 开钟、出复位、配格式 / 字长 / 主从 / 采样率、清 FIFO、使能 TX/RX。有 padmux 时，要把这组脚交给 I2S。若芯片对外设还有访问锁，先拿到再开钟；没有就从开钟、出复位开始。DUT 做从机时，这一步还不能假定线上已经有钟。
+2. C 发一个「请对端发送 / 请开始收」的事件。TB 等到再 start VIP sequence；若 DUT 为从机，VIP 要先驱动 BCLK 和 WS。
+3. C 侧发送：写 TX FIFO，等发送完成或水位；不要在移位中途改格式或分频。
+4. C 侧接收：等 RX 非空、水位中断或超时，再读 FIFO。不要事件一写完就读，VIP 可能还没打完一帧。
+5. 核对采样。失败只走 fail，成功只走 pass。TB 在 VIP monitor / scoreboard 上对 DUT TX 再核一次，两边都过才算过。左右声道（或 TDM 槽）的期望图案要能区分，不要左右填同一个常数。
+
+![06-c-tb-events.png](SoC验证_AI_assets/image-0291.png)
+
+图6 这是软件主控：C 发命令，TB 等命令再启动 VIP。EV\_DUT\_TX 表示请 VIP 开始收，EV\_VIP\_TX 表示请 VIP 开始发。发送类事件在 TB 已 wait 之后再由 C 发出；TB 的 wait 必须和「等固件结束」放在同一个 fork 里。
+
+这仍是 GPIO 那篇里的第一种对齐：C 做事、发事件、再被硬件挡住。C 等的不再是 DIN，而是 TX 空闲 / 完成和 RX FIFO。空转几个 nop，看起来像「等一会儿」，既对不齐一帧时间，也给不出超时失败，不能拿来当握手。有人会在通知之后延时几个毫秒再读 RX，仿真里偶尔能过。采样率一换、FIFO 深度一变，这几毫秒就不够，或者反过来等得过久把超时判错。真正挡住 C 的应是硬件标志，和 UART 等 RX FIFO、GPIO 等 DIN 是同一类办法。
+
+TB 的 wait 必须和「等固件结束」同时拉起来。先等固件结束再等发送事件，事件已经丢了。READY 类事件用粘性等待，已经 trigger 过也算到；发送类事件在 TB 已 wait 之后再由 C 发出。`wait_on`、`wait_trigger`、`wait_ptrigger` 各自等的是什么，GPIO 那篇已经写过，这里不重复。
+
+loopback 打开时，RX 会收到自己的 TX。要验 VIP 路径，先关 loopback，并清掉 RX FIFO 里已经绕回来的采样，再让 VIP 打。否则 CPU 读到的是自己刚发出去的那组图案，看起来像收对了，其实对端根本没参与。scoreboard 的期望采样用 CPU 发出的那组图案，不要和 VIP 发出的那组相同。
+
+## 97.6 要验哪些功能
+
+按优先级写。前面不过，后面的中断和欠载没有意义。一条用例只打一项，不要把格式矩阵、主从、TDM 挤在同一条里。
+
+![07-feature-priority.png](SoC验证_AI_assets/image-0292.png)
+
+图7 前面不过，后面的中断和欠载没有意义。烟测先走通标准 I2S 收发；格式、字长、采样率、主从、TDM、FIFO、中断各自独立成条，每条只打一项。
+
+### 97.6.1 烟测
+
+双方标准 I2S、同一字长（16 或 24）、立体声。左声道和右声道填不同图案，且不是全 0。CPU 发若干已知采样，VIP 收齐且左右顺序一致。VIP 发另一组采样，CPU 读 RX 一致。可以两边一起走全双工，TX 图案和 RX 图案不要相同，避免 loopback 误判。
+
+### 97.6.2 格式矩阵
+
+I2S、左对齐、右对齐逐项对打。只改格式、其它不变。一端改、另一端不改，应失败。这一条专门抓「差 1 个 SCK」的错位。
+
+### 97.6.3 字长 / 槽宽
+
+16 / 24 / 32，以及「16-bit 数据进 32-bit 槽」这类组合。核对有效位，不要把填充位当成采样内容。
+
+### 97.6.4 采样率与 MCLK 比
+
+手册列出的档（例如 8 k / 16 k / 48 k，以手册为准）逐档过。有 MCLK 时核频率比；没有这条脚就跳过。换档必须在空闲时，移位中途改分频是未定义。
+
+### 97.6.5 主机与从机
+
+分开两条。DUT 主机：VIP 从机，跟 DUT 的 BCLK / WS。DUT 从机：VIP 主机，先起钟再传数据。从机无钟时应能稳定复现「FIFO 不动」，用来证明用例真的在查钟，而不是偶然过了。
+
+### 97.6.6 TDM（IP 有才验）
+
+槽数、槽宽、FS 位置、有效槽映射。BCLK 按 fs × 槽数 × 槽宽核算。不要用立体声烟测代替 TDM。
+
+### 97.6.7 FIFO 水位 / 欠载 / 过载
+
+| 点 | 期望 |
+| --- | --- |
+| 水位 | 未到水位无中断，达到或超过后中断保持，读到水位以下或软件清除后才掉，以手册为准 |
+| 欠载 | TX 空了还继续出，标志置位；线上是陈旧值还是 0，以手册为准 |
+| 过载 | RX 满了还进来，新采样丢失或覆盖，已在 FIFO 里的还在，以手册为准 |
+| 复位/清除 | 清 FIFO 后残留采样不得再被读出，水位中断应掉 |
+
+欠载 / 过载和格式错位要分得开：前者看标志和 FIFO 深度，后者看采样内容相对 WS 的相位。
+
+### 97.6.8 中断
+
+TX：FIFO 空、低于水位、传输完成。RX：非空、到水位。错误：欠载、过载。要分别打开使能，确认只在对应条件下置位，软件清 pending 后 irq 脚掉。关使能时状态可置、脚不应出去。不要一条用例里把所有中断源一起打开。
+
+### 97.6.9 其余有则验
+
+DMA：外设请求应在水位或非空时出现，搬完的数据和 VIP 侧一致。多实例互不串音。时钟门控后寄存器保持、再开门能继续。静音 / 单声道 / 只发不收，按规格单独立项，仍不要塞进立体声烟测。
+
+## 97.7 例子：CPU 发、VIP 收再回
+
+C 只表示「配控制器、写 FIFO、等硬件」。寄存器名按各自 SDK 替换。格式和采样率从开钟、出复位起配；有 padmux 时，先把这组脚交给 I2S，再写格式、字长、主从和使能。
+
+```
+void i2s_open(int fs, int word_bits, int master, int fmt)
+{    i2s_clk_on();    i2s_reset_release();    /* 有 padmux 时，先把这组脚交给 I2S */    i2s_set_format(fmt);          /* I2S / 左对齐 / 右对齐 … */    i2s_set_wordlen(word_bits);    i2s_set_master(master);       /* 1=主机，0=从机 */    i2s_set_fs(fs);               /* 分频以手册为准 */    i2s_loopback(0);    i2s_clear_fifo();    i2s_tx_rx_enable();}
+int i2s_tx_then_rx(const int32_t *tx, int32_t *rx, int n){    int i;
+    tb_notify(EV_DUT_TX);         /* 请 VIP 开始收 */    for (i = 0; i < n; i++)        i2s_push(tx[i]);    while (i2s_tx_busy())        ;
+    i2s_clear_rx();    tb_notify(EV_VIP_TX);         /* 请 VIP 开始发 */    for (i = 0; i < n; i++) {        if (i2s_wait_rx(timeout) != 0)            return -1;        rx[i] = i2s_pop();    }    return 0;}
+```
+
+`i2s_open`、`i2s_push`、`tb_notify` 都是教学占位，换成手册里的寄存器和你们自己的事件通道即可。打开的顺序不要颠倒：没开钟就写分频，采样率不会按你写的走；复位还没结束就配格式，写进去的值靠不住；loopback 没关就请 VIP 发，RX 里会先混进自己的采样；DUT 配成从机却还没人起 BCLK / WS，FIFO 会一直空。`i2s_tx_then_rx` 里，C 发完 `EV_DUT_TX` 并不立刻假定 VIP 已经收到，它在 `i2s_tx_busy` 上被硬件挡住；请 VIP 发之前先清 RX，避免把残留采样当成对端送来的数；之后也在 `i2s_wait_rx` 上等待，超时则返回错误，再由入口去报失败。没有这个上限，RX 一直空时，仿真往往要等到整体超时，日志里也不容易看出是接收这一步卡住。
+
+左右声道的图案要能区分，例如左填 `0x11110000`、右填 `0x22220000`（具体位数按字长截断），不要左右相同，也不要全 0。VIP 回过来的那一组用另一套，例如 `0xA5A50000` / `0x5A5A0000`。scoreboard 期望值跟 CPU 发出的那组走。
+
+TB：等到 `EV_DUT_TX` 再核对 VIP 收到的采样；等到 `EV_VIP_TX` 再 start 发送 sequence。VIP 配置与 `i2s_open` 同一套格式、字长、采样率、主从。若 DUT 为从机，VIP 在 start 发送 / 接收之前就要驱动 BCLK 和 WS。
+
+```
+task run_phase(uvm_phase phase);
+    phase.raise_objection(this);    fork        begin            wait_tb_event(EV_DUT_TX);            vip_expect_samples(dut_pattern);        end        begin            wait_tb_event(EV_VIP_TX);            vip_tx_seq.start(i2s_sqr);        end        wait_firmware_done();    join    phase.drop_objection(this);endtask
+```
+
+`wait_tb_event` 和 `wait_firmware_done` 也是占位：前者带超时，等的是已经 fork 起来之后 C 才发出的发送类事件；后者代表「等固件结束」，可以就是基类 `run_phase` 里已有的那段等待。三路必须放在同一个 fork 里，不要先等到固件结束，再去等 `EV_DUT_TX`。失败只走约定的失败结束，成功只走约定的成功结束，不要在失败路径上再报一次成功，也不要只靠 `printf` 结尾、不写结束标志。
+
+## 97.8 调试时看哪些波
+
+失败先看 C 打印的期望采样和实际采样，再量 BCLK / WS / SD。没有打印，只盯着波形，不容易看出是内容错了，还是根本没收到。日志里也要能看到事件有没有发出去、名字和 TB 等的是不是同一个。
+
+| 看 | 用来判 |
+| --- | --- |
+| BCLK 是否在跑 | 从机无钟时 FIFO 会假死 |
+| WS 周期是否等于 1/fs | 采样率 / 分频是否配对 |
+| SD 相对 WS 的 MSB 位置 | 是不是差了那 1 个 SCK（I2S vs 左对齐） |
+| 左右槽里的图案 | 声道有没有对调，或 TDM 槽映射错了 |
+| irq 相对 FIFO 级 | 水位、欠载、过载是否在手册说的那一拍 |
+| 残留 loopback | CPU 读到自己发的图案时先查这里 |
+
+![08-debug-checklist.png](SoC验证_AI_assets/image-0293.png)
+
+图8 失败先看 C 打印的期望/实际采样，再确认 BCLK 在跑、WS 周期等于 1/fs，再看 SD 相对 WS 是否差 1 个 SCK。VIP 每个采样都偏一位，先对格式；CPU 读到自己发的图案，先查 loopback；RX 一直空，先查事件、VIP 是否 start，以及从机侧有没有钟。
+
+几类常见失败可以按这个顺序排，不必一上来就翻全部波形。VIP 每个采样都偏一位、CPU 以为自己配对了：先看 DUT 是 I2S 还是左对齐，再看 VIP 配的是不是同一套。CPU 读到的是自己发的那组图案：loopback 没关，或 RX FIFO 里还留着绕回来的采样。RX 一直空：VIP 的 TX 没 start，或事件丢了，或 DUT 为从机而 BCLK / WS 没人驱动。协议看起来全对、线上却没有波形：先查这组脚的复用是不是 I2S。这是对波形之前就可以先排的顺序，不是某一次仿真的实测记录。
+
+## 97.9 注意点
+
+1. 两边帧格式、字长、槽宽、WS 极性必须逐项相同。只改一端，失败是预期，不要当成 DUT 坏了。
+2. 采样率和 BCLK / MCLK 用实际时钟和分频公式算，不要硬编码「常见的 48 kHz / 16-bit」。位域和分频以当前芯片的寄存器手册为准。
+3. 先关 loopback 再走 VIP；清 RX FIFO。
+4. 全双工两组图案不同；左右声道（或 TDM 槽）也要能区分，不要全 0。
+5. 移位过程中不要改格式、不要改分频、不要关 TX。
+6. DUT 做从机时，VIP 必须先驱动 BCLK 和 WS。从机无钟看起来像死 FIFO，不是数据 bug。
+7. 不要把某一边沿或某一种 WS 极性写成宇宙定律；两边配成一样，并以手册为准。
+8. 欠载 / 过载与格式错位分开查；溢出后数据是否进 FIFO，以手册为准。
+9. SoC 上还要确认这组脚的复用是 I2S 而不是 GPIO 或 UART。配错脚时协议全对、线上没波形。功能号不要沿用其它外设的号。
+10. 发送类事件在 TB 已 wait 之后再由 C 发出；wait 和「等固件结束」放在同一个 fork 里，并且带超时。
+11. 不要 force 一根本该由 VIP 或 DUT 驱动的数据输出脚；用例结束一定 release。
+
+## 97.10 总结
+
+一条 I2S 烟测要同时具备这些：按实际分频配好标准 I2S、字长和采样率；有 padmux 时把脚交给 I2S；关 loopback 并清 FIFO；主从角色和 VIP 一致，从机侧有人驱动 BCLK / WS；CPU 发一组左右可区分的采样，VIP 收对；VIP 发另一组，CPU 读对；失败不报 pass。SV 一侧在事件上启动 VIP，按帧格式移位，不再 force 0/1。然后按第六节把格式矩阵、字长、采样率、主从、TDM、FIFO、中断拆成独立用例，每条只打一项。
+
+感谢阅读，共勉。有问题欢迎私信讨论。
+
+---
+
+# 98. SV与C的双向交互——以外部中断验证为例
+
+> 来源：https://mp.weixin.qq.com/s/PZ_aG_VMOXxwrTyAg0uNcQ
+> 作者：芯想事珹
+> update 2026/12/20 20 : 24
+
+![](SoC验证_AI_assets/image-0295.gif)
+
+在 SoC 验证过程中，Testbench 通常作为一套相对固定、可复用的验证环境。C Case 经编译后运行于 DUT 内部的 CPU，通过读写寄存器实现各项硬件功能的验证，而 SV Testbench 则运行于仿真器中，负责提供外部激励、监测硬件行为及检查响应。
+
+然而，并非所有测试激励都能够由 C 程序直接产生。例如，在验证外部中断时，需要主动改变 DUT 的外部输入端口（Port），这就需要 SV 的介入。
+
+此时，C 负责配置寄存器、处理中断及检查结果，SV 负责产生外部激励。为了保证双方按照预期的顺序执行，就需要建立一套 SV 与 C 的双向通信及同步机制。
+
+一种直观的实现方式是设置一块双方均可访问的公共空间，例如共享寄存器。SV 与 C 通过读写该空间中的约定值（即“暗号”），传递命令、反馈状态，从而获知对方执行到了哪一步。
+
+**以外部中断验证为例，整个流程可以划分为以下五个阶段**
+
+1. 启动握手：
+
+C 与 SV 通过写入和读取事先约定的标志值，确认双方均已就绪、通信正常，随后正式开始测试。
+
+2. 触发中断
+
+C 完成待测中断的相关配置，并将目标中断号（INTID）写入约定的寄存器（例如 UART 的 SCR ）。
+
+SV 读取该寄存器后，根据中断号定位对应的外部中断输入端口，并驱动中断信号，模拟外部中断事件。
+
+3. 中断响应与状态反馈
+
+SV 完成中断信号的驱动后，向共享寄存器写入约定的状态标志，通知 C 外部中断激励已产生。
+
+CPU 响应中断并进入中断处理程序，C 记录实际响应的 INTID、中断响应次数等信息，并根据中断类型进行相应的处理。
+
+4. 清中断与状态确认
+
+C 在完成必要的中断处理后，通过共享寄存器通知 SV 撤销外部中断激励。
+
+SV 收到通知后，撤销对中断输入端口的驱动，并反馈操作完成。C 根据中断控制器的工作机制，完成相应的中断结束及状态清除操作。
+
+5. 结果判定与上报
+
+C 检查实际响应的 INTID 、中断响应次数等是否符合预期，以及中断状态是否已正确清除，最终向 SV 上报 PASS 或 FAIL。
+
+通过上述流程，C 与 SV 各自承担不同的验证职责，并借助共享寄存器完成命令传递、状态反馈和执行同步。
+
+这种机制使 Testbench 无须针对每个 C Case 反复修改，而是通过预先设计的通用激励接口，实现验证环境的复用。
+
+![](SoC验证_AI_assets/image-0296.png)
+
+通过上述外部中断验证流程可以发现，尽管 C 与 SV 处于不同的执行环境，但只要双方事先约定通信地址及数据含义，就能够实现信息传递、状态反馈与执行同步。
+
+实际上，这种交互机制并非外部中断验证所独有。SoC 验证环境中的许多基础功能也可以采用类似的方式实现，例如 Printf、PASS/FAIL、Finish 等。
+
+![](SoC验证_AI_assets/image-0297.png)
+
+与外部中断验证不同，这三个场景主要是 C 向 SV 的单向信息传递，都是 C 写入约定的信息，SV 识别信息并执行相应操作。而对于外部中断、GPIO 输入控制、UART 外部数据接收等需要软硬件协同的验证场景，则往往需要在信息传递的基础上进一步引入命令请求、状态反馈及握手机制等，实现 SV 与 C 的双向交互。
+
+因此，无论是基础的信息输出、结果上报，还是更复杂的双向同步，其核心思想都是一致的：在 C 与 SV 之间建立一套双方共同遵循的通信规则，从而实现可复用的 SoC 验证环境。
+
+**END**
+
+![](SoC验证_AI_assets/image-0298.jpg)
+
+---
+
+# 99. 你以为 hex 和 bin 只是后缀不同？它们决定你能不能烧进去
+
+> 来源：https://mp.weixin.qq.com/s/VTcFFR4fD9OniepE9zMI3g
+> update 2026/12/20 20 : 25
+
+**关注+****星标公众****号**，不错过精彩内容
+
+作者 | strongerHuang
+
+微信公众号 | 嵌入式专栏
+
+你有没有遇到过这种情况：代码编译明明通过了，下载器也连上了，一点烧录却失败；或者程序能下进去，调试时却对不上源码？很多人第一反应是代码或硬件有问题，却忽略了一个更基础的坑——文件格式。
+
+bin、hex、axf 看起来只是后缀不同，实际上一个不带地址信息、一个自带地址、一个保留调试信息。bin 最小，但下载时起始地址设错就烧不进去；hex 带地址，却容易让人以为可以随便选；axf 不适合直接烧录，却是调试的关键。
+
+搞不清这三者的分工，烧录失败、调试断连、程序跑飞都可能找上门。这篇文章就把 bin、hex、axf 的区别和正确用法一次讲透，帮你少踩那些“看不见的坑”。
+
+**bin文件**
+
+bin 是 binary 的缩写，直白的翻译即为二进制文件，在这里理解为可执行的机器代码（程序）文件，因为计算机存储只有 0 和 1。
+
+当然，bin 除了是程序文件的含义，还有其他含义，比如虚拟光驱文件，我们下载的一个 Windows 镜像文件后缀就可能是bin。
+
+**bin 相对于hex、axf是一种最简单的程序文件，只有程序数据，程序文件有多大，程序也就多大。**
+
+因此，你下载 bin 程序文件的时候，必须要设置起始地址，比如：通过STM32 ST-LINK Utility工具下载bin文件：
+
+![](SoC验证_AI_assets/image-0299.png)
+
+而hex则不可修改（文件中包含地址信息）：
+
+![](SoC验证_AI_assets/image-0300.png)
+
+**Hex文件**
+
+**hex 格式文件由 Intel 制定的一种十六进制标准文件格式，是由编译器转换而成的一种用于下载到处理器里面的ASCII文本文件。**
+
+**1.解释**
+
+**维基百科解释**
+
+https://en.wikipedia.org/wiki/Intel\_HEX
+
+**Intel HEX** is a file format that conveys binary information in ASCII text form. It is commonly used for programming microcontrollers, EPROMs, and other types of programmable logic devices. In a typical application, a compiler or assembler converts a program's source code (such as in C or assembly language) to machine code and outputs it into a HEX file. The HEX file is then imported by a programmer to "burn" the machine code into a ROM, or is transferred to the target system for loading and execution.
+
+**Keil官网解释**
+
+https://www.keil.com/support/docs/1584/
+
+**The Intel HEX** file is an ASCII text file with lines of text that follow the Intel HEX file format. Each line in an Intel HEX file contains one HEX record. These records are made up of hexadecimal numbers that represent machine language code and/or constant data. Intel HEX files are often used to transfer the program and data that would be stored in a ROM or EPROM. Most EPROM programmers or emulators can use Intel HEX files.
+
+**2.格式**
+
+**hex行格式：**
+
+**:BBAAAATT 【D···D】CC**
+
+![](SoC验证_AI_assets/image-0301.png)
+
+**其中：**
+
+**:**代表行开始，固定为冒号:
+
+**BB**代表Bytes，数据长度
+
+**AAAA**代表Address，地址
+
+**TT**代表Type，数据类型（标识）
+
+**D···D**代表Date，数据
+
+**CC**代表CheckSum，校验和
+
+**说明：**
+
+BB数据长度，也就是D···D这个字段的数据长度；
+
+AAAA地址，起始地址、偏移地址，根据数据类型(TT)有关；
+
+TT数据类型（标识）：
+
+- 00：数据标识
+- 01：文件结束标识
+- 02：扩展段地址
+- 04：线性地址
+- 05：线性开始地址
+
+（地址代表高16位地址，也就是要向左移16bit）
+
+CC校验和计算公式：
+
+```
+CheckSum = 0x100 - (Sum & 0xFF)
+```
+
+**实例描述Hex**
+
+下面通过一个例子来说明hex。
+
+说明一下：不同数据类型的数据略有差异，先再看下00（数据类型）的格式：
+
+![](SoC验证_AI_assets/image-0302.png)
+
+一个常见hex文件：
+
+```
+:020000040800F2
+:1000000000040020B1010008FD020008BD02000844:10001000F902000801020008350400080000000091:1000200000000000000000000000000021030008A4···省略数行:100470000000024084040008000000200004000086:040480004804000824:040000050800019955:00000001FF
+```
+
+**1.04类型：线性地址行**
+
+```
+:020000040800F2
+```
+
+**02：**数据长度，这里是（0800）地址的2字节长度；
+
+**0000：**偏移地址，这里数据其实无效；
+
+**04：**线性地址数据类型；
+
+**0800：**线性起始地址，左移16位，即：0x0800 0000；
+
+**F2：**校验和
+
+F2 =  0x100 - (0x02 + 0x04 + 0x08);
+
+比如，修改起始地址为0600：
+
+![](SoC验证_AI_assets/image-0303.png)
+
+**2.00类型：数据行**
+
+```
+:1000000000040020B1010008FD020008BD02000844
+```
+
+**10：**数据长度，这里是16字节（程序）数据的长度；
+
+**0000：**偏移地址，数据第一行偏移0000地址，第二行就是偏移0010，第二行就是偏移0020，依次偏移到FFF0；
+
+如果偏移到FFF0，则会重新下一个起始地址，一段程序你就明白了：
+
+```
+:10FFD000D0C5CFA20D0A00003052010810B50A4862
+:10FFE00002F0FEFC09A002F0FBFC14A002F0F8FCF9:10FFF0001EA221A123A002F0F3FC2CA002F0F0FC31:020000040801F1:10000000394802F0EDFC10BD3C5301080D0A2A20CE:1000100020202020202020202020202020202020E0:100020002020202020202020202020414756D6C7F5
+```
+
+**00：**线性地址数据类型；
+
+**00040020B1010008FD020008BD020008：**程序数据，就是bin文件里面的纯程序数据；
+
+**44：**校验和
+
+44 =  0x100 - (0x10 + 0x04 + 0x20 + 0xB1 + 0x01 + 0x08 + 0xFD + 0x02 + 0x08 + 0xBD + 0x02 + 0x08 + 0x44) & 0xFF;
+
+**3.01类型：文件结束行**
+
+```
+:00000001FF
+```
+
+**00：**数据长度；
+
+**0000：**偏移地址，这里数据其实无效；
+
+**01：代表文件结束**；
+
+**FF：**校验和
+
+这里代表hex文件结束了，有些公司为了使hex传输（下载）更可靠，或通过工具（或命令在）结束行后面追加校验信息，一般远程升级会考虑更多校验信息（后期抽时间讲述一下远程升级）。
+
+更多细节内容，可以参看链接：
+
+https://www.keil.com/support/docs/1584/
+
+https://www.kanda.com/blog/microcontrollers/intel-hex-files-explained/
+
+（公号不支持外链接，请复制链接到浏览器打开）
+
+看到这里，我相信很多人都能写一个脚本工具，让hex转为bin文件（后面抽空给大家讲述一下hex和bin转换的工具）。
+
+**bin和Hex区别**
+
+通过以上描述，你明白二者区别了吗？
+
+bin文件只是单纯的程序数据，hex除程序数据之外还有一定格式数据。
+
+在hex之上，还有一种axf文件，而 axf 和 bin、 hex 同样也属于程序文件，差别在于 axf 具有更多的调试信息。
+
+用一个表格来区分bin、hex和axf三者的关系：
+
+| bin | hex | axf |
+| --- | --- | --- |
+| 程序数据 | 程序数据 | 程序数据 |
+|  | 地址、类型、校验等标记信息 | 地址、类型、校验等标记信息 |
+|  |  | 调试信息 |
+
+你会发现，同样一段代码，编译生成的bin文件最小，axf最大。
+
+------------ **END** ------------
+
+[![](SoC验证_AI_assets/image-0304.jpg)
+
+从 MCU 到 RISC-V，2027嵌入式与边缘 AI 发展重点方向看这里？](https://mp.weixin.qq.com/s?__biz=MzI4MDI4MDE5Ng==&mid=2247535739&idx=1&sn=66ce183345715d0391e6c400a9276b3b&scene=21#wechat_redirect)
+
+[![](SoC验证_AI_assets/image-0305.jpg)
+
+MCU 也能跑视觉 AI：RA8P1 如何做到高性能、低成本、免 DDR](https://mp.weixin.qq.com/s?__biz=MzI4MDI4MDE5Ng==&mid=2247535738&idx=1&sn=bfb8fb52552695f787a5a739226a4ae6&scene=21#wechat_redirect)
+
+---
+
+# 100. 功能覆盖率：摆错层、切错 bin、收爆 cross—覆盖率白收的三种死法
+
+> 来源：https://mp.weixin.qq.com/s/FTVpuBLHmMTfKeZEmz6xxg
+> 作者：芯中的视界
+> update 2026/12/20 20 : 25
+
+![](SoC验证_AI_assets/image-0306.jpg)
+
+> 覆盖率报告人人会念，但 covergroup 摆错一层、bin 切偏一档、cross 收松一寸，报告上那 80% 里可能一半是注水肉。这一篇讲覆盖率白收的三种死法。
+
+## 100.1 写在最前
+
+中心观点只有一句话：覆盖率收了等于白收，通常死于三件事——摆错层、切错bin、收爆 cross。
+
+摆错层，你采到的不是设计的真实行为；
+
+bin 乱切，auto bin 摊大饼，关键值淹没；
+
+cross 失控，组合爆炸收不满，或者形同虚设。
+
+## 100.2 covergroup 摆在哪一层
+
+摆错层——采样点不在设计真实行为发生的地方。同一个 covergroup，摆在 interface 里、摆在 monitor 里、摆在 scoreboard 里、摆在独立组件里，收出来的语义完全不同。
+
+![](SoC验证_AI_assets/image-0307.jpg)
+
+先看最常见的错误摆法：直接埋在 interface 里做 signal 级采样。问题有两个。
+
+其一，协议 VIP 早就替你把协议覆盖收完了，你再采一遍是重复劳动，收满了也不证明任何新东西；
+
+其二，signal 级采样的时机依赖波形语义——地址相和数据相差一拍，你在哪一拍采样，采到的可能只是中间态，不是完整事务。
+
+最常用的正确摆法是monitor 采总线事务。monitor 看到的是握手完成之后真实发生的事务：一次采完一个 transaction，字段是拼好的，时机是事件已成立的，这才叫"采到了设计的真实行为"。
+
+```
+class ahb_monitor extends uvm_monitor;
+  ahb_txn tr;  uvm_analysis_port#(ahb_txn) ap;  covergroup cg_txn;    cp_dir  : coverpoint tr.hwrite;    cp_size : coverpoint tr.hsize {      bins b8  = {2'b000};      bins b16 = {2'b001};    }  endgroup  function new(string name, uvm_component parent);    super.new(name, parent);    cg_txn = new();  endfunction  task run_phase(uvm_phase phase);    forever begin      tr = collect_txn();   // 握手完成，事务凑齐      cg_txn.sample();     // 此时采样，采的才是真实行为      ap.write(tr);    end  endtaskendclass
+```
+
+scoreboard 采对账后的数据：采样发生在数据比对之后，覆盖率天然带期望语义——你收的是"对的事情发生了"，而不只是"事情发生了"。
+
+独立 coverage 组件：单独一个类订阅 monitor 的 analysis port，coverage 与 monitor 解耦，换 VIP 时 coverage 一行不用动。这种寄生式的独立组件思路，和 bind 篇讲的"不改 RTL 一行代码把检查器寄生进去"是同一个哲学，可以回看那篇。
+
+最后是 sample 时机：采样源在激励侧还是DUT侧？激励侧采的是"你发了什么"，DUT 侧采的是"设计真做了什么"。你发了一万种 burst，设计只响应了其中一百种——在激励侧收覆盖率，你会以为覆盖很饱满；在 DUT 侧收，才知道真相差多远。这也是 corner case 篇讲 coverage 驱动挖 corner 的前提：先保证你收的口径是设计行为 [corner case 不等于边界值，corner 的本质是「低概率交集」](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483883&idx=1&sn=62c27e066ae3651c31edb4c6f9ee6f86&scene=21#wechat_redirect)。
+
+## 100.3 bin 怎么切
+
+autobin摊大饼。auto\_bin\_max 的默认值是 64 ，一个取值范围 0 到 1023 的长度字段被自动切成 64 桶，每桶管 16 个值——于是"空包 0""满包 1023"这些验证计划里点名的关键值，全部淹没在"0~15""1008~1023"这种大桶里。覆盖率照样能涨，涨的是噪音。
+
+![](SoC验证_AI_assets/image-0308.jpg)
+
+```
+// auto bin：0..1023 自动切 64 桶，边界值被摊没
+covergroup cg_auto;  cp_len : coverpoint tr.len;endgroup// 显式 bins：空、满、边界、非法，逐个点名covergroup cg_explicit;  cp_len : coverpoint tr.len {    bins empty    = {0};            // 空包    bins single   = {1};            // 最小有效长度    bins typical  = {[2:254]};      // 常规区间一桶带过    bins boundary = {255};          // 边界值    bins full     = {1023};         // 满包    ignore_bins skip = {[512:1022]);// 无意义段，出分母    illegal_bins bad = {1024};      // 越界值，命中即报错  }endgroup
+```
+
+这里有两个容易混的概念：
+
+ignore\_bins 把无意义取值移出分母——它们不该算进覆盖率，别让它们稀释你的百分比；
+
+illegal\_bins 则相反，命中就报错，相当于把"这个值不该出现"写成了一条显式断言。default bin 里落的所有桶外值不计入覆盖率 [1]，所以指望 default 兜底的，实际是白采。
+
+bin 的形式远不止单值和区间。用得最狠的是transition bins，专收状态迁移和 burst 序列——单值覆盖率全满，不代表序列对过：
+
+```
+covergroup cg_burst;
+  cp_seq : coverpoint tr.burst {    bins fixed_4 = (4 => 4 => 4 => 4);  // 固定长度 burst    bins incr_4  = (1 => 2 => 3 => 4);   // 递增    bins wrap    = (3 => 0);              // 回卷    bins repeat_ = (4 [* 3]);             // 同值重复  }  cp_addr : coverpoint tr.addr {    wildcard bins page0 = {16'h0000_????}; // 低 12 位通配  }endgroup
+```
+
+一句话总结：bin不是切出来的，是从验证计划里抄出来的。auto bin 是工具替你做的决定，显式 bins 是你替验证计划做的决定——覆盖率的意义在后者。
+
+## 100.4 cross 怎么收
+
+第三种死法：cross 失控。
+
+cross（笛卡尔积）的 bin 总数 = 各交叉维度有效 bin 数的连乘
+
+cross —— 3 个 coverpoint、各 8 个 bin，交叉就是 512 个桶。最常见的两种结局：收不满（每个 test 打中几十个桶，永远差最后一公里），或者形同虚设（干脆把 cross 的 goal 调低混过去）。动手之前先算清笛卡尔积的规模。
+
+![](SoC验证_AI_assets/image-0309.jpg)
+
+算完发现太大怎么办？不是删 coverpoint，而是只保留有意义的交叉。读操作配长包、写操作配短包，这叫有意义；读操作配每个 size，这叫凑数。binsof 加 intersect 就是干这个的：
+
+```
+covergroup cg_cross;
+  cp_dir  : coverpoint tr.hwrite;  cp_len  : coverpoint tr.len {    bins short_ = {[0:64]};    bins long_  = {[65:1023]};  }  // 全量交叉：2 x 2 = 4 桶，规模可控才收  cx_all : cross cp_dir, cp_len;  // 定向交叉：只点名有意义的组合  cx_meaning : cross cp_dir, cp_len {    bins rd_long  = binsof(cp_dir) intersect {1}                    && binsof(cp_len) intersect {long_};    bins wr_short = binsof(cp_dir) intersect {0}                    && binsof(cp_len) intersect {short_};  }endgroup
+```
+
+三个配套手法。
+
+其一，cross 里可以直接嵌 coverpoint 表达式，不为了一个 cross 单独声明 coverpoint——省掉一堆只为 cross 服务的中间变量。
+
+其二，关闭无关维度：某个 coverpoint 只在 cross 里当陪衬，不想它单独计分，type\_option.weight 归零即可（weight 的门道下面翻车表里细说）。
+
+其三，也是 cross 的真正价值——用 coverage 结果反推 stimulus 缺口：哪个交叉桶一直空着，说明哪类激励组合从来没发过。
+
+cross 报告不是给老板看的百分比，是给你自己看的激励缺口清单。
+
+## 100.5 翻车现场速查表
+
+covergroup 还有几个专门坑人的 option 组合：
+
+| 翻车点 | 现场症状 | 药方 |
+| --- | --- | --- |
+| weight 权重稀释 | 一个无关 covergroup 权重拉满，总覆盖率虚高 | 无关组 type\_option.weight 归零；权重按验证计划重分配 [2] |
+| per\_instance 误用 | 以为开了就改变覆盖率计算口径 | per\_instance 只影响报告展示；合并口径由 merge\_instances 决定 [2] |
+| option.goal 默认 100 | 目标本就 90% 的组永远报不完 | goal 按验证计划显式设档，别吃默认值 |
+| instance/type 合并混淆 | 多实例覆盖率合并结果看不懂 | merge\_instances=0 是实例加权平均，=1 是实例 union |
+| 收 coverage 的 test 没打到 bin | smoke 也开着 coverage，合并后一片虚绿 | 无关 test 关 coverage 或不计入合并口径 |
+| 采样时钟域错位 | covergroup 挂错时钟，采的是错拍数据 | 对齐事务完成拍，用显式 sample() 而非隐式时钟 |
+| default bin 不计覆盖率 | 桶外值全落 default，采了白采 | 显式 bins 兜住边界，别指望 default [1] |
+
+合并口径这条多说一句：多实例场景下 merge\_instances 为 0 时 type 覆盖率是实例的加权平均，为 1 时是各实例覆盖的 union——论文推荐的组合是 per\_instance 配 0、merge\_instances 配 1，报告口径最不容易骗人 [2]。收 coverage 之前先把这几组 option 的语义捋直，比多跑十个 test 都值。
+
+## 100.6 写在最后
+
+回头看这三种死法，其实是同一件事的三个阶段：层决定你采的是什么，bin决定你看的是什么，cross 决定你盯的是什么。
+
+参考：
+
+[1]Functional Coverage: https://www.vlsiverification.net/tutorials/coverage/
+
+[2]Unraveling the Complexities of Functional Coverage: An advanced guide to simplify your use model
+
+---
+
+# 101. 服务器CPU芯片 BOOTROM 完整启动细节深度解析
+
+> 来源：https://mp.weixin.qq.com/s/lZBIzqPpI0LzHO3jAYEYsg
+> 作者：芯格
+> update 2026/12/20 20 : 35
+> **已截图**
+
+面向高性能计算（HPC）及数据中心 RISC-V 服务器 SoC（涵盖多核 RISC-V、多 NUMA、DDR5、PCIe 5.0、RAS 及安全启动等特性），BOOTROM 扮演着至关重要的角色。它是硅基可信根（RoT）、唯一的 M-mode 固化固件，也是上电后第一条执行的代码。
+
+![](SoC验证_AI_assets/image-0310.jpg)
+
+BOOTROM 全程运行在最高特权级 M-mode，具有不可擦写、不可篡改的特性，构成了整个启动链（BOOTROM → FSBL → OpenSBI → UEFI → Linux）的绝对起点。以下是对 RISC-V HPC 芯片 BOOTROM 底层运行机制与架构设计的全面拆解。
+
+## 101.1 BOOTROM 硬件基础：HPC 芯片专属设计
+
+在 HPC 芯片中，BOOTROM 是流片时固化在 Die 内部 Uncore 区域的掩膜 ROM（Mask ROM），出厂后永久不可修改。相比通用 MCU，其设计具有以下显著特征：
+
+•大容量与复杂逻辑：容量通常在 32KB~128KB（远大于 MCU 的 8KB/16KB），足以容纳时钟配置、DDR 训练逻辑、国密/国际密码库、RAS 故障检测及多启动介质驱动。
+
+•内存隔离约束：配套片上高速 SRAM（TCM/LSRAM，256KB~2MB）。上电零初始化，BOOTROM 仅能将下一阶段代码（FSBL）加载到 SRAM，严禁在 DDR 训练完成前访问外部 DDR。
+
+•安全硬件锚点：绑定 OTP/eFuse 熔丝阵列，存储根公钥哈希、防回滚版本号、JTAG 锁及硬件唯一标识（HUK），构成不可篡改的硬件信任根。
+
+•复位向量绑定：RISC-V 架构强制上电直接进入 M-mode，PC 固定指向 BOOTROM 基地址（典型如 0x10000 或 0x00001000），无任何旁路机制，硬件不可绕过 ROM 执行代码。
+
+### 101.1.1 HPC 与嵌入式 MCU BOOTROM 核心差异
+
+| 维度 | 通用 MCU BOOTROM | RISC-V HPC 服务器 BOOTROM |
+| --- | --- | --- |
+| 容量 | 8~16KB 极简 | 32~128KB，内置完整密码算法、DDR5 训练、PCIe 基础初始化 |
+| 安全能力 | 仅基础验签 | 国密 SM2/SM3/SM4、多密钥链、防回滚、RAS 故障上报、JTAG 永久锁死 |
+| 内存支持 | DDR4 低速训练 | DDR5 多通道、NUMA 拓扑预检测、DQ/ODT 自适应训练、ECC 校验初始化 |
+| 启动介质 | SD/SPI Flash | SPI NOR、eMMC、NVMe、SPI-Boot、USB 烧录、网络 PXE 最小驱动 |
+| 硬件管理 | 单核管理 | 多核 Hart 同步、CLINT/PLIC 最小初始化、多 Socket 芯片复位同步 |
+| 故障机制 | 简单死循环 | 硬件 RAS 错误捕获、故障日志写入 OTP、降级启动、看门狗多级复位 |
+
+## 101.2 BOOTROM 完整启动流水线（8大阶段）
+
+从硬件上电到跳转 FSBL，BOOTROM 严格遵循以下时序执行：
+
+### 101.2.1 阶段 1：硬件冷复位，进入 M-mode 复位向量
+
+整机上电或冷复位后，所有 Hart（CPU 核）PC 强制跳转至 BOOTROM 硬件复位入口，全局中断硬件关闭（MIE=0），mstatus、mtvec、mscratch 全部硬件清零。
+
+•多核 HPC 关键：除 Hart0（主引导核）继续执行 ROM 主逻辑外，其余所有计算核与 IO 核统一进入 WFI（Wait For Interrupt） 休眠状态，避免多核并发破坏初始化流程。
+
+### 101.2.2 阶段 2：基础芯片平台最小初始化
+
+拉起最小运行环境，确保系统稳定：
+
+1.PLL 时钟分级上电：先使能内部低速 RC 时钟；依次配置 Uncore PLL、SRAM 时钟、UART/SPI 控制器时钟；DDR/PCIe PLL 仅做上电使能，完整训练延后。
+
+2.电源域分级控制：按顺序打开 ROM 域 → SRAM 域 → IO 域 → 内存控制器域，防止瞬时过流触发硬件保护。
+
+3.片上 SRAM 初始化：清零 BSS 段、开辟 M-mode 专用栈、预留镜像加载缓冲区及安全校验哈希缓冲区。
+
+4.调试与控制台：初始化 16550 兼容 UART 输出早期日志；读取 OTP DEBUG\_DISABLE 熔丝位，若置 1 则硬件永久关闭 JTAG/TAP。
+
+5.硬件看门狗（WDT）：配置 M-mode 独立看门狗，任意阶段卡死直接触发整机冷复位。
+
+### 101.2.3 阶段 3：读取 Bootstrap 引脚，判定启动介质
+
+采样硬件 BOOT\_SEL 引脚电平，按固定优先级遍历启动介质，任意介质读取合法 FSBL 镜像即停止遍历：
+
+1.第一优先级：SPI NOR Flash（服务器主启动介质）
+
+2.第二优先级：eMMC 8 位总线
+
+3.第三优先级：NVMe 最小驱动（仅读取分区头，完整 PCIe 枚举交给 FSBL）
+
+4.第四优先级：USB OTG 烧录模式（工厂固件烧写、故障修复）
+
+5.第五优先级：网络 PXE 最小 SPI 网卡驱动（机房远程修复）
+
+6.兜底：故障降级启动，进入 ROM 内置串口命令行修复模式
+
+### 101.2.4 阶段 4：安全启动信任链根校验（HPC 核心）
+
+BOOTROM 是整个服务器安全链的 RoT 可信根，所有校验失败直接锁死、拒绝启动：
+
+•读取安全策略：从 eFuse 读取 Secure Boot 使能位、根公钥 SHA256 哈希、FSBL 最低允许版本号及 HUK。
+
+•完整性与防回滚校验：计算镜像公钥哈希并与 OTP 比对；使用合法公钥验证数字签名（如 ECDSA P-256 / 国密 SM2）；若镜像版本 < OTP 最低版本，直接锁死。
+
+•解密与故障处理：若镜像加密，使用 HUK 派生密钥执行 SM4/AES-GCM 解密后再做哈希校验。任何校验失败均触发 WDT 循环复位并输出安全告警。
+
+### 101.2.5 阶段 5：FSBL 镜像搬运至片上 SRAM
+
+HPC 大容量 FSBL（带 DDR 训练、PCIe 初始化、RAS 驱动）只能搬运到 2MB 以内 SRAM，绝对不能加载到外部 DDR：
+
+•存储控制器分块读取 FSBL 镜像，分段写入 SRAM 加载缓冲区，每段实时校验哈希防止总线篡改。
+
+•搬运完成后，清空存储 DMA 缓冲区，关闭存储控制器高速时钟以降低功耗。
+
+### 101.2.6 阶段 6：最小化硬件预检测（RAS 基础诊断）
+
+BOOTROM 仅做极简硬件健康检测，复杂 RAS 交给 FSBL/UEFI：
+
+•CLINT 本地定时器、PLIC 全局中断控制器基础寄存器读写校验。
+
+•DDR 内存控制器 PHY 上电状态检测，标记通道故障（写入 OTP 故障日志）。
+
+•多 Socket 互联链路基础电平检测，识别单机/多机 NUMA 拓扑。
+
+•电源过压/欠压采样，异常直接触发保护性复位。
+
+### 101.2.7 阶段 7：M-mode 运行环境收尾配置
+
+跳转 FSBL 前统一固化 M-mode 运行上下文：
+
+•配置 mtvec 指向 FSBL 自带 M-mode 异常处理入口。
+
+•设置 mideleg/medeleg 寄存器，将 S/U 模式异常委托给后续 OpenSBI。
+
+•清空临时哈希缓冲区、擦除 SRAM 中密钥缓存（防止侧信道攻击）。
+
+•关闭 BOOTROM 内部密码硬件引擎及未使用 IO 时钟，进入低功耗等待跳转状态。
+
+### 101.2.8 阶段 8：跳转 FSBL，移交 M-mode 控制权
+
+•校验 SRAM 内 FSBL 入口地址合法性（地址边界校验）。
+
+•执行 jr t0 跳转到 FSBL 入口，CPU PC 离开 BOOTROM 地址空间。
+
+•BOOTROM 代码永久不再执行，仅硬件 ROM 介质保留，后续系统全程不会再次访问 ROM。
+
+•所有休眠 Secondary Hart 保持 WFI，由 FSBL 后续统一唤醒管理。
+
+## 101.3 HPC BOOTROM 三大核心独有能力
+
+1.面向多 NUMA / 多 Socket 的多核 Hart 同步机制 硬件层面限制仅 Hart0 运行引导代码，其余核 WFI 等待。这避免了多核并发访问未初始化内存造成的总线死锁，统一全局复位状态，保证多 Socket 内存控制器同步上电。
+
+2.服务器级硬件 RAS 故障记录 作为最先运行固件，捕获上电硬件原生故障（如 DDR PHY 故障、电源轨异常、互联链路失效）。故障信息写入 OTP 非易失故障日志，供 UEFI/IPMI 读取用于机房运维，并支持内存通道损坏时的降级启动，满足 HPC 高可用需求。
+
+3.国密合规安全启动链路 OTP 存储 SM3 根公钥哈希，BOOTROM 内置硬件 SM2/SM3/SM4 加密引擎。FSBL 镜像全程国密签名 + 加密，无明文裸固件；熔丝锁死调试端口，物理防篡改；固件版本防回滚，杜绝旧漏洞固件降级入侵。
+
+## 101.4 架构边界与分层约束（关键红线）
+
+•特权级红线：BOOTROM 全程 M-mode，无法切换 S/U；所有 S-mode、内核硬件操作必须交由 OpenSBI 提供 SBI 接口，ROM 不实现任何 SBI 服务。
+
+•硬件能力边界：仅做最小初始化，复杂功能全部下沉 FSBL：不完整 DDR5 训练、不完整 PCIe 枚举、不加载 OpenSBI/UEFI；无文件系统驱动、无网络协议栈、无 RAS 完整容错逻辑。
+
+•内存使用限制：仅能操作片上 SRAM，DDR 未训练完全前禁止读写外部内存，这是 HPC 启动最容易踩坑的时序点。
+
+•信任链单向传递：BOOTROM → FSBL → OpenSBI+UEFI → Linux Kernel，严格单向验证，不可逆。下层固件无法校验上层，底层 ROM 是唯一可信锚点。
+
+## 101.5 典型故障场景与处理逻辑
+
+•SPI Flash 损坏/FSBL 丢失：自动切换下一启动介质，全部失败则进入串口修复命令行。
+
+•FSBL 签名篡改/公钥不匹配：WDT 循环复位，串口持续输出安全告警，拒绝启动。
+
+•DDR PHY 上电短路：写入 OTP 故障标记，尝试单通道降级启动，持续失败则整机保护复位。
+
+•OTP 熔丝损坏/密钥哈希丢失：硬件永久锁死，芯片无法正常启动，只能返厂重烧熔丝。
+
+•多核 Hart 同步异常：BOOTROM 看门狗超时复位，重新执行完整初始化流程。
+
+## 101.6 BOOTROM 在完整 RISC-V 服务器启动链的定位
+
+BOOTROM 是整条链路唯一不可替换、硬件固化、信任起点，决定服务器整机安全基线与上电稳定性。
+
+冷复位 ↓ 【BOOTROM (M-mode 硅可信根)】 时钟/电源/SRAM初始化 → 介质选择 → 安全验签 → 加载FSBL到SRAM → 跳转FSBL ↓ FSBL (SPL, M-mode)：DDR5完整训练、PCIe枚举、加载OpenSBI+UEFI到DDR ↓ OpenSBI (常驻M-mode)：标准化SBI硬件调用接口 ↓ UEFI (S-mode)：ACPI/RAS/IPMI/PXE、加载Linux内核 ↓ Linux Kernel (S/U-mode)：HPC计算调度、驱动、用户态应用
+
+BOOTROM 是 RISC-V HPC 芯片 BSP 与安全设计的核心底层模块，其设计的严谨性直接决定了服务器的安全底线与启动可靠性。
