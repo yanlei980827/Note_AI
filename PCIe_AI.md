@@ -372,6 +372,30 @@
 　　[29.11 参考资料](#2911-参考资料)  
 　　[29.12 互动话题](#2912-互动话题)  
 　　[29.13 下篇预告](#2913-下篇预告)  
+[30. 【举例】一步一步理解PCIe枚举（Enumeration）的过程](#30-举例一步一步理解pcie枚举enumeration的过程)  
+　　[30.1 为什么需要枚举？](#301-为什么需要枚举)  
+　　[30.2 枚举的原则](#302-枚举的原则)  
+　　[30.3 枚举的过程](#303-枚举的过程)  
+　　[30.4 一无所知](#304-一无所知)  
+　　[30.5 开始搜寻](#305-开始搜寻)  
+　　[30.6 继续深入](#306-继续深入)  
+　　[30.7 故技重施](#307-故技重施)  
+　　[30.8 换线操作](#308-换线操作)  
+　　[30.9 获知全貌](#309-获知全貌)  
+[31. PCIe Ordering 与死锁原理](#31-pcie-ordering-与死锁原理)  
+　　[31.1 核心本质](#311-核心本质)  
+　　[31.2 PCIe 易产生死锁的五大特性](#312-pcie-易产生死锁的五大特性)  
+　　[31.3 三类关键 TLP 事务报文](#313-三类关键-tlp-事务报文)  
+　　[31.4 三类典型 PCIe 死锁场景](#314-三类典型-pcie-死锁场景)  
+　　　　[31.4.1 Posted 报文被 Non-Posted 报文阻塞](#3141-posted-报文被-non-posted-报文阻塞)  
+　　　　[31.4.2 Completion 应答报文被 NP 报文阻塞](#3142-completion-应答报文被-np-报文阻塞)  
+　　　　[31.4.3 端口收发内部自环死锁](#3143-端口收发内部自环死锁)  
+　　[31.5 典型工程设计故障案例](#315-典型工程设计故障案例)  
+　　　　[31.5.1 案例 1：单 FIFO 队列混合承载所有类型 TLP](#3151-案例-1单-fifo-队列混合承载所有类型-tlp)  
+　　　　[31.5.2 案例 2：端点收发共用缓存资源](#3152-案例-2端点收发共用缓存资源)  
+　　　　[31.5.3 案例 3：命令接收与业务执行强绑定](#3153-案例-3命令接收与业务执行强绑定)  
+　　[31.6 PCIe 死锁规避十条设计准则](#316-pcie-死锁规避十条设计准则)  
+　　[31.7 整体核心逻辑](#317-整体核心逻辑)  
 
 <!-- toc-end -->
 
@@ -8666,3 +8690,178 @@ Typical UVM Testbench
 下一篇，我们进入整个系列最容易引发共鸣、也是最容易出爆款的一篇：
 
 **《链路训练与 LTSSM 调试——Link 为什么起不来》**
+
+---
+
+# 30. 【举例】一步一步理解PCIe枚举（Enumeration）的过程
+
+> 来源：https://mp.weixin.qq.com/s/SEa_YNLF-LJykEZ-F4r-xQ
+> 作者：闷仙
+> update 2026/12/26 09 : 48
+
+> 最近事儿有点多，更新慢了点，抱歉~😊
+
+我们从一个例子出发，一步一步看看 PCIe 的枚举是怎么做的。
+
+## 30.1 为什么需要枚举？
+
+首先我们快速理解一下为什么需要枚举。
+
+假如你买了一台电脑，上面有多个 PCIe 插槽。
+
+![center](PCIe_AI_assets/image-0190.png)那么，这些插槽用来做什么，连接什么设备，是你来决定的，你可能插 5090 显卡，可能插 8TB NVMe SSD，也可能插万兆网卡，它们都是 PCIe 接口，但是用途完全不同，而且，同一个插槽，有可能今天插的是显卡，明天插的是 SSD，所以，CPU 无法预测和预定每个插槽上连接的是什么设备，因此每次上电后，它需要动态扫描和发现每一个设备，这个过程就是枚举。
+
+## 30.2 枚举的原则
+
+- 判断一个设备是否存在，是通过读取它的 Vendor ID 来实现的，如果设备返回了合法的 Vendor ID，则表示该设备存在；否则，如果设备不存在，其上游的 bridge 会返回 UR（Unsupported Request）给 Root Complex，而 Root Complex 会返回 FFFFh 给软件，而 FFFFh 是一个非法的 Vendor ID，这样软件就知道该设备不存在；
+- 判断一个设备是 Endpoint 还是 Bridge，是通过 Header Type 寄存器里的值来判断的，如果是 0，表示 Endpoint；如果是 1，表示是 PCI-to-PCI Bridge；
+- PCIe 的拓扑结构类似一颗大树，枚举时要以深度优先为原则。
+
+## 30.3 枚举的过程
+
+扫雷的游戏大家应该都玩过，游戏的一开始，你只看到地图的一小部分，通过一定的规则和计算，你逐步把周围的地雷扫出来，地图也会随之慢慢打开，直到把所有的地雷标记完全。
+
+枚举的过程也是类似的，我们以一个例子来理解这个过程中的每一步是如何做的。
+
+## 30.4 一无所知
+
+作为运行在处理器上的配置软件，上电后，你对于下面的情况可以说是了如智障，除了一个 Host/PCI bridge 之外，你一无所知。
+
+![center](PCIe_AI_assets/image-0191.png)
+
+没关系，我们可以通过这个 Host/PCI bridge 来一点一点把整个 PCIe 世界探个究竟。
+
+## 30.5 开始搜寻
+
+搜寻设备时需要发送 Configure Read TLP，读取潜在设备的 Vendor ID，为了能够让这个 TLP 正确地被路由，你需要把 Host/PCI Bridge 里的 Secondary Bus Number 设置成 0，Subordinate Bus Number 设置成 255，等于告诉 Host/PCI Bridge,  “Bus 0 到 255 所有的设备都在你下面，待会儿我访问它们的时候你要正确地送达哦”：
+
+![center](PCIe_AI_assets/image-0192.png)接着，你尝试去读取设备 Bus 0, Device 0 和 Function 0 的 Vendor ID，Host/PCI Bridge 收到你发送的 TLP 后，把它路由给了 Root Complex 内的第一个 device，于是，你成功地获取了它的 Vendor ID，并且，通过 Header Type，你知道了它是一个 Bridge：![center](PCIe_AI_assets/image-0193.png)
+
+## 30.6 继续深入
+
+知道了这个新发现的设备是一个 Bridge，那么，它下面有可能还有别的设备，于是，故技重施，你把它的 Primary Bus Number 设置为 0，Secondary Bus Number 设置为 1，Subordinate Bus Number 设置为 255，等于告诉它，“从 Bus 1 到 255 的设备都归你管，待会我访问它们的时候你要正确转达哦”：
+
+![center](PCIe_AI_assets/image-0194.png)
+
+接着，你继续尝试访问 Bus 1，Device 0，Function 0，于是你又得到了一个 Bridge 设备：
+
+![center](PCIe_AI_assets/image-0195.png)
+
+## 30.7 故技重施
+
+采用同样的策略，顺藤摸瓜，直到你发现了一个 Endpoint，并且，它的 Header Type 寄存器里的 Multi-Function Device 域是 0，表示只有一个 Function：
+
+![center](PCIe_AI_assets/image-0196.png)
+
+发现了 Endpoint，表示这条线到头了，这条线上最大的 Bus Number 就是 3，于是你把上游的 Bridge 的 Subordinate Bus Number 改写为真实的 3：
+
+![center](PCIe_AI_assets/image-0197.png)
+
+## 30.8 换线操作
+
+Bus 2 上的第一个 device 下所有的设备已经扫描完毕，然后你再退到 Bus 2，尝试读取第二个 device，采用同样的策略，直到读到最终的 Endpoint：
+
+![center](PCIe_AI_assets/image-0198.png)
+
+## 30.9 获知全貌
+
+重复这样的操作，直到把所有可能的设备都扫描出来，这样你就获得了完整的 PCIe 拓扑图：
+
+![center](PCIe_AI_assets/image-0199.png)
+
+好的，以上就是我们通过一个简单的例子来理解 PCIe 枚举过程的全部内容，博主的其他内容也还不错的，欢迎阅读、推荐、分享和关注🤗：
+
+[【动手】由浅入深，理解PCIe Receiver Detection](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247484183&idx=1&sn=11465af59f658aba04a6e68d43ac008c&scene=21#wechat_redirect)
+
+[深入理解 PCIe Polarity Inversion (极性反转)](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483871&idx=1&sn=a11c5a58a9e740144d0243af07568ba2&scene=21#wechat_redirect)
+
+[PCIe流控系列：认识Credit的载具（InitFC和UpdateFC）](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483845&idx=1&sn=9d3094e452e55cc230eb5b60dd6f5318&scene=21#wechat_redirect)
+
+[（尽量）形象生动地讲解PCIe Flow Control（有福利）](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483833&idx=1&sn=71c8c2abad830c8efbb8ecca0c12f46e&scene=21#wechat_redirect)
+
+[【读手册】由浅入深，理解DDR Prefetch](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247484157&idx=1&sn=c8823dbb6bfd05be73dd1d80f772b283&scene=21#wechat_redirect)
+
+[由浅入深，理解DDR ZQ Calibration](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483950&idx=1&sn=e5aa17c6733fa838e834f2e17fc48f95&scene=21#wechat_redirect)
+
+[由浅入深，理解DDR Write Leveling](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483892&idx=1&sn=f5b24b3f87123667b9ef6d4cbff5f6a9&scene=21#wechat_redirect)
+
+[【干货】 PCIe Hot Reset流程及自动触发脚本分享](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483800&idx=1&sn=0129ee10340a8afc0a4ecb1801e6af11&scene=21#wechat_redirect)
+
+最后，一个脑筋慢转弯，欢迎评论区猜谜，答案下期揭晓😉：
+
+> 问：米的妈妈，爸爸和外婆分别是谁？😶‍🌫️
+
+---
+
+# 31. PCIe Ordering 与死锁原理
+
+> 来源：https://mp.weixin.qq.com/s/Mj5JFNkMye1pLQBRs1OObg
+> 作者：芯格
+> update 2026/12/26 10 : 43
+
+![](PCIe_AI_assets/image-0200.png)
+
+## 31.1 核心本质
+
+PCIe 排序不止保障报文顺序，核心作用是打破资源等待环路，规避死锁。死锁定义：多方循环互相等待资源，无任何一方可继续流转，区别于普通卡顿、延迟偏高。
+
+## 31.2 PCIe 易产生死锁的五大特性
+
+- 拆分事务机制：读请求发出后，必须等待应答报文返回才算完成
+- 链路资源存在上限：缓存、流控授信、标签、重放缓存资源均有限
+- TLP 报文类型语义区分明显，流转约束各不相同
+- 设备拓扑架构复杂，包含交换芯片、重定时器件、根端口、端点、NTB 等
+- 排序规则刚性约束，部分报文强制保序，部分报文允许合法插队
+
+## 31.3 三类关键 TLP 事务报文
+
+1. Posted Request（P 类）包含内存写、普通消息、MSI/MSI-X 中断，报文发出后无需返回应答包。
+2. Non-Posted Request（NP 类）包含内存读、配置读写、IO 读写、原子操作，发出请求后必须等待对应应答。
+3. Completion（Cpl 应答类）专门对应 NP 请求的返回报文，用于终结读取类事务。
+
+核心强制排序规则：Posted 报文可越过 NP 报文，Completion 报文可越过 NP 报文；同一次拆分读取的多条应答报文，禁止乱序传输，保障数据重组无误。
+
+## 31.4 三类典型 PCIe 死锁场景
+
+### 31.4.1 Posted 报文被 Non-Posted 报文阻塞
+
+队头阻塞场景下，NP 报文因授信、拥塞无法转发，后方 P 类写请求、中断报文同步卡住。主机无法获取设备运行状态，资源无法释放，形成闭环死锁。优化方案：报文分类独立队列，调度器支持 P 类报文绕过阻塞 NP 报文。
+
+### 31.4.2 Completion 应答报文被 NP 报文阻塞
+
+读取应答报文通行受阻，设备端标签、挂起事务无法释放，链路资源持续耗尽，整体链路堵塞。优化方案：提升应答报文转发优先级，允许合法越过 NP 报文传输。
+
+### 31.4.3 端口收发内部自环死锁
+
+接收报文依赖发送报文释放缓存空间，发送端又受流控、排序、链路拥塞限制无法发包，收发双向互相等待卡死。规范约束：接收流程不得依赖同通路 NP 报文发送进度，端点设备严禁拦截、拒收应答报文。
+
+## 31.5 典型工程设计故障案例
+
+### 31.5.1 案例 1：单 FIFO 队列混合承载所有类型 TLP
+
+设计缺陷：所有报文共用一条先进先出队列，前端 NP 报文阻塞，直接阻断后方全部 P、Cpl 报文。故障现象：NVMe DMA 偶发卡死、GPU 读取应答超时、中断异常、链路上报应答超时错误，高负载多设备场景易复现。整改方案：拆分 P/NP/Cpl 三类独立队列，依据排序规则智能调度转发。
+
+### 31.5.2 案例 2：端点收发共用缓存资源
+
+设计缺陷：应答接收缓存与 DMA 写发送缓存共用存储区域，写事务占满缓存后，无法正常接收读取应答。读写事务相互牵制，触发结构性死锁。整改方案：为应答报文配置专属预留缓存，物理隔离收发传输路径。
+
+### 31.5.3 案例 3：命令接收与业务执行强绑定
+
+设计缺陷：端点收到写命令后，必须完成指令执行才释放缓存、回传流控授信。指令处理耗时过长，引发上游链路背压阻塞。故障现象：设备门铃写入无响应、内存读写刷新卡死、链路授信无法回收。整改方案：接收指令存入临时缓存后立即释放授信资源，后台异步执行业务命令；配套软件层流量管控机制。
+
+## 31.6 PCIe 死锁规避十条设计准则
+
+1. 严格区分 P/NP/Cpl 报文队列，禁止单队列混排所有报文
+2. 出口调度器具备旁路转发能力，支持 P、Cpl 报文越过阻塞 NP 报文
+3. 最高优先级保障应答报文通路，端点设备禁止阻塞应答接收
+4. 解耦收发流程，报文接收不依赖报文发送推进状态
+5. 流控授信更新独立传输通道，不被业务报文长时间阻塞
+6. 按照 TC/VC 虚拟通道，独立管控排序规则与硬件资源
+7. 顺序放松机制仅应用于安全业务场景，不破坏数据生产消费逻辑
+8. 拆分写请求接收、指令执行两条路径，实现异步处理
+9. 对未完成挂起读请求，增加看门狗超时、标签老化检测机制
+10. 验证兼顾数据正确性与系统活性，开展压力测试、形式化校验
+
+## 31.7 整体核心逻辑
+
+PCIe 排序规则是平衡取舍机制，在保证业务数据语义准确的前提下，放行阻塞卡死报文，兼顾数据可靠性与系统持续运行能力。

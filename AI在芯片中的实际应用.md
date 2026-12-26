@@ -438,6 +438,45 @@
 　　　　[26.17.1 MCP 的三种运行形态](#26171-mcp-的三种运行形态)  
 　　[26.18 其他工具在 MCP 里的位置](#2618-其他工具在-mcp-里的位置)  
 　　[26.19 版本与验证](#2619-版本与验证)  
+[27. 分享3 个今天就能用的芯片验证领域的AI工具](#27-分享3-个今天就能用的芯片验证领域的ai工具)  
+　　[27.1 SigmanticAI](#271-sigmanticai)  
+　　　　[27.1.1 核心功能与亮点](#2711-核心功能与亮点)  
+　　　　[27.1.2 详细步骤](#2712-详细步骤)  
+　　　　[27.1.3 官网原文](#2713-官网原文)  
+　　[27.2 AI4FPV](#272-ai4fpv)  
+　　　　[27.2.1 核心功能与亮点](#2721-核心功能与亮点)  
+　　　　[27.2.2 详细步骤](#2722-详细步骤)  
+　　　　[27.2.3 官网原文](#2723-官网原文)  
+　　[27.3 VeriPower](#273-veripower)  
+　　　　[27.3.1 核心功能与亮点](#2731-核心功能与亮点)  
+　　　　[27.3.2 详细步骤](#2732-详细步骤)  
+　　　　[27.3.3 官网原文](#2733-官网原文)  
+[28. Day5：OpenCode调用WMware虚拟机里的EDA工具](#28-day5opencode调用wmware虚拟机里的eda工具)  
+[29. Claude Code 完全指南 - 执行命令整理](#29-claude-code-完全指南-执行命令整理)  
+　　[29.1 Claude Code 完全指南 - 所有执行命令整理](#291-claude-code-完全指南-所有执行命令整理)  
+　　[29.2 前置准备与验证命令](#292-前置准备与验证命令)  
+　　[29.3 安装与版本检查命令](#293-安装与版本检查命令)  
+　　[29.4 模型配置命令](#294-模型配置命令)  
+　　　　[29.4.1 Windows 系统](#2941-windows-系统)  
+　　　　[29.4.2 macOS/Linux 系统](#2942-macoslinux-系统)  
+　　　　[29.4.3 智谱GLM自动化配置](#2943-智谱glm自动化配置)  
+　　[29.5 启动与运行模式命令](#295-启动与运行模式命令)  
+　　[29.6 Skills(技能包)相关命令](#296-skills技能包相关命令)  
+　　　　[29.6.1 安装官方Skills](#2961-安装官方skills)  
+　　　　[29.6.2 查看与使用Skills](#2962-查看与使用skills)  
+　　[29.7 Plugins(插件)相关命令](#297-plugins插件相关命令)  
+　　　　[29.7.1 插件市场管理](#2971-插件市场管理)  
+　　　　[29.7.2 安装插件](#2972-安装插件)  
+　　　　[29.7.3 管理插件](#2973-管理插件)  
+　　[29.8 MCP(模型上下文协议)相关命令](#298-mcp模型上下文协议相关命令)  
+　　　　[29.8.1 安装MCP服务器](#2981-安装mcp服务器)  
+　　　　[29.8.2 管理MCP服务器](#2982-管理mcp服务器)  
+　　[29.9 斜杠命令(Slash Commands)](#299-斜杠命令slash-commands)  
+　　　　[29.9.1 基础操作](#2991-基础操作)  
+　　　　[29.9.2 扩展功能](#2992-扩展功能)  
+　　[29.10 快捷键](#2910-快捷键)  
+　　[29.11 即时执行Bash命令(!前缀)](#2911-即时执行bash命令前缀)  
+　　[29.12 其他实用命令](#2912-其他实用命令)  
 
 <!-- toc-end -->
 
@@ -7044,3 +7083,664 @@ ssh 远端用于 EDA 机器和 agent 不在同一台的情况。用 `mcp_ssh` 
 仓库地址：https://github.com/BLANK2077/xverif
 
 \*免责声明：本文由作者原创。文章内容系作者个人观点，路科验证转载仅为了分享与讨论，不代表路科验证对该观点的赞同或支持，如果有任何异议，欢迎联系路科验证。
+
+---
+
+# 27. 分享3 个今天就能用的芯片验证领域的AI工具
+
+> 来源：https://mp.weixin.qq.com/s/WGBlJB76wpe2KzWAQSMqbw
+> 作者：芯链团
+> update 2026/12/26 09 : 39
+
+## 27.1 SigmanticAI
+
+一句话生成 UVM testbench / SVA / 覆盖率模型，编译与仿真全在云端。
+
+### 27.1.1 核心功能与亮点
+
+- 自然语言描述即可生成完整验证环境：UVM TB、scoreboard、coverage model、SVA 断言和 RTL 模块。
+- 自动修编译错误并重跑直到通过；本地无需安装 EDA、无需 GPU，编译/仿真/LLM 推理都在云端完成。
+- 内置 Verilator，可切换 VCS、Xcelium、Questa、XSIM 等多厂商工具链；交互模式支持 `/studio`、`/End2EndChip`（Spec2RTL 一站式）、`/tool`、`/upload`。
+
+### 27.1.2 详细步骤
+
+1. **安装**
+
+   （Python 3.10+）：
+
+   ```
+   pip install sigmanticai
+   ```
+
+   若提示 `sigmanticai: command not found`，macOS/Linux 执行 `export PATH="$HOME/.local/bin:$PATH"`（写入 ~/.zshrc 或 ~/.bashrc），Windows 把 `%APPDATA%\Python\PythonXX\Scripts`加入 PATH；或直接用 `python3 -m sigmanticai`替代。
+2. **登录**
+
+   （浏览器打开授权；CI/SSH 无浏览器时用 `sigmanticai login --email --password`）：
+
+   ```
+   sigmanticai login
+   sigmanticai whoami
+   sigmanticai status        # 查看套餐与额度
+   ```
+3. **一句话生成**
+
+   ：
+
+   ```
+   sigmanticai generate "Build a UVM testbench for a 32-bit AXI4 FIFO"
+   ```
+
+   文件会流式写回本地目录；本地修改后，下一轮对话自动同步。
+4. **进入交互模式做复杂任务**
+
+   ：
+
+   ```
+   sigmanticai              # 进入 REPL，直接描述需求
+   /tool                    # 配置 EDA 工具（/tool preset synopsys、/tool doctor）
+   /upload                  # 推送指定文件或目录到云端
+   /End2EndChip             # 从规格一键生成 VIP + IP
+   /help                    # 查看全部命令
+   ```
+5. **查历史与排错**
+
+   ：`sigmanticai jobs`列出最近生成任务；交互中按 Ctrl+C 取消当前轮，连按两次退出。
+
+**注意**：必须联网 + 账号，项目文件会同步到云端 worker，**保密 IP 项目勿用**；闭源许可、Development Status 3 - Alpha（PyPI 最新版 0.1.38，截至 2026-12-22）。
+
+### 27.1.3 官网原文
+
+```
+https://pypi.org/project/sigmanticai/ https://www.sigmanticai.com/ https://www.sigmanticai.com/docs-coming-soon.html
+```
+
+## 27.2 AI4FPV
+
+开源 MCP + Skill，让编码智能体在本地正确跑 RTL 形式验证。
+
+### 27.2.1 核心功能与亮点
+
+- 把成熟开源形式验证工具链（SymbiYosys、Yosys/Slang、ABC、Z3、Bitwuzla、Boolector、Yices、Pono）包装成 MCP server，提供 15 个工具、6 个 skill 资源、4 个工作流提示，Claude Code / Copilot CLI / Cursor 均可接入。
+- 内置的 `rtl-fpv-workflow`skill 把资深验证工程师的判断规则固化下来：先 cover 后 BMC、归纳反例不等于 bug、区分有界结果与无界证明——正好补上通用 AI 做形式验证时「结论看起来对、其实是误读」的短板。
+- 每次运行返回结构化结果**和它实际执行的脚本**，可复现、可审计；MIT 开源，官方明确定位为透明辅助工具，不是自动 sign-off 平台。
+
+### 27.2.2 详细步骤
+
+1. **安装 OSS CAD Suite**
+
+   （底层工具链）：到官方 releases 下载对应平台压缩包并解压到固定目录；完整 SystemVerilog 支持需带 slang Yosys 插件（安装后由 `fv_env_check`检查）。已测版本为 2026-10-19 构建。
+2. **安装 AI4FPV**
+
+   （Python 3.10+，二选一）：
+
+   ```
+   pip install ai4fpv
+   # 或免安装，直接在 MCP 客户端配置：
+   {"mcpServers":{"fpv-mcp":{"command":"uvx","args":["ai4fpv"]}}}
+   ```
+3. **注册 MCP + 本地 skill 并自检**
+
+   ：
+
+   ```
+   python -m fpv_mcp.installer --target claude --verify
+   # GitHub Copilot CLI：--target copilot
+   # 仅作用于单个 RTL 项目：--target project --project-dir <项目目录>
+   # OSS CAD Suite 不在默认路径时追加：--oss-cad-dir <解压目录>
+   ```
+
+   `--verify`会按智能体实际方式启动 server、检查工具清单与工具链，缺东西直接报错退出；`--dry-run`可预览改动。安装后重启智能体或重连 MCP。
+4. **首次使用**
+
+   ，直接对智能体说：
+
+   ```
+   Formally verify examples/demo_fifo/sync_fifo.sv with the harness fv_sync_fifo.sv.
+   Check that the head is correct even while waiting for a read.
+   ```
+
+   智能体应加载 skill、调用 `fv_env_check`，然后依次跑 cover、BMC 和逐属性证明。示例 FIFO 是 first-word fall-through，只在 pop 拍检查会漏掉 stall 期间的数据破坏。
+5. **不依赖智能体自检验收**
+
+   （约 1 分钟，只需 OSS CAD Suite）：
+
+   ```
+   python -m unittest discover -s tests
+   ```
+6. **常用工具与平台**
+
+   ：`fv_env_check`查工具链状态，`fv_analyze_design`精化 RTL 与属性清单，`fv_run_sby`跑隔离 SBY 任务。Windows 10/11 为开发验证平台；MCP server 亦支持 Linux（POSIX killpg、SSH 远程卸载）。
+
+**注意**：需自行下载 OSS CAD Suite；MIT 开源；官方明确声明**不是自动 sign-off 平台**，生产签核仍需商业工具。
+
+### 27.2.3 官网原文
+
+```
+https://github.com/percyff-go/ai4fpv https://github.com/YosysHQ/oss-cad-suite-build
+```
+
+## 27.3 VeriPower
+
+开源插件，把芯片前端八阶段设计与验证编排成可追溯的智能体流程。
+
+### 27.3.1 核心功能与亮点
+
+- 覆盖规格→RTL→UVM 仿真→lint/CDC→综合→时序→功耗八个阶段，以「螺旋式」多轮迭代推进；原始需求被转成需求台账，每一步判定都关联到需求标识，长流程中不跑偏。
+- 确定性内核掌握全部事实：哪些验证结论仍成立、哪些被某次修改推翻、下一步该跑什么、谁负责修复；LLM 只提交工作和判断，接受与否由内核依据磁盘事件日志裁定，可跨会话续做。
+- 支持 Claude Code / OpenCode / DeepSeek Harness / Codex 多种 harness；官方对照实验（同 LLM、同规格、同 EDA，作者自测）：gateGPT 3/4 覆盖率指标低于 90%→通过、FSA 2 个未解决 CDC→清零、Coral-NPU 6/19→19/19。
+
+### 27.3.2 详细步骤
+
+1. **安装插件**
+
+   （以 Claude Code 为例；OpenCode 2 用 `opencode plugin add git+https://github.com/chipweaver/veripower.git`）：
+
+   ```
+   claude plugin marketplace add chipweaver/veripower
+   claude plugin install veripower@chipweaver
+   # 或用本地副本：claude --plugin-dir /path/to/veripower
+   ```
+2. **安装 Python 依赖**
+
+   （Python 3.10+，含 jsonschema>=4.18、referencing、PyYAML）：
+
+   ```
+   cd /path/to/your/workspace && python3 -m pip install -r requirements.txt
+   ```
+3. **确认加载并检查环境**
+
+   ：开启新会话，让智能体列出可用的 VeriPower skills（应看到 12 个）；再用 `env-precheck`skill 在独立会话中检查工具可用性、license 与单元库是否就绪，先解决报告中的问题再跑流程。
+4. **准备需求**
+
+   ：在工程工作目录下放入原始需求与参考材料，或先跑 `brainstorm`skill 整理：
+
+   ```
+   {workspace}/intent/brainstorm.md
+   ```
+5. **启动流程**
+
+   ：
+
+   ```
+   Run the design-flow skill for {workspace_dir}, using the original requirements I provided.
+   Complete functional verification and synthesis for this task.
+   ```
+
+   成果发布在 `Design/`与 `Verification/`下，包括规格与需求台账、RTL、UVM TB、约束、网表及各阶段报告；可跨会话继续并设置新目标。
+6. **复核交付**
+
+   ：让 agent「对照原始需求汇总 {module\_dir} 的成果，列出每项需求的判定与技术证据」，重点查看 `Verification/simulation/case-results-summary.md`、`Design/lint-cdc/cdc-report.txt`、`Design/timing-analysis/timing-report.txt`、`Verification/power-analysis/analysis.md`。
+
+**注意**：完整流程依赖 Synopsys 商业工具 SpyGlass、VCS+UVM、Verdi、Design Compiler、PrimeTime 及对应 license 和单元库；MIT 开源。无商业 EDA 环境时建议先用 AI4FPV。
+
+### 27.3.3 官网原文
+
+```
+https://github.com/chipweaver/veripower/ https://github.com/chipweaver/veripower/blob/HEAD/README.md https://github.com/chipweaver/veripower/blob/HEAD/docs/USER-MANUAL.zh.md https://arxiv.org/abs/2612.01084
+```
+
+---
+
+# 28. Day5：OpenCode调用WMware虚拟机里的EDA工具
+
+> 来源：https://mp.weixin.qq.com/s/IPO1NWE9GvA-r0-0RovL3g
+> 作者：AI驱动IC
+> update 2026/12/26 10 : 41
+
+前面几篇文章介绍了Window11 WSL Ubuntu22.04下Digital-chip-design-agents和opencode的环境搭建以及采用Agent完成UART的架构和RTL设计。
+
+[Day1:Windows11安装WSL2和Docker](https://mp.weixin.qq.com/s?__biz=MzcwNjI4Njg2MQ==&mid=2247483655&idx=1&sn=7d6930eaaf76ea8b8053328c5555dd3c&scene=21#wechat_redirect)
+
+[Day2: Digital-chip-design-agents 介绍以及开发环境搭建](https://mp.weixin.qq.com/s?__biz=MzcwNjI4Njg2MQ==&mid=2247483689&idx=1&sn=212799c1c929b3e13b955e667bfea880&scene=21#wechat_redirect)
+
+[Day3：IC Agent设计第一个项目UART\_架构篇](https://mp.weixin.qq.com/s?__biz=MzcwNjI4Njg2MQ==&mid=2247483692&idx=1&sn=9bdc28a42822c2cfc5527b461d5b9898&scene=21#wechat_redirect)
+
+[Day4：IC Agent设计第一个项目UART之RTL篇](https://mp.weixin.qq.com/s?__biz=MzcwNjI4Njg2MQ==&mid=2247483747&idx=1&sn=f17f1285528a5d304d2f8511594d6129&scene=21#wechat_redirect)
+
+---
+
+这篇文章介绍OpenCode调用WMware虚拟机里的EDA工具，如vcs、verdi、spyglass、dc等。
+
+方案蓝图
+
+1. OpenCode+digital-chip-design-agents 跑在WSL Ubuntu22.04
+
+2. EDA工具保留在WMvare虚拟机（CentOS7宿主机）
+
+3. WSL 直接调用 CentOS EDA，全程无缝、不破坏环境
+
+整体架构
+
+```
+【Windows 11】
+   ↓ 运行【WSL Ubuntu 22.04】   → OpenCode（完美运行，无GLIBC报错）   → digital-chip-design-agents（完整芯片AI流程）   → 写 RTL / 生成脚本 / AI 辅助设计【CentOS 7 物理机】   → 所有 EDA 工具（VCS/Vivado/DC/Modelsim）   → 不改动任何系统、不升级GLIBC、100%稳定
+```
+
+实施步骤
+
+1. WSL ↔ CentOS7 网络互通
+
+在 CentOS7 查看 IP
+
+```
+ip a
+```
+
+例如你的 CentOS IP 是：
+
+```
+192.168.1.100
+```
+
+在 WSL 里测试连通
+
+```
+ping 192.168.1.100
+```
+
+2. WSL 直接远程调用 CentOS EDA
+
+在 WSL 终端里直接执行：
+
+```
+ssh 你的CentOS用户名@192.168.1.100 "cd /你的工程目录 && vcs -full64 *.v"
+```
+
+例子：
+
+```
+ssh autumn@192.168.1.100 "cd /home/autumn/uart_demo && make sim"
+```
+
+效果：
+
+命令在WSL输入 → EDA 在CentOS运行 → 结果返回WSL  
+
+OpenCode可以全自动生成这种命令，帮你一键跑仿真！
+
+3. OpenCode里直接调用EDA工具
+
+现在你可以直接在 WSL 的 OpenCode 里，使用下面的指令，它会自动生成调用 CentOS EDA 的命令：
+
+```
+我现在在WSL Ubuntu22.04运行你，
+我的EDA工具在CentOS7，IP是192.168.1.6，用户名autumn请调用VCS工具完成当前目录下的uart代码编译，跑通冒烟测试
+```
+
+![](AI在芯片中的实际应用_assets/image-0055.png)
+
+先检查远程服务器的VCS工具是否可用
+
+![](AI在芯片中的实际应用_assets/image-0056.png)
+
+检查UART项目的文件
+
+![](AI在芯片中的实际应用_assets/image-0057.png)
+
+创建VCS编译和仿真脚本
+
+![](AI在芯片中的实际应用_assets/image-0058.png)
+
+同步代码到远程服务器，发现网络连接出现问题，检查发现是虚拟机没打开
+
+![](AI在芯片中的实际应用_assets/image-0059.png)
+
+远程虚拟机开机后，Agent继续干活~
+
+![](AI在芯片中的实际应用_assets/image-0060.png)
+
+远程虚拟机使用VCS完成代码编译，和冒烟测试
+
+![](AI在芯片中的实际应用_assets/image-0061.png)
+
+使用远程服务器的verdi查看波形
+
+![](AI在芯片中的实际应用_assets/image-0062.png)
+
+修改FDSB波形相关代码，以支持verdi
+
+![](AI在芯片中的实际应用_assets/image-0063.png)
+
+使用verdi查看波形有多种方式
+
+![](AI在芯片中的实际应用_assets/image-0064.png)
+
+选择方案1：在远程服务器直接打开波形
+
+![](AI在芯片中的实际应用_assets/image-0065.png)
+
+到此OpenCode里直接调用EDA工具成功，后续继续完成整个IC流程开发。
+
+---
+
+# 29. Claude Code 完全指南 - 执行命令整理
+
+> 来源：https://mp.weixin.qq.com/s/TcQpjLHvqo8Qdzmmp2caNg
+> 作者：Hcoco
+> update 2026/12/26 10 : 53
+
+## 29.1 Claude Code 完全指南 - 所有执行命令整理
+
+## 29.2 前置准备与验证命令
+
+```
+# 检查 Node.js 版本
+node -v
+# 检查 Git 版本
+git --version
+```
+
+## 29.3 安装与版本检查命令
+
+```
+# 全局安装 Claude Code(推荐)
+npm install -g @anthropic-ai/claude-code
+# 验证 Claude Code 安装
+claude --version
+```
+
+## 29.4 模型配置命令
+
+### 29.4.1 Windows 系统
+
+```
+setx ANTHROPIC_BASE_URL
+"模型API地址"
+setx ANTHROPIC_AUTH_TOKEN
+"你的API密钥"
+setx ANTHROPIC_MODEL
+"模型名称"
+```
+
+### 29.4.2 macOS/Linux 系统
+
+```
+# 临时配置
+export
+ ANTHROPIC_BASE_URL=模型API地址
+export
+ ANTHROPIC_AUTH_TOKEN=你的API密钥
+export
+ ANTHROPIC_MODEL=模型名称
+# 永久配置(添加到 ~/.bashrc 或 ~/.zshrc)
+echo
+
+'export ANTHROPIC_BASE_URL=模型API地址'
+ >> ~/.bashrc
+echo
+
+'export ANTHROPIC_AUTH_TOKEN=你的API密钥'
+ >> ~/.bashrc
+echo
+
+'export ANTHROPIC_MODEL=模型名称'
+ >> ~/.bashrc
+source
+ ~/.bashrc
+```
+
+### 29.4.3 智谱GLM自动化配置
+
+```
+npx @z_ai/coding-helper
+```
+
+## 29.5 启动与运行模式命令
+
+```
+# 基本启动
+claude
+# 危险模式(跳过权限确认)
+claude --dangerously-skip-permissions
+# Headless 模式(非交互式)
+git diff | claude -p
+"解释这些更改"
+# 恢复上一次对话
+claude --
+continue
+# 显示历史会话列表供选择
+claude --resume
+# 跨设备传送会话
+claude --teleport session_id
+```
+
+## 29.6 Skills(技能包)相关命令
+
+### 29.6.1 安装官方Skills
+
+```
+# 前端设计技能
+npx skills-installer install @anthropics/claude-code/frontend-design --client claude-code
+# 文档协同技能
+npx skills-installer install @anthropics/claude-code/doc-coauthoring --client claude-code
+# Canvas 设计技能
+npx skills-installer install @anthropics/claude-code/canvas-design --client claude-code
+# PDF 处理技能
+npx skills-installer install @anthropics/claude-code/pdf --client claude-code
+# 算法艺术生成
+npx skills-installer install @anthropics/claude-code/algorithmic-art --client claude-code
+# commit skill(用于生成规范的commit消息)
+npx skills-installer install @anthropics/claude-code/commit --client claude-code
+```
+
+### 29.6.2 查看与使用Skills
+
+```
+# 查看可用 Skills
+claude /skills
+# 安装本地 Skill
+cp -r my-skill ~/.claude/skills/
+# 或使用安装命令
+npx skills-installer install ./my-skill --client claude-code
+```
+
+## 29.7 Plugins(插件)相关命令
+
+### 29.7.1 插件市场管理
+
+```
+# 添加官方Anthropic插件市场
+claude /plugin marketplace add anthropics/skills
+# 添加本地插件市场
+claude /plugin marketplace add ~/my-marketplace
+# 浏览可用插件
+claude /plugin
+# 选择 "Browse Plugins" 查看完整列表
+```
+
+### 29.7.2 安装插件
+
+```
+# 从市场安装
+claude plugin install <plugin-name>
+# 从本地安装
+claude plugin install ./my-plugin
+claude plugin install /path/to/my-plugin
+# 从GitHub安装
+claude plugin install github:user/repo
+# 常用官方插件安装
+claude /plugin marketplace add anthropics/skills
+claude /plugin install document-skills
+claude /plugin install frontend-design
+claude /plugin install git-workflow
+```
+
+### 29.7.3 管理插件
+
+```
+# 查看已安装 Plugins
+claude /plugin
+# 卸载 Plugin
+claude plugin uninstall <plugin-name>
+```
+
+## 29.8 MCP(模型上下文协议)相关命令
+
+### 29.8.1 安装MCP服务器
+
+```
+# 命令行安装
+claude mcp add chrome-devtools npx chrome-devtools-mcp@latest
+claude mcp add github npx -y @modelcontextprotocol/server-github
+claude mcp add postgres npx -y @modelcontextprotocol/server-postgres
+```
+
+### 29.8.2 管理MCP服务器
+
+```
+# 查看MCP服务器列表
+claude mcp list
+# 测试MCP服务器连接
+claude mcp
+test
+ chrome-devtools
+# 移除MCP服务器
+claude mcp remove chrome-devtools
+```
+
+## 29.9 斜杠命令(Slash Commands)
+
+### 29.9.1 基础操作
+
+```
+/clear
+# 清空对话历史
+/compact
+# 清空对话但保留摘要
+/context
+# 可视化上下文使用
+/model
+# 切换模型
+/cost
+# 显示费用统计
+/
+export
+
+# 导出对话
+/add-dir
+# 添加工作目录
+/status
+# 查看系统状态
+/doctor
+# 诊断环境
+/init
+# 自动生成 CLAUDE.md
+/init
+"项目描述"
+
+# 手动指定项目描述
+```
+
+### 29.9.2 扩展功能
+
+```
+/mcp
+# 管理 MCP 服务器
+/skills
+# 列出可用技能
+/hooks
+# 管理钩子
+/agents
+# 管理子代理
+/vim
+# 切换 Vim 模式
+/theme
+# 更换主题
+/stats
+# 查看使用习惯
+/usage
+# 查看当前的费率限制和使用进度
+/statusline
+# 自定义状态栏
+/plan
+# 进入Plan模式
+/rename 会话名
+# 给当前会话命名
+/resume 会话名
+# 按名称恢复会话
+```
+
+## 29.10 快捷键
+
+```
+Ctrl+R
+# 反向搜索历史提示词
+Ctrl+S
+# 提示词暂存
+Ctrl+C
+# 中止操作
+Shift+Tab × 2
+# 进入Plan模式
+ESC ESC
+# 回退操作
+Alt+V
+# 粘贴图片(Windows)
+Ctrl+V
+# 粘贴图片(macOS)
+Tab
+# 接受智能提示并编辑
+Enter
+# 直接运行智能提示
+```
+
+## 29.11 即时执行Bash命令(!前缀)
+
+```
+# 查看Git状态
+!git status
+# 运行测试
+!npm
+test
+# 查看进程
+!ps aux | grep node
+# 组合使用
+!git diff &&
+echo
+
+"=== Changes Summary ==="
+# 查看Git日志
+!git
+log
+ --since=
+"yesterday"
+ --oneline
+# 查看当前分支
+!git branch --show-current
+```
+
+## 29.12 其他实用命令
+
+```
+# 开发环境
+npm install
+npm run dev:frontend
+npm run dev:backend
+npm run dev
+# 构建与部署
+npm run build:frontend
+npm run build:backend
+npm run build
+docker-compose build
+docker-compose up
+# 测试
+npm
+test
+npm run
+test
+:frontend
+npm run
+test
+:backend
+npm run
+test
+:e2e
+npm run
+test
+:coverage
+# 代码质量
+npm run format
+npm run lint
+npm run
+type
+-check
+```

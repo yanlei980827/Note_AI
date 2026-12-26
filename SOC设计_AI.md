@@ -80,6 +80,12 @@
 　　　　[6.4.2 场景分析](#642-场景分析)  
 　　　　[6.4.3 工程实践建议](#643-工程实践建议)  
 　　[6.5 总结](#65-总结)  
+[7. 【芯片设计】Cache入门学习记录与rtl仿真分析笔记（全文）](#7-芯片设计cache入门学习记录与rtl仿真分析笔记全文)  
+[8. \[SRAM Compiler中的MUX参数\]](#8-sram-compiler中的mux参数)  
+　　[8.1 MUX 参数的含义](#81-mux-参数的含义)  
+　　[8.2 MUX 参数对 SRAM 面积的影响](#82-mux-参数对-sram-面积的影响)  
+　　[8.3 设计建议](#83-设计建议)  
+[9. Credit传输与Valid握手传输区别](#9-credit传输与valid握手传输区别)  
 
 <!-- toc-end -->
 
@@ -1203,3 +1209,706 @@ depth ≥ 16 → FIFO 至少 16 个槽位
 [Apple M6 拆解：2nm 首秀、AI 算力翻倍， 工程师能从这颗 SoC 学到什么](https://mp.weixin.qq.com/s?__biz=Mzg4NjA0MTU1Ng==&mid=2247487873&idx=1&sn=8b6af9da91149a79b39e4f2f2aa42de4&scene=21#wechat_redirect)
 
 [AI 生成 RTL 代码的Assertion实战指南：如何选取和归类](https://mp.weixin.qq.com/s?__biz=Mzg4NjA0MTU1Ng==&mid=2247487648&idx=1&sn=954b5f91399411d420e245122a2f233e&scene=21#wechat_redirect)
+
+---
+
+# 7. 【芯片设计】Cache入门学习记录与rtl仿真分析笔记（全文）
+
+> 来源：https://mp.weixin.qq.com/s/uva2dHLxlJPcag4CAVbb2A
+> 作者：尼德兰的喵
+> update 2026/12/26 09 : 51
+
+前言
+
+**前言先声明下对于cache我完全是个外行，这几篇文章纯粹是最近这段时间（以及去年某段时间）想要学习下经典的cache结构而进行的笔记记录，文中难免有疏漏和错误，欢迎大家批评指正，感谢。本文是前面三篇的汇总版，在前三篇的基础上又补充了些内容，后续如果有新的感悟也补充在本汇总版中，就不去修改上中下三篇了。**
+
+---
+
+**不知道第几次想入门一下cache了，之前几次都是把基本原理走了一下，然后就放下去忙别的了。终于在上周再再再一次像回忆一下cache咋回事的时候发现又记不清了，于是决定好好的归纳总结，画画图，再找个简单的rtl串一下代码，仿仿波形。**
+
+我自己的学习习惯是，每次学个啥都非常渴望有一个最见到的demo来带着入下门，尤其在工作中暂时用不到或者没有太多可参考的浅显易懂的代码时。如果没有，那么学完之后我就会想着去补一篇东西来帮助和我有一样困境的同学，比如之前学习的700行tinyrisc demo：
+
+[【芯片设计】700行代码的risc处理器你确实不能要求太多了](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485185&idx=1&sn=6b9b44c455d27b24b5c12aba5798a381&scene=21#wechat_redirect)
+
+入门芯片验证的一个systemverilog环境demo：
+
+[【芯片验证】年轻人的第一个systemVerilog验证环境](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485145&idx=1&sn=05a3d7ff2fa980536ec4ea1007ae859c&scene=21#wechat_redirect)
+
+[【芯片验证】年轻人的第一个systemVerilog验证环境全工程与解析——VCS版](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247487134&idx=1&sn=402f2f24e2f1897f59abe099f215807e&scene=21#wechat_redirect)
+
+入门systemC的安转和运行demo：
+
+[【systemC的学习日常】安装systemC库并运行第一个demo](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247491898&idx=1&sn=f5fdd39f566e504eadd9b4bf3c7a85c4&scene=21#wechat_redirect)
+
+所以显然本系列文章的内容也将会是这样，不求多求全，就是先把原理分析清楚，然后结合rtl和波形仿真一字一句的分析一个最简单的cache，直到掰开揉碎再也不会忘记cache这些基本的框架为止。本笔记也参考了很多cache的介绍文章，下面简单地列两篇含金量比较高的（链接请见阅读原文）。
+
+笔记中使用的rtl来自下面的库（见阅读原文），但是我觉得这个rtl中是有些误导和bug的（不知道是不是理解错了），在后续行文中慢慢聊，谈下个人理解。
+
+这里呢我们基于4way\_4word.v的rtl进行分析：
+
+![图片](SOC设计_AI_assets/image-0029.jpg)
+
+代码量一共是434行，非常的感动：
+
+![图片](SOC设计_AI_assets/image-0030.jpg)
+
+关键是在这400多行里，它基本实现了一个麻雀虽小五脏俱全的读写cache，并且基于状态机实现，对于一个入门的人来说能通过一个状态机来学东西可以说非常幸福了。此外这个cache不是流水线的而是多拍处理一次读写请求，这对初学者来说又是福音，避免了看rtl时上下级的干扰。这么一看和tinyrisc有异曲同工之处啊，既然tinyrisc能上教材那4way\_4word也能上！
+
+![图片](SOC设计_AI_assets/image-0031.jpg)
+
+本篇因为重点在原理和流程，因此图比较多；中篇重点分析rtl，代码阅读比较多；下篇主要借助仿真波形确认我们的思路以及理解，多放一些波形和测试场景。
+
+组相连cache原理分析
+
+直接就组相连cache，什么全连接什么直接映射，都是组相连的特殊情况，不整什么道理意义，上来就画图。假设我们现在有一个DDR，地址是40bit即容量是1TB，那显然读写延迟会很大的所以我们需要一个cache。假设我们处理器一次读写数据的能力是16Byte，那么就可以对任意一个地址做如下的划分：
+
+![图片](SOC设计_AI_assets/image-0032.png)
+
+这里offset分到了4bit，表示某个具体的Byte在16Byte中所处的位置。那么显然tag+index（后面rtl中使用的是entry，这两个词在本文中完全等价）就精准的索引了任何的一个16Byte。那么此时，地址的高位tag就会天然的把DDR划分为若干区域了（tag2的地址应该是256~383B，画错了但是原图忘记放哪，就不重新画了）：
+
+![图片](SOC设计_AI_assets/image-0033.jpg)
+
+所以在有些书中也把tag叫做区编号/码的，这里也没必要翻译，叫tag就可以了，总之思路上就是通过地址高位对mem进行一个分区（有时也不一定是用地址高位这里就看简单情况）。那么每个分区的里必然是有若干个16Byte为粒度的数据，这个数据在tag内的索引就是index，在本实例中index为3bit则对应了8个16Byte：
+
+![图片](SOC设计_AI_assets/image-0034.jpg)
+
+再结合offset的含义（某Byte在16Byte中的位置），就得到了这样的对应关系图：
+
+![图片](SOC设计_AI_assets/image-0035.jpg)
+
+那么在cache这个领域里就不必以Byte为粒度来聊了，我们不说Byte我们说line，因此到这一步就就得到DDR mem\_line的图形表示，用data+addr来描述一个16Byte的mem\_line：
+
+![图片](SOC设计_AI_assets/image-0036.jpg)
+
+这样就更加清晰了，tag表示某个mem\_line在DDR中的大概位置（区域编号），index表示这个mem\_line在这个区域内的索引（具体门牌号），跟我们平时寄快递写地址没啥区别。那对这个DDR适配的4way-cache是啥样的呢？就得是下面这样的：
+
+![图片](SOC设计_AI_assets/image-0037.jpg)
+
+组（set）和路（way）是cache中非常重要的两个概念，cache首先被划分成了若干区域，每个区域就是一个set。每个set里又划分了若干路用于灵活的存放数据，{way, set}就对应了一个cache\_line的坐标。像上面这个结构的cache，就可以称之为4路组相连（4way-8set）cache。
+
+set的数量和index能够索引数值通常是一样的，所以可以这样简单理解：一个mem\_line的index就决定了这个mem\_line会去哪个set，但是存到那个way中就不一定了，这取决于哪个way是空余的或者哪个way中的数据是最旧的。所以很多地方是这样描述set和way的：一个set就像一个抽屉，一个way像抽屉里的收纳盒。mem\_line通过index可以很明确的知道应该放到哪个抽屉中，但是打开抽屉后具体放到哪个收纳盒中得看抽屉里收纳盒哪个是空着的。
+
+![图片](SOC设计_AI_assets/image-0038.jpg)
+
+或者你也可以把cache想象成一个停车场，每个set是一排停车位，每排停车位中有5路，那么我们就有了一个5路组相连的cache停车场。每辆车根据车牌号尾号决定去哪一排停车（跟限号似的，0、5去set0，1、6去set1...4、9去set4），但是到了这一排具体停在哪个位置那就要看哪里是有空位了：
+
+![图片](SOC设计_AI_assets/image-0039.jpg)
+
+那形象化的概念我们理解了，就把上面图中的DDR和cache连上：
+
+![图片](SOC设计_AI_assets/image-0040.jpg)
+
+这样就看的很清楚了，每个index所索引的mem\_line只会去往一个set，每个set中只有4个空位，相邻的mem\_line一定不会映射到同一个set。此外，对于某个set中的某个cache\_line，只要我们知道其tag值，就可以定位在DDR中存放的具体位置（因为index是确定的）。
+
+对了既然说了组相连，那咱们正好用上面的箱子图解释下全连接cache和直接映射cache。全连接cache啥样呢，就是把上面那个抽屉图拍扁了：
+
+![图片](SOC设计_AI_assets/image-0041.jpg)
+
+此时就只有一个set（addr中tag位宽为0了），所以所有的mem\_line都会映射到这个set来嘛，因为具体会到哪个way是不确定的，因此每个mem\_line都可能放到任何一个cache\_line的位置上，故而称之为全连接cache（all cache\_line link all mem\_line）。
+
+那直接映射cache什么样呢，就是把上面的抽屉图拍瘦了：
+
+![图片](SOC设计_AI_assets/image-0042.jpg)
+
+此时每个mem\_line均自己独占一个set（addr中index位宽为0），所以每个mem\_line都映射到了一个确定的cache\_line，故而称之为直接映射cache。
+
+![图片](SOC设计_AI_assets/image-0043.jpg)
+
+好，从题外话收回来，继续观察组相连cache和DDR的映射关系图。现在我们明确了在典型的多路组相连cache结构中，一个cache\_line所在的set是明明白白的，但是所映射的way是按需分配的。既然涉及到了资源分配，那么现在只有data array就必然是不够的了，还需要记录一些控制信息。这些控制信息就放在标记存储阵列中，叫tag array或tag store是么。tag array里通常至少存储3种信息（对于可读可写cache），{valid, dirty, tag}。
+
+![图片](SOC设计_AI_assets/image-0044.jpg)
+
+上文中我们实现了由DDR到cache的line映射，那么借助tag array就可以实现cache到DDR的line映射。怎么确定的呢，看tag就可以了，上面的映射里我们知道index相同的line一定会被映射到同一个set cache\_line，那么只需要进一步知道这个cache\_line对应的set是哪一个就可以明确对应的DDR地址空间。
+
+![图片](SOC设计_AI_assets/image-0045.jpg)
+
+因此，tag array里中存储了tag之后，再结合tag array本身和data array的意义映射位置，就可以明确某cache line中缓存的是哪个DDR line数据。然后是{valid, dirty}：
+
+- {0, NA}：这个cache\_line中没有数据；
+- {1, 0}：这个cache\_line中有数据，通过{tag, index}索引，但是这个数据被读取到cache中后，并没有进行过修改，是个“干净”的数据和DDR中数据是一致的（这里我们只聊简单的场景，不涉及缓存一致性的事情，入门嘛）；
+- {1, 1}：这个cache\_line汇总中有数据，通过{tag, index}索引，且这个数据被读取到cache中后被改写过，因此是一个“脏”的数据，和DDR中数据是不一致的；
+
+{valid, dirty}三种不同的状态，决定了在cache操作时要进行的不同策略选择，这个我们下一节再聊。到目前为止我们的cache中已经有了data array和tag array，是不是还缺点什么呢？对，还缺少一个替换策略单元。为什么需要替换策略单元呢，上面提过一个mem line具体被分到哪个way是不确定的，但是我们在做电路设计时必然需要一个肯定的结果，那么此时就需要一个模块做出决策，这个模块就是替换决策单元。该场景下一般有两种情况：
+
+- 该set中有空位（4ways没有都被使用），选择一个空的cache\_line来存放新读到的数据；
+- 该set中没有空位（4ways都被占用了），选择一个cache\_line进行替换，根据tag array中记录的状态决定是否需要将原有数据写回，之后用这个cache\_line来存放新读到的数据；
+
+替换决策单元最常见的策略是LRU，即Least Recently Used，最近最少使用替换策略：当Cache需要腾出空间来放入新数据时，它优先淘汰那个最久没有被访问过的数据块，其背后遵循的理念是“如果一块数据很久没用，那么它近期被再次使用的可能性也较低”。但根据cache规模大小以及复杂度等，不一定会选择找最久不用的哪个数据，比如可以选择PLRU（伪LRU）来进行替换，实现上更加简单。其他的替代策略还有：
+
+![图片](SOC设计_AI_assets/image-0046.jpg)
+
+好，就以LRU作为替换策略模块的话，把该模块补充到我们的图中：
+
+![图片](SOC设计_AI_assets/image-0047.jpg)
+
+汇总一下，现在我们知道DDR的数据会放到cache的哪个位置，也知道cache的数据会回到DDR的哪个位置，也知道每个cache\_line内存放数据的状态，也知道cache\_line之间谁存的数据最久没有被使用可以优先被替换掉，那么貌似就足以支撑整个cache的工作运转了！好，下一节我们一起来看下，一个最简单最典型的cache中数据是如何流转的。
+
+cache读写工作流
+
+ok现在cache的实体有了，进一步的我们需要了解一下工作流，cache工作流嘛无非就是读和写，那就分类讨论下。在梳理工作流前，先要明确cache的几个常见状态和操作：
+
+- Hit：Host要访问的数据正好存储在Cache中，可以直接从Cache中读取或写入数据；
+- Miss：Host要访问的数据不在Cache中，在Cache中未找到匹配的他跟，或对应tag的valid为0；
+- Modify：Host对cache中已缓存的干净数据进行了写操作；
+- Line Fill：发生在 Cache Miss时，将Host所需数据所在的整个line从DDR加载到Cache中；
+- Write Back：将Cache中已修改的dirty data同步回DDR，仅在必要时才会更新DDR；
+
+这里聊的还是比较简单的单核cache，对于shared-cache状态啥的就更多了，比如典型的MESI缓存一致性协议：
+
+![图片](SOC设计_AI_assets/image-0048.jpg)
+
+![图片](SOC设计_AI_assets/image-0049.jpg)
+
+不想那么多，这篇文章我们就专注于最简单的单核cache入门事业，先来看读请求到来的后续。
+
+![图片](SOC设计_AI_assets/image-0050.jpg)
+
+1. 4way-cache从host收到了一笔读请求req0，addr0 = {tag0, index0, offset0}，通过index0查询对应tag array的对应信息{valid, dirty, tag} x 4。如果存在(valid[n] == 1) && (tag[n] == tag0)则证明cache中已经存放有该data，hit请查看步骤2；如果miss了，进一步查看ways中是否有空位即(valid != '1)，存在空位则查看步骤3；如果没有空位，请查看步骤4；
+2. 恭喜读请求cache hit了，因为cache中存储了请求所需信息，因此直接返回该cache line即可，流程结束，欢迎下次乘坐；
+3. 恭喜读请求cache miss但set中有空位，此时cache对DDR发起读请求进行cache fill读填充，并将读回数据根据PLRU的指挥放入index0对应set的某一路中，记得同时修改valid为1，同时将读回数据传递给Host，流程结束，欢迎下次乘坐；
+4. 很不幸cache miss同时set所有cache\_line全部存有数据，此时经过PLRU调解选出了最长时间未被访问的某way cache\_line，查看tag array中该cache\_line的dirty信息，如果为0请查看步骤5；如果为1请查看步骤6；
+5. dirty为0表示cache\_line没有被modify，存储的数据和DDR中对应位置一致，因此不需要写回，直接进行替换即可。此时该cache\_line为牺牲行Victim Line，已经等同于空位，请继续查看步骤3；
+6. dirty为1表示cache\_line被modify，存储的数据和DDR中对应位置不一致，因此需要写回。cache根据待写回数据的{tag, index}（tag array中存着）确定DDR地址将cache\_line写回DDR。写回后进行替换，即根据req0的信息进行cache fill，请查看步骤3；
+
+描述行为后，再简单的画一下状态跳转图，画个大概吧反正意思都能理解：
+
+![图片](SOC设计_AI_assets/image-0051.jpg)
+
+上面是读的流程，接下来分析下写的流程：
+
+1. 4way-cache从host收到了一笔写请求req1，addr1 = {tag1, index1, offset1}，通过index1查询对应tag array的对应信息{valid, dirty, tag} x 4。如果存在(valid[n] == 1) && (tag[n] == tag1)则证明cache中已经存放有该data，hit请查看步骤2；如果miss了，进一步查看ways中是否有空位即(valid != '1)，存在空位则查看步骤3；如果没有空位，请查看步骤4；
+2. 恭喜读请求cache hit了，因为cache中存储了请求所需信息，因此直接改写该cache line即可，然后记得把dirty位修改为1，流程结束，欢迎下次乘坐；
+3. 恭喜写请求cache miss但set中有空位，此时cache对DDR发起读请求进行cache fill读填充，并将读回数据根据PLRU的指挥放入index0对应set的某一路中，记得同时修改valid为1；之后对填充来的数据进行改写，同时将dirty修改为1，流程结束，欢迎下次乘坐；
+4. 很不幸cache miss同时set中所有cache\_line全部存有数据，此时经过PLRU调解选出了最长时间未被访问的某way cache\_line，查看tag array中该cache\_line的dirty信息，如果为0请查看步骤5；如果为1请查看步骤6；
+5. dirty为0表示cache\_line没有被modify，存储的数据和DDR中对应位置一致，因此不需要写回，直接进行替换即可。此时该cache\_line为牺牲行Victim Line，已经等同于空位，请继续查看步骤3；
+6. dirty为1表示cache\_line被modify，存储的数据和DDR中对应位置不一致，因此需要写回。cache根据待写回数据的{tag, index}（tag array中存着）确定DDR地址将cache\_line写回DDR。写回后进行替换，即根据req1的信息进行cache fill，请继续查看步骤3；
+
+写的流程相比读流程，主要就是多了一个modify改写数据的过程，所以还是简单画画流程图：
+
+![图片](SOC设计_AI_assets/image-0052.jpg)
+
+再次强调一下本文中讨论的只是最简单的cache，或者对应L1 Cache，不用去考虑多核一致性等各类问题，所以从行为上看是比较简单易懂的，毕竟咱们就是入个门，真到了工程应用上就得去看计算机体系架构、各类商用芯片设计中的各种cache结构了。
+
+本篇就下写到这里吧，本来想一口气把上中下篇写在一文中的，但是写到这真的有些写不动了。那本篇就作为背景和基础知识篇，在中篇里我们再结合实际的rtl逐点分析cache如何实现。
+
+RTL分析
+
+接口分析  
+
+```
+    input wire         clk, rst;
+    input wire [24:0]  i_p_addr;    input wire [3:0]   i_p_byte_en;    input wire [31:0]  i_p_writedata;    input wire         i_p_read, i_p_write;    output wire        o_p_waitrequest;    output reg [31:0]  o_p_readdata;    output reg         o_p_readdata_valid;    output reg [25:0]  o_m_addr;    output wire [3:0]  o_m_byte_en;    output reg [127:0] o_m_writedata;    output reg         o_m_read, o_m_write;    input wire         i_m_waitrequest;    input wire [127:0] i_m_readdata;    input wire         i_m_readdata_valid;
+```
+
+先看一下4way\_4word.v模块的接口，分成5组，除了时钟和复位外，另外4组就是cache上下游的输入输出：
+
+![图片](SOC设计_AI_assets/image-0053.jpg)
+
+host的读写请求总线：
+
+```
+    input wire [24:0]  i_p_addr;
+    input wire [3:0]   i_p_byte_en;    input wire [31:0]  i_p_writedata;    input wire         i_p_read, i_p_write;    output wire        o_p_waitrequest;
+```
+
+i\_p\_read/write就是上游的读写使能，o\_p\_waitrequest是反压信号，当反压信号为1时，不接收上游的读写使能。这里视为握手接口使用即可，当（i\_p\_read/write == 1'b1 && o\_p\_waitrequest == 1'b0）时视为接收一笔读写请求。同时也能看出，这个cache是不支持同时读写的，同一个时间段只能支持读或写。
+
+i\_p\_writedata/i\_p\_byte\_en是写数据和strobe，从这两个信号的位宽也能够看出，host侧读写粒度是4Byte。i\_p\_addr是读写地址，注意因为host读写是以4Byte为单位，所以这里的地址也是4Byte对齐后的地址（就是说，{i\_p\_addr[24:0], 2'b0}是真正的地址），在后面的rtl中也能分析出来。
+
+host的数据返回总线：
+
+```
+    output reg [31:0]  o_p_readdata;
+    output reg         o_p_readdata_valid;
+```
+
+o\_p\_readdata\_valid表示返回数据有效，注意这个接口没有反压。
+
+cache的读写请求总线：
+
+```
+    output reg [25:0]  o_m_addr;
+    output wire [3:0]  o_m_byte_en;    output reg [127:0] o_m_writedata;    output reg         o_m_read, o_m_write;    input wire         i_m_waitrequest;
+```
+
+按照cache\_line和mem读写数据位宽对齐的思路，那cache\_line size显然是16Byte，所以这里的1word = 4Byte，难道还是个32位系统？我也搞不清了，反正他名字叫4way\_4word.v，那我们就跟着他走。现在cache\_line是16Byte，host一次读写为4Byte，因此i\_p\_addr[24:2]（16B对齐）={tag, index}，offset为4bit，索引一个cache\_line内的16Byte。
+
+![图片](SOC设计_AI_assets/image-0054.png)
+
+这里有一点是我觉得有问题的地方，就是地址的位宽，通常对DDR这类缓存我们是要给精确到Byte的完整地址，而此时完整地址显然应该是27bit（就是上面{i\_p\_addr[24:0], 2'b0}的位宽），来读取16B的数据。从后面的rtl来看，也应该是这个意思：
+
+```
+write_addr_buf <= i_p_addr;
+...o_m_addr <= {write_addr_buf[24:2], 3'b000};
+```
+
+write\_addr\_buf[24:2]取到16Byte对齐的地址，然后后面应该补4个0吧？补3个0那不是8Byte对齐的地址么，这跟[127:0]的数据总线位宽也对不上啊。从后面237行这里也能分析到：
+
+```
+                        case(write_addr_buf[1:0])
+                            2'b00: o_p_readdata <= (hit[0]) ? readdata0[31:0] : (hit[1]) ? readdata1[31:0] : (hit[2]) ? readdata2[31:0] : readdata3[31:0];                            2'b01: o_p_readdata <= (hit[0]) ? readdata0[63:32] : (hit[1]) ? readdata1[63:32] : (hit[2]) ? readdata2[63:32] : readdata3[63:32];                            2'b10: o_p_readdata <= (hit[0]) ? readdata0[95:64] : (hit[1]) ? readdata1[95:64] : (hit[2]) ? readdata2[95:64] : readdata3[95:64];                            2'b11: o_p_readdata <= (hit[0]) ? readdata0[127:96] : (hit[1]) ? readdata1[127:96] : (hit[2]) ? readdata2[127:96] : readdata3[127:96];                        endcase
+```
+
+确实是用i\_p\_addr[1:0]来索引在16Byte的cache\_line上取走哪个4Byte，所以i\_p\_addr一定是4Byte对齐的。而o\_m\_addr显然是完整地址，那么16Byte对齐应当是低4bit为0。因此有一个猜测，通常我们是1word = 2Byte，1double\_word = 4Byte，而这个模块名字叫4way\_4word，会不会最开始是想DDR总线为8Byte = 64bit（4word = 8Byte），但是写着写着写混了？这里纯属自己猜测了，先往下走着看吧。所以按刚刚的分析，依旧以16Byte为粒度的话，我觉得这里应该是这样：
+
+```
+output reg [25:0]  o_m_addr;
+write_addr_buf <= i_p_addr;o_m_addr <= {write_addr_buf[24:2], 4'b000};
+```
+
+后面波形确认的时候，咱们再做一下测试，目前暂时搁置争议。
+
+cache的数据返回总线：
+
+```
+    input wire [127:0] i_m_readdata;
+    input wire         i_m_readdata_valid;
+```
+
+一样也是没有反压，此外没啥多说的。ok到这里接口就分析完了，下面我们来看看rtl中的关键结构实现。
+
+关键结构分析
+
+根据咱们在上一篇文章中的分析可以得出结论，一个多路组相连cache就算再怎么基础，也必须要实现三个部分：data array，用来缓存数据的cache\_line阵列；tag array，用来记录{valid ,dirty, tag}的索引阵列；LRU，用来记录最久未被访问cache\_line信息表。
+
+![图片](SOC设计_AI_assets/image-0055.jpg)
+
+那我们先看下data array在这个cache中是怎么实现的。
+
+优先看下这个cache的规格，cache\_line size = 16Byte即offset为4bit这个前面已经分析得出来，从名字4way\_4word.v也能直接得出是4路组相连，那么亟待确定的就是tag位宽和index位宽。在本cache中，index（rtl中使用entry关键词，所以后面我们也用entry）的位宽是参数可配置的：
+
+```
+    parameter cache_entry = 14;
+```
+
+entry位宽是14的话，意味着set数量达到了惊人的2^14个！从后面rtl中也确实能够看出按这个参数就是这样的：
+
+```
+    assign addr = (o_p_waitrequest) ? write_addr_buf[24:2] : i_p_addr[24:2];
+...         .entry(addr[cache_entry-1:0]),         .o_tag(addr[22:cache_entry]),
+```
+
+addr = i\_p\_addr[24:2] = {tag, entry}，这点前面咱们推过了，画个图把对应关系看的更加清楚些：
+
+![图片](SOC设计_AI_assets/image-0056.jpg)
+
+好，tag位宽（9bit）、entry位宽（14bit）、offset位宽（4bit）、way数量（4）、set数量（2^14）已经都明确了，看下rtl中是如何实现data array也就是每个cache\_line阵列的。这里代码中又有一处问题，例化了4个set：
+
+```
+    set #(.cache_entry(cache_entry))
+    set0(.clk(clk),...    set #(.cache_entry(cache_entry))    set1(.clk(clk),...    set #(.cache_entry(cache_entry))    set2(.clk(clk),...    set #(.cache_entry(cache_entry))    set3(.clk(clk),...
+```
+
+无论是根据名字（4way\_4word.v）还是根据刚刚咱们的分析（set\_num = 2^14，14是参数可配），这里都绝对不可能是例化四个set，怎么想都应该是例化四个way，所以这里无论是module的名字还是例化名我们都把他视为way就可以了。那么，这个cache是以例化way的方式来实现data array（以及tag array），对应图示：
+
+![图片](SOC设计_AI_assets/image-0057.jpg)
+
+我觉得基于way来实现cache也是非常合理的，因为这里肯定是要用ram实现嘛。同一个set里cache\_line的{valid, dirty, tag}肯定是要同拍读出比对，所以tag array不能基于set来规划，ram的特性决定了当拍只能读取一个地址的数据。而tag array基于way来规划就没有这个问题，同一拍可以读取某个set的四个way中存储的数据。那既然tag array基于way来规划，data array一起基于way来规划就很合理了，我就是这样理解的也不知道对不对。
+
+但是在这要说一个实际的问题，虽然我没做过cache但根据这么多年的经验，tag array按理说不能用ram来实现的，因为通常ram是没有复位初始状态是不确定的，所以可以考虑用reg buffer阵列来实现，或者增加tag array初始化的流程，把ram初始化一遍。LRU也是一样，如果用ram实现也面临初始状态不定的问题（但这个可以依赖于valid的初始化结果，如果set valids为全0则对应的LRU阵列是无效的），所以在这个cache的rtl中有这样的仿真初始化代码：
+
+```
+`ifdef SIM
+    integer i;    initial begin        for(i = 0; i <=(2**cache_entry-1); i=i+1) begin	        ram_hot.mem[i] = 0;        end    end`endif
+```
+
+具体看到module way里的结构（也就是原rtl的set module）：
+
+```
+    simple_ram #(.width(8), .widthad(cache_entry)) ram11_3(clk, entry, write && word_en[3]  && byte_en[3], writedata[127:120], entry, readdata[127:120]);
+    simple_ram #(.width(8), .widthad(cache_entry)) ram11_2(clk, entry, write && word_en[3]  && byte_en[2], writedata[119:112], entry, readdata[119:112]);    simple_ram #(.width(8), .widthad(cache_entry)) ram11_1(clk, entry, write && word_en[3]  && byte_en[1], writedata[111:104], entry, readdata[111:104]);    simple_ram #(.width(8), .widthad(cache_entry)) ram11_0(clk, entry, write && word_en[3]  && byte_en[0], writedata[103:96], entry, readdata[103:96]);    simple_ram #(.width(8), .widthad(cache_entry)) ram10_3(clk, entry, write && word_en[2]  && byte_en[3], writedata[95:88], entry, readdata[95:88]);    simple_ram #(.width(8), .widthad(cache_entry)) ram10_2(clk, entry, write && word_en[2]  && byte_en[2], writedata[87:80], entry, readdata[87:80]);    simple_ram #(.width(8), .widthad(cache_entry)) ram10_1(clk, entry, write && word_en[2]  && byte_en[1], writedata[79:72], entry, readdata[79:72]);    simple_ram #(.width(8), .widthad(cache_entry)) ram10_0(clk, entry, write && word_en[2]  && byte_en[0], writedata[71:64], entry, readdata[71:64]);    simple_ram #(.width(8), .widthad(cache_entry)) ram01_3(clk, entry, write && word_en[1]  && byte_en[3], writedata[63:56], entry, readdata[63:56]);    simple_ram #(.width(8), .widthad(cache_entry)) ram01_2(clk, entry, write && word_en[1]  && byte_en[2], writedata[55:48], entry, readdata[55:48]);    simple_ram #(.width(8), .widthad(cache_entry)) ram01_1(clk, entry, write && word_en[1]  && byte_en[1], writedata[47:40], entry, readdata[47:40]);    simple_ram #(.width(8), .widthad(cache_entry)) ram01_0(clk, entry, write && word_en[1]  && byte_en[0], writedata[39:32], entry, readdata[39:32]);    simple_ram #(.width(8), .widthad(cache_entry)) ram00_3(clk, entry, write && word_en[0]  && byte_en[3], writedata[31:24], entry, readdata[31:24]);    simple_ram #(.width(8), .widthad(cache_entry)) ram00_2(clk, entry, write && word_en[0]  && byte_en[2], writedata[23:16], entry, readdata[23:16]);    simple_ram #(.width(8), .widthad(cache_entry)) ram00_1(clk, entry, write && word_en[0]  && byte_en[1], writedata[15: 8], entry, readdata[15:8]);    simple_ram #(.width(8), .widthad(cache_entry)) ram00_0(clk, entry, write && word_en[0]  && byte_en[0], writedata[ 7: 0], entry, readdata[ 7:0]);
+```
+
+里面例化了16个ram，每个ram的大小是1Byte \* （2^14），正好就是16B \* set\_num嘛：
+
+![图片](SOC设计_AI_assets/image-0058.jpg)
+
+所以我才很断定rtl这里的set一定是way嘛，基于way来实现了data array。为什么这里用了16个1B位宽的ram而不是1个16B位宽的ram呢？因为要便捷的支持byte\_en功能：
+
+```
+    input wire [3:0]   i_p_byte_en;
+```
+
+那我们再看下tag array在这个cache中是怎么实现的。
+
+tag array也是在module way中实现的，和data array一起实现也无可厚非。这里一个ram就够了，毕竟也没有按位读写的需求，是基于整体操作的。看一下接口就能明白，里面存了{dirty, valid, tag}三个值：
+
+```
+simple_ram #(.width(25-cache_entry), .widthad(cache_entry))
+ram_tag(clk, entry, write, write_tag_data, entry, {dirty, valid, i_tag});
+```
+
+这个没啥多说的，一眼清晰。
+
+那我们最后看下LRU在这个cache中是怎么实现的。
+
+LRU的实现不在way中，而在cache顶层：
+
+```
+    simple_ram #(.width(8), .widthad(cache_entry)) ram_hot(clk, addr[cache_entry-1:0], w_cm, w_cm_data, addr[cache_entry-1:0], r_cm_data);
+```
+
+同样是用一个2^14深度的ram来存储数据，存储的位宽是8bit。这里的存储逻辑是这样的，每一路都有自己的编号，way0/1/2/3 = 2'b00/2'b01/2'b10/2'b11，而cm\_data[7:0]中就存着这四个值：
+
+```
+parameter WAY0 = 2'b00;
+parameter WAY1 = 2'b00;parameter WAY2 = 2'b00;parameter WAY3 = 2'b00;cm_data = {WAY2, WAY0, WAY1, WAY3};
+```
+
+举个例子，如果读取到某个set的cm\_data[7:0] = 8'b10\_01\_00\_11 = {WAY2, WAY1, WAY0, WAY3}，那就意味着最近被访问的是way2，最长时间未被访问的是way3，所以要被踢出去的就是way3，而每次发生访问时请把被访问的那一路放到最前面：
+
+```
+                        w_cm_data <= (r_cm_data[1:0] == hit_num) ? {r_cm_data[1:0], r_cm_data[7:2]} :
+                                     (r_cm_data[3:2] == hit_num) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                     (r_cm_data[5:4] == hit_num) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;
+```
+
+ok，截止这里，data arrar、tag array和LRU的实现方案我们都过了一遍，下一节看一下数据流。
+
+数据流分析
+
+数据流分析这里，我们分为两部分：状态判定和状态机分析。状态判定就是rtl里是如何判定hit/miss/modify的，这个是我们数据流中的关键节点，状态判断在module way中基于tag array实现。
+
+```
+    assign hit = valid && (o_tag == i_tag);
+    assign modify = valid && (o_tag != i_tag) && dirty;    assign miss = !valid || ((o_tag != i_tag) && !dirty);
+```
+
+根据当前的set\_num，我们可以从tag array中读取到{dirty, valid, tag}三个信息，注意只是当前某一个way的哈：
+
+![图片](SOC设计_AI_assets/image-0059.png)
+
+前面我们已经分析过了，这个时候核心就是看tag是否一致，辅之以valid和dirty的状态。那么hit状态判定很简单，这个way中valid为1表示有值，值的tag（i\_tag）和请求的tag（o\_tag）一直，那么说明这个cache\_line中存储的数据就是我们想读写的数据，判定hit；miss就是这里没值自然miss了，或者这里有值但是和请求tag不一样也是miss；miss条件中还加了!dirty主要是为了和modify区分开来，如果!dirty那么不需要write-back，dirty则需要write-back，那就走modify流程。
+
+任何一个请求进入cache后都会直接索引到一个set，从ram中读出这个set的四路way中tag状态{dirty, valid, tag}，通过判定我们就能得到请求在每一个way的hit状态{hit\*4, modify\*4, miss\*4}，之后基于这4组状态就可以继续判定下一步要执行什么步骤了。这部分继续基于状态机来分析吧：
+
+```
+    localparam IDLE = 0;
+    localparam COMP = 1;    localparam HIT  = 2;    localparam FETCH1 = 3;    localparam FETCH2 = 4;    localparam FETCH3 = 5;    localparam WB1 = 6;    localparam WB2 = 7;
+```
+
+状态机里一共8个状态，我直接把状态跳转图画出来吧：
+
+![图片](SOC设计_AI_assets/image-0060.jpg)
+
+从IDLE出发，我们走一条最复杂的路看一下就懂了。假设此时收到了一个写请求req0 = {tag0, entry0}：
+
+1. 状态机跳转到COMP状态。通过tag0索引其中四个way的{dirty, valid, tag}以及LRU结果r\_cm\_data[7:0]，发现valid = 4'b1111没有空位，且r\_cm\_data[1:0]（最久未访问way）对应的dirty = 1'b1即modify状态，那么判定为需要先将原本数据写回DDR，于是跳转状态WB1；
+2. 状态机跳转到WB1状态。cache向DDR发起写请求，将way[r\_cm\_data[1:0]]索引的16Byte数据写回DDR，o\_m\_write<=1，之后跳转到WB2状态；
+3. 状态机跳转到WB2状态。此时cache需要等待DDR的握手信息，当!i\_m\_waitrequest即没有反压成功接收写数据后，将o\_m\_read<=1（根据req0信息读DDR数据）并跳转FETCH1状态，进行cache fill填充工作；
+4. 状态机跳转到FETCH1状态。这里也是等待DDR的握手信息，当!i\_m\_waitrequest说明接收读请求，那么就可以跳转FETCH2状态，准备接收读回数据了；
+5. 状态机跳转到FETCH2状态。这个状态下我们要等待i\_m\_readdata\_valid即DDR返回读数据，返回后需要把这个读回数据写到cache\_line中，i\_m\_readdata\_valid会当拍驱动data array对应ram的写使能。而因为是写请求，读回数据写到cache\_line中同时也要把host写数据写进去，这里是通过两步实现的。判定为写请求后，下一步跳转到DETCH3状态；
+6. 状态机跳转到FETCH3状态。这个状态下，req data也被写入data array对应ram中，实现了读DDR - 改写其中4Byte的操作，可以调回IDLE状态了；
+7. 状态机跳转到IDLE状态，等待下一个请求到来；
+
+大概就是这样，而在非IDLE状态下，cache是不接受下一个请求到来的，所以这不是一个流水线型设计：
+
+```
+    assign o_p_waitrequest = (state != IDLE);
+```
+
+RTL分析的内容就这么多，下一篇我们基于这个cache的波形构造典型场景，来check下设计思路及我们的分析是否存在问题。
+
+way接口分析
+
+前文我们分析得知，这个cache是按way来组织的内部缓存单元，那么就来看下每个way的接口都有哪些信息。
+
+![图片](SOC设计_AI_assets/image-0061.jpg)
+
+```
+    input wire                    clk, rst;
+    input wire [cache_entry-1:0]  entry;    input wire [22-cache_entry:0] o_tag;    input wire [127:0] 		  writedata;    input wire [3:0] 		  byte_en;    input wire       	          write;    input wire [3:0]              word_en;    input wire 			  read_miss;    output wire [127:0] 	  readdata;    output wire [22:0] 		  wb_addr;    output wire 		  hit, modify, miss, valid;
+```
+
+clk/rst不必说，entry/o\_tag前面也说过了，就是对应着本笔请求的entry编号以及tag编号。write信号为写有效，writedata就是写入cache\_line的数据，word\_en标记了这128bit中哪些32bit是有效的，byte\_en标记了有效的32bit中哪些8bit是有效的。前文提到过，这个cache中fill写和host写会分两拍来执行没有融合为一拍，所以很显然，word\_en/byte\_en就是给host改写cache\_line数据时用的。
+
+read\_miss这个信号就有点奇怪了，直接看名字表达的是读miss的状态反馈，而这个反馈为啥是个输入信号呢？尤其下面明明有一个output miss的情况下。看一下外部连接：
+
+```
+                    read_buf <= i_p_read;
+...         .read_miss(read_buf));
+```
+
+相当于这个read\_miss接的就是上游读请求，还是有些混乱，再看下是怎么使用的：
+
+```
+    assign write_tag_data = (read_miss) ? {1'b0, 1'b1, o_tag} : (modify || miss ) ? {1'b1, 1'b1, o_tag} : {1'b1, 1'b1, i_tag};
+    simple_ram #(.width(25-cache_entry), .widthad(cache_entry)) ram_tag(clk, entry, write, write_tag_data, entry, {dirty, valid, i_tag});
+```
+
+那就能分析出来了，这个read\_miss什么时候生效呢？write\_tag\_data的时候，那么此时必然会有write信号才能生效的对吧。那么读操作什么时候会写cache呢？当然是cache fill操作了，而cache fill的前提不就是miss了么。所以我们就能得出结论，只要在读请求时发生了cache\_line写，那必然是read\_miss了，因此此处将read\_miss直接接read\_buf信号就可以了，因为还需要write使能才会生效（等价于read\_miss = read\_buf && write，读且发生了cache填充）。
+
+输入的信号分析完成，接下来看输出信号。hit, modify, miss, valid这是一组，分别表示entry所索引的那个cache\_line对应的反馈状态，里面有值valid么，通过tag再判断hit了么，miss了么，再看dirty需要modify么，就是这个含义。
+
+```
+    assign hit = valid && (o_tag == i_tag);
+    assign modify = valid && (o_tag != i_tag) && dirty;    assign miss = !valid || ((o_tag != i_tag) && !dirty);
+```
+
+而wb\_addr是对应写回DDR时对应的写回数据：
+
+```
+    assign wb_addr = {i_tag, entry};
+```
+
+这里就更加直观了，就是tag拼entry，所以低位必然要拼4'b0的offset才行。而readdata就是entry索引到的数据，可以用来返回给host，也可以写回给DDR。
+
+波形分析
+
+rtl补充和修改
+
+首先我们需要补充DDR.v，要不然cache没东西去连接，这里深度就设置为256\*4吧太深了工具也扛不住：
+
+```
+module DDR #(
+  parameter WD = 128,  parameter DP = 1024,  parameter DP_W = $clog2(DP))( /*AUTOARG*/   // Outputs   o_p_waitrequest, o_p_readdata, o_p_readdata_valid,   // Inputs   clk, rst_n, i_p_addr, i_p_writedata, i_p_read, i_p_write   );// ----------------------------------------------------------------// Interface declare// ----------------------------------------------------------------input wire            clk, rst_n;input wire [DP_W -1:0]i_p_addr;input wire [WD   -1:0]i_p_writedata;input wire            i_p_read, i_p_write;output wire           o_p_waitrequest;output reg [WD   -1:0]o_p_readdata;output reg            o_p_readdata_valid;// ----------------------------------------------------------------// Wire declare// ----------------------------------------------------------------assign o_p_waitrequest = 1'b0;reg [WD -1:0]mem[DP -1:0];always @(posedge clk) begin  if(i_p_write) begin    mem[i_p_addr[DP_W-1:4]] <= i_p_writedata;  endendalways @(posedge clk) begin  if(i_p_read) begin    o_p_readdata <= mem[i_p_addr[DP_W-1:4]];  endendalways @(posedge clk or negedge rst_n) begin  if(!rst_n) begin    o_p_readdata_valid <= 1'b0;  end   else begin    o_p_readdata_valid <= i_p_read;  endendendmodule
+```
+
+然后呢把set.v修改为了way.v，并且把module明也改成了way，当然cache中例化的地方也改成way way0/1/2/3了；之后对cache里面做了修改，主要就是把输出给DDR的地址修改为27bit，赋值时低4bit为0，以下这些地方都做了调整：
+
+```
+    output reg [26:0]  o_m_addr;
+...                        o_m_addr <= {write_addr_buf[24:2], 4'b000};...                    o_m_addr <= (fetch_write[0]) ? {wb_addr0, 4'b000} :                                (fetch_write[1]) ? {wb_addr1, 4'b000} :                                (fetch_write[2]) ? {wb_addr2, 4'b000} : {wb_addr3, 4'b000};...                        o_m_addr <= {write_addr_buf[24:2], 4'b000};
+```
+
+还有一个地方有微调，就是w\_cm，这个信号是更新LRU ram用的，在状态机rst条件和IDLE条件中都缺少对其赋值为0的操作，所以补上：
+
+```
+w_cm <= 0;
+```
+
+验证环境调整
+
+通过auto\_testbench生成验证环境，对环境里做一些修改，比如entry数量配成3bit吧，咱们8个set还不够用吗：
+
+```
+//-------------------------------------{{{parameter declare
+parameter cache_entry = 3;//-------------------------------------}}}
+```
+
+把互连整一整，cache和DDR连一起，顺便把DDR初始化一下：
+
+```
+//-------------------------------------{{{rtl inst
+cache #(    .cache_entry(cache_entry)) u_cache(    .clk(clk),    .rst(rst),    .i_p_addr(i_p_addr),    .i_p_byte_en(i_p_byte_en),    .i_p_writedata(i_p_writedata),    .i_p_read(i_p_read),    .i_p_write(i_p_write),    .o_p_readdata(o_p_readdata),    .o_p_readdata_valid(o_p_readdata_valid),    .o_p_waitrequest(o_p_waitrequest),    .o_m_addr(o_m_addr),    .o_m_byte_en(o_m_byte_en),    .o_m_writedata(o_m_writedata),    .o_m_read(o_m_read),    .o_m_write(o_m_write),    .i_m_readdata(i_m_readdata),    .i_m_readdata_valid(i_m_readdata_valid),    .i_m_waitrequest(i_m_waitrequest),    .cnt_r(cnt_r),    .cnt_w(cnt_w),    .cnt_hit_r(cnt_hit_r),    .cnt_hit_w(cnt_hit_w),    .cnt_wb_r(cnt_wb_r),    .cnt_wb_w(cnt_wb_w));DDRu_ddr(    .clk(clk),    .rst_n(rst_n),    .i_p_addr(o_m_addr),    .i_p_writedata(o_m_writedata),    .i_p_read(o_m_read),    .i_p_write(o_m_write),    .o_p_readdata(i_m_readdata),    .o_p_readdata_valid(i_m_readdata_valid),    .o_p_waitrequest(i_m_waitrequest));initial begin  foreach(u_ddr.mem[i])begin	  u_ddr.mem[i] = {i, i, i, i};  endend//-------------------------------------}}}
+```
+
+然后呢写两个task用来作为host读写cache，反正我们主要看功能和数据流，对时序不用太关注：
+
+```
+task cache_read(logic[8-1:0] addr);
+  wait(o_p_waitrequest == 1'b0); `DELAY(1, clk);  i_p_read = 1'b1; i_p_addr[8-1:0] = addr;  `DELAY(1, clk); i_p_read = 1'b0; i_p_addr[8-1:0] = 8'b0;  `DELAY(10, clk);endtasktask cache_write(logic[8-1:0] addr, logic[32 -1:0]data);  wait(o_p_waitrequest == 1'b0); `DELAY(1, clk);  i_p_write = 1'b1; i_p_addr[8-1:0] = addr; i_p_writedata = data;  `DELAY(1, clk); i_p_write = 1'b0; i_p_addr[8-1:0] = 8'b0; i_p_writedata = 32'b0;  `DELAY(10, clk);endtask
+```
+
+好了万事俱备，接下来只需要在initial里驱动host去读写cache就可以了（地址不要超过256\*4哈），比如这样：
+
+```
+//-------------------------------------{{{other sig assign
+logic [10-1:0]test_addr;logic [32-1:0]test_value;initial begin  i_p_addr = '0;  i_p_byte_en = '1;  i_p_write = '0;  i_p_read = '0;  `DELAY(50, clk);  test_addr = {3'b101, 3'b111, 4'b00};  test_value = 32'ha5a5a5a5;  cache_read(test_addr[10-1:2]);  cache_write(test_addr[10-1:2], test_value);  cache_read(test_addr[10-1:2]);end//-------------------------------------}}}
+```
+
+不同场景波形
+
+就以刚刚的读写行为，咱们分析下。此时我们读了一个地址{tag, entry, offset} = {3'b101, 3'b111, 4'b0}，那么读回来的应该是0x2f，0x2f = 0b101111嘛，初始化里DDR里每个16B里都存了{tag, entry} \* 4。然后我们把这个地址改写成0xa5a5a5a5，再次读取时就会读出0xa5a5a5a5了：
+
+```
+  test_addr = {3'b101, 3'b111, 4'b00};
+  test_value = 32'ha5a5a5a5;  cache_read(test_addr[10-1:2]);  cache_write(test_addr[10-1:2], test_value);  cache_read(test_addr[10-1:2]);
+```
+
+看波形：
+
+![图片](SOC设计_AI_assets/image-0062.jpg)
+
+简单解析下波形：
+
+- 第一次读cache时，发生了cache\_miss，因为cache里是空的嘛。所以cache发起了对DDR的读请求同时更新LRU；读数据返回后写入了data ram，并在下一拍返回给host；这次操作因为这个set（0b101）中way0被使用了，所以应该调整LRU = {WAY0, WAY3, WAY2, WAY1} = 0b00111001，但是rtl中这里写入的值是0b11100100，这样其实也行因为反正其他way还有空，填充时会急着其他几个way用，都用完之后WAY0显然就是最旧的那个，而如果这期间发生过对WAY0的读写，那WAY0还是会被同步到最高位的；
+- 第二次写cache同一地址，判定为cache\_hit，所以直接修改data\_ram中的信息，并且更新LRU = {WAY0, WAY3, WAY2, WAY1} = 0b00111001 = 0x39，没有发生DDR的读写；
+- 第三次读cache同一地址，判定为cache\_hit，所以直接读取data\_ram中的信息0xa5a5a5a5；
+
+这个行为就ok了。然后我们进行如下的操作：
+
+```
+  `DELAY(100, clk);
+  test_addr = {3'b000, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b001, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b010, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b011, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);
+```
+
+对同一个entry不同的tag进行读取，那么这几个地址必然会读到同一个set的不同way中。前面的读写已经占据了这个set的way0，那么这次操作的前三笔必然是占据way1/way2/way3；而后第四笔没有way可用了，需要进行modify操作踢出一个cache\_line去，会踢哪个呢？当然是WAY0了，因为它最旧嘛，那么写回的值是什么呢？应该是{32'h2f, 32'h2f, 32'h2f, 32'ha5a5a5a5}对比，因为我们改写了这个16B的低4B，直接看波形：
+
+![图片](SOC设计_AI_assets/image-0063.jpg)
+
+没有问题对吧，最后写出去的值和我们预期的是一样的。那如果本次行为修改为这样呢，在四笔读操作了我插入了对第一次读写那个地址的一次操作：
+
+```
+  `DELAY(100, clk);
+  test_addr = {3'b000, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b001, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b010, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  //first read addr  test_addr = {3'b101, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b011, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);
+```
+
+那么最后一个读请求会踢谁呢？那只能踢WAY1了（tag=3'b000），WAY1中存的数值是{32'h7, 32'h7, 32'h7, 32'h7}。那么会发生DDR写回吗？不会的，因为数据没有修改（这里rtl里还有一些bug，在ram\_hot更新那里，我直接把修改后的cache module放在文末吧）：
+
+![图片](SOC设计_AI_assets/image-0064.jpg)
+
+而此时如果我们再读{3'b000, 3'b111, 4'b00}，那么会重新发起对DDR的读请求，因为数据被替换掉了：
+
+```
+  `DELAY(100, clk);
+  test_addr = {3'b000, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b001, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b010, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  //first read addr  test_addr = {3'b101, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  test_addr = {3'b011, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);  //re-read  test_addr = {3'b000, 3'b111, 4'b00};  cache_read(test_addr[10-1:2]);
+```
+
+好的，波形就看这几个典型的好啦，支持本次cahce入门系列的三篇文章就全部完成，后面再优化优化汇总为一篇文章吧，节后再说，睡觉明天继续出游！
+
+附
+
+```
+module cache(clk,
+               rst,               i_p_addr,               i_p_byte_en,               i_p_writedata,               i_p_read,               i_p_write,               o_p_readdata,               o_p_readdata_valid,               o_p_waitrequest,               o_m_addr,               o_m_byte_en,               o_m_writedata,               o_m_read,               o_m_write,               i_m_readdata,               i_m_readdata_valid,               i_m_waitrequest,               cnt_r,               cnt_w,               cnt_hit_r,               cnt_hit_w,               cnt_wb_r,               cnt_wb_w);    parameter cache_entry = 14;    input wire         clk, rst;    input wire [24:0]  i_p_addr;    input wire [3:0]   i_p_byte_en;    input wire [31:0]  i_p_writedata;    input wire         i_p_read, i_p_write;    output reg [31:0]  o_p_readdata;    output reg         o_p_readdata_valid;    output wire        o_p_waitrequest;    output reg [26:0]  o_m_addr;    output wire [3:0]  o_m_byte_en;    output reg [127:0] o_m_writedata;    output reg         o_m_read, o_m_write;    input wire [127:0] i_m_readdata;    input wire         i_m_readdata_valid;    input wire         i_m_waitrequest;    output reg [31:0]  cnt_r;    output reg [31:0]  cnt_w;    output reg [31:0]  cnt_hit_r;    output reg [31:0]  cnt_hit_w;    output reg [31:0]  cnt_wb_r;    output reg [31:0]  cnt_wb_w;    wire [3:0]    hit;    wire [3:0]    modify;    wire [3:0]    miss;    wire [3:0]    valid;    wire [127:0]  readdata0, readdata1, readdata2, readdata3;    wire [127:0]  writedata;    wire          write0, write1, write2, write3;    wire [3:0]    word_en;    wire [3:0] 	  byte_en;    wire [22:0]   addr;    wire [22:0]   wb_addr0, wb_addr1, wb_addr2, wb_addr3;    wire [7:0] 	  r_cm_data;    wire [1:0] 	  hit_num;    reg  [2:0] 	  state;    reg  [127:0]  writedata_buf;    reg  [24:0]   write_addr_buf;    reg  [3:0] 	  byte_en_buf;    reg 		  write_buf, read_buf;    reg  [3:0]    write_set;    reg  [3:0]    fetch_write;    reg  [7:0] 	  w_cm_data;    reg 		  w_cm;    localparam IDLE = 0;    localparam COMP = 1;    localparam HIT  = 2;    localparam FETCH1 = 3;    localparam FETCH2 = 4;    localparam FETCH3 = 5;    localparam WB1 = 6;    localparam WB2 = 7;`ifdef SIM    integer i;    initial begin        for(i = 0; i <=(2**cache_entry-1); i=i+1) begin	        ram_hot.mem[i] = 0;        end    end`endif    wire [cache_entry-1:0] ram_hot_addr = write_addr_buf[24:2];    simple_ram #(.width(8), .widthad(cache_entry)) ram_hot(clk, ram_hot_addr, w_cm, w_cm_data, addr[cache_entry-1:0], r_cm_data);    way #(.cache_entry(cache_entry))    way0(.clk(clk),         .rst(rst),         .entry(addr[cache_entry-1:0]),         .o_tag(addr[22:cache_entry]),         .writedata(writedata),         .byte_en(byte_en),         .write(write0),         .word_en(word_en), // 4word r/w change          .readdata(readdata0),         .wb_addr(wb_addr0),         .hit(hit[0]),         .modify(modify[0]),         .miss(miss[0]),         .valid(valid[0]),         .read_miss(read_buf));    way #(.cache_entry(cache_entry))    way1(.clk(clk),         .rst(rst),         .entry(addr[cache_entry-1:0]),         .o_tag(addr[22:cache_entry]),         .writedata(writedata),         .byte_en(byte_en),         .write(write1),         .word_en(word_en), // 4word r/w change          .readdata(readdata1),         .wb_addr(wb_addr1),         .hit(hit[1]),         .modify(modify[1]),         .miss(miss[1]),         .valid(valid[1]),         .read_miss(read_buf));    way #(.cache_entry(cache_entry))    way2(.clk(clk),         .rst(rst),         .entry(addr[cache_entry-1:0]),         .o_tag(addr[22:cache_entry]),         .writedata(writedata),         .byte_en(byte_en),         .write(write2),         .word_en(word_en), // 4word r/w change          .readdata(readdata2),         .wb_addr(wb_addr2),         .hit(hit[2]),         .modify(modify[2]),         .miss(miss[2]),         .valid(valid[2]),         .read_miss(read_buf));    way #(.cache_entry(cache_entry))    way3(.clk(clk),         .rst(rst),         .entry(addr[cache_entry-1:0]),         .o_tag(addr[22:cache_entry]),         .writedata(writedata),         .byte_en(byte_en),         .write(write3),         .word_en(word_en), // 4word r/w change          .readdata(readdata3),         .wb_addr(wb_addr3),         .hit(hit[3]),         .modify(modify[3]),         .miss(miss[3]),         .valid(valid[3]),         .read_miss(read_buf));    assign writedata = (|fetch_write) ?	i_m_readdata : writedata_buf; //128bit    assign write0 = (fetch_write[0]) ? i_m_readdata_valid : write_set[0];    assign write1 = (fetch_write[1]) ? i_m_readdata_valid : write_set[1];    assign write2 = (fetch_write[2]) ? i_m_readdata_valid : write_set[2];    assign write3 = (fetch_write[3]) ? i_m_readdata_valid : write_set[3];    assign addr = (o_p_waitrequest) ? write_addr_buf[24:2] : i_p_addr[24:2]; // set module input addr is 23bit     assign byte_en = (|fetch_write) ? 4'b1111 : byte_en_buf;    assign o_p_waitrequest = (state != IDLE);    assign o_m_byte_en = 4'b1111;    assign hit_num = (hit[0]) ? 0 : (hit[1]) ? 1 : (hit[2]) ? 2 : 3;    assign word_en = (|fetch_write) ? 4'b1111 :                      (write_addr_buf[1:0] == 2'b00) ? 4'b0001 :                     (write_addr_buf[1:0] == 2'b01) ? 4'b0010 :                     (write_addr_buf[1:0] == 2'b10) ? 4'b0100 : 4'b1000;    always @(posedge clk) begin        if(rst) begin            o_p_readdata_valid <= 0;            {o_m_read, o_m_write} <= 0;            o_m_addr <= 0;            write_addr_buf <= 0;            byte_en_buf <= 0;            writedata_buf <= 0;            {write_buf, read_buf} <= 0;            write_set <= 0;            fetch_write <= 0;            {cnt_r, cnt_w} <= 0;            {cnt_hit_r, cnt_hit_w} <= 0;            {cnt_wb_r, cnt_wb_w} <= 0;            state <= IDLE;            w_cm <= 0;        end        else begin            case (state)                IDLE: begin                    write_set <= 0;                    o_p_readdata_valid <= 0;                    writedata_buf <= {i_p_writedata, i_p_writedata, i_p_writedata, i_p_writedata};                    write_addr_buf <= i_p_addr;                    byte_en_buf <= i_p_byte_en;                    write_buf <= i_p_write;                    read_buf <= i_p_read;                    w_cm <= 0;                    if(i_p_read) begin                        state <= COMP;                        cnt_r <= cnt_r + 1;                    end else if(i_p_write) begin                        state <= COMP;                        cnt_w <= cnt_w + 1;                    end                end                COMP: begin                    if((|hit) && write_buf) begin                        state <= HIT;                        write_set <= hit;                        cnt_hit_w <= cnt_hit_w + 1;                        w_cm_data <= (r_cm_data[1:0] == hit_num) ? {r_cm_data[1:0], r_cm_data[7:2]} :                                     (r_cm_data[3:2] == hit_num) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                     (r_cm_data[5:4] == hit_num) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;                        w_cm <= 1;                    end else if((|hit) && read_buf) begin                        case(write_addr_buf[1:0])                            2'b00: o_p_readdata <= (hit[0]) ? readdata0[31:0] : (hit[1]) ? readdata1[31:0] : (hit[2]) ? readdata2[31:0] : readdata3[31:0];                            2'b01: o_p_readdata <= (hit[0]) ? readdata0[63:32] : (hit[1]) ? readdata1[63:32] : (hit[2]) ? readdata2[63:32] : readdata3[63:32];                            2'b10: o_p_readdata <= (hit[0]) ? readdata0[95:64] : (hit[1]) ? readdata1[95:64] : (hit[2]) ? readdata2[95:64] : readdata3[95:64];                            2'b11: o_p_readdata <= (hit[0]) ? readdata0[127:96] : (hit[1]) ? readdata1[127:96] : (hit[2]) ? readdata2[127:96] : readdata3[127:96];                        endcase                        o_p_readdata_valid <= 1;                        w_cm_data <= (r_cm_data[1:0] == hit_num) ? {r_cm_data[1:0], r_cm_data[7:2]} :                                     (r_cm_data[3:2] == hit_num) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                     (r_cm_data[5:4] == hit_num) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;                        w_cm <= 1;                        cnt_hit_r <= cnt_hit_r + 1;                        state <= IDLE;                    end else if(!(&valid) || miss[r_cm_data[1:0]]) begin                        state <= FETCH1;                        if(!valid[0]) begin                            fetch_write <= 4'b0001;                            w_cm_data <= 8'b11100100;                            w_cm <= 1;                        end else if(!valid[1]) begin                            fetch_write <= 4'b0010;                            w_cm_data <= (r_cm_data[1:0] == 2'b01) ? {r_cm_data[1:0], r_cm_data[7:2]} :                                         (r_cm_data[3:2] == 2'b01) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                         (r_cm_data[5:4] == 2'b01) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;                            w_cm <= 1;                        end else if(!valid[2]) begin                            fetch_write <= 4'b0100;                            w_cm_data <= (r_cm_data[1:0] == 2'b10) ? {r_cm_data[1:0], r_cm_data[7:2]} :                                         (r_cm_data[3:2] == 2'b10) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                         (r_cm_data[5:4] == 2'b10) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;                            w_cm <= 1;                        end else if(!valid[3]) begin                            fetch_write <= 4'b1000;                            w_cm_data <= (r_cm_data[1:0] == 2'b11) ? {r_cm_data[1:0], r_cm_data[7:2]} :                                         (r_cm_data[3:2] == 2'b11) ? {r_cm_data[3:2], r_cm_data[7:4], r_cm_data[1:0]} :                                         (r_cm_data[5:4] == 2'b11) ? {r_cm_data[5:4], r_cm_data[7:6], r_cm_data[3:0]} : r_cm_data;                            w_cm <= 1;                        end else if(miss[r_cm_data[1:0]]) begin                            if(r_cm_data[1:0] == 2'b00) fetch_write <= 4'b0001;                            else if(r_cm_data[1:0] == 2'b01) fetch_write <= 4'b0010;                            else if(r_cm_data[1:0] == 2'b10) fetch_write <= 4'b0100;                            else if(r_cm_data[1:0] == 2'b11) fetch_write <= 4'b1000;                            w_cm_data <= {r_cm_data[1:0], r_cm_data[7:2]};                            w_cm <= 1;                        end                        o_m_addr <= {write_addr_buf[24:2], 4'b000};                        o_m_read <= 1;                    end else begin                        state <= WB1;                        if(r_cm_data[1:0] == 2'b00) fetch_write <= 4'b0001;                        else if(r_cm_data[1:0] == 2'b01) fetch_write <= 4'b0010;                        else if(r_cm_data[1:0] == 2'b10) fetch_write <= 4'b0100;                        else if(r_cm_data[1:0] == 2'b11) fetch_write <= 4'b1000;                        w_cm_data <= {r_cm_data[1:0], r_cm_data[7:2]};                        w_cm <= 1;                        if(read_buf) cnt_wb_r <= cnt_wb_r + 1;                        else if(write_buf) cnt_wb_w <= cnt_wb_w + 1;                    end                end                HIT: begin                    w_cm <= 0;                    write_set <= 0;                    state <= IDLE;                end //1/13                FETCH1: begin                    w_cm <= 0;                    if(!i_m_waitrequest) begin                        o_m_read <= 0;                        state <= FETCH2;                    end                end                FETCH2: begin                    if(i_m_readdata_valid) begin                        fetch_write <= 0;            //add 3/9                        if(write_buf) begin                            state <= FETCH3;                            write_set <= fetch_write;		                end else if(read_buf) begin                            state <= IDLE;		                    o_p_readdata_valid <= 1;		                    case(write_addr_buf[1:0])		                        2'b00: o_p_readdata <= i_m_readdata[ 31: 0];		                        2'b01: o_p_readdata <= i_m_readdata[ 63:32];		                        2'b10: o_p_readdata <= i_m_readdata[ 95:64];		                        2'b11: o_p_readdata <= i_m_readdata[127:96];		                    endcase		                end                    end                end                FETCH3: begin                    state <= IDLE;                    write_set <= 0;                end                WB1: begin                    w_cm <= 0;                    o_m_addr <= (fetch_write[0]) ? {wb_addr0, 4'b000} :                                (fetch_write[1]) ? {wb_addr1, 4'b000} :                                (fetch_write[2]) ? {wb_addr2, 4'b000} : {wb_addr3, 4'b000};                    o_m_writedata <= (fetch_write[0]) ? readdata0 :                                      (fetch_write[1]) ? readdata1 :                                      (fetch_write[2]) ? readdata2 : readdata3;                    o_m_write <= 1;                    state <= WB2;                end                WB2: begin                    if(!i_m_waitrequest) begin                        o_m_write <= 0;                        o_m_addr <= {write_addr_buf[24:2], 4'b000};                        o_m_read <= 1;                        state <= FETCH1;                    end                end            endcase // case (state)        end    endendmodule // cache
+```
+
+![](SOC设计_AI_assets/image-0065.png)
+
+**系列文章入口**
+
+|  |
+| --- |
+| [【芯片设计】SoC 101（一）：绪论](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247487169&idx=1&sn=ee364b18f2e474bca64202a4a8b0cd0f&chksm=9740062ca0378f3ab8fe99e8eb245386cc74b62679742baf8ce951b84d793b576003dcf738e6&scene=21#wechat_redirect) |
+| [【芯片设计】FIFO漫谈（零）从无处不在的FIFO开始说起](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247486852&idx=1&sn=a53c95188e74ba2ec6bb2dd39b510e12&chksm=97400569a0378c7fb56d572e479bc1d87bb368082c232bc100fe721a3d5ec33d2ff950e3c736&scene=21#wechat_redirect) |
+| [【芯片设计】计算机体系结构（一）虚拟内存](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247486555&idx=1&sn=aac850d8953a8ebe11186fb1a9133c9e&chksm=974004b6a0378da0ceceeb2dab19522a8dbe66a2af041353502a22879034b505ce8b4db51168&scene=21#wechat_redirect) |
+| [【芯片设计】深入理解AMBA总线（零）绪论](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485988&idx=1&sn=968a8ecc218e1fca016b358fdd2813c0&chksm=974002c9a0378bdf693e6add1881fee0ed47ba4c16354d325fd3f164a32306cafdacc12041df&scene=21#wechat_redirect) |
+| [【芯片设计】握手协议的介绍与时序说明](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485353&idx=1&sn=602ccf45b2fa3c2bc9a1254dc9d10842&chksm=97400f44a03786520bf3371214511d277168f0ec0863b90308b6ce2c8ece2e2321ebb8599f9b&scene=21#wechat_redirect) |
+| [【芯片设计】复位那些小事 —— 复位消抖](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485023&idx=1&sn=8ac6641396fda2e257258127bd299ce7&chksm=97400eb2a03787a44f1994c4b262cbf506432086e915aec38a3f81611a3a384d1b7e6323137b&scene=21#wechat_redirect) |
+| [【芯片设计】快速入门数字芯片设计（一）Introduction](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247488312&idx=1&sn=fd8df508a270483d02e69856213934c7&chksm=97401bd5a03792c369757c1f23c746025aa1d8e7b55e063a7320afcf0eb8d9ce51cb9e54de98&scene=21#wechat_redirect) |
+| [【芯片验证】UVM源码计划（零）下定决心读源码前的自测环节](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247488834&idx=1&sn=c1d11c01cbe55297f12518a203ccdb2b&chksm=97401dafa03794b9a494042723b428084a5f06432dad28c02482061d862256ef664d22976319&scene=21#wechat_redirect) |
+| [【芯片设计】异步电路碎碎念（一） 到底什么是异步电路](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247488891&idx=1&sn=d089bd3c8a90c72ddd4e3a28bbf16594&chksm=97401d96a0379480eb5d363beb8cd1f1f7fe0f8c2c9286660936a058b4e97da9200d8f252585&scene=21#wechat_redirect) |
+| [【芯片设计】从RTL到GDS（一）：Introduction](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247488894&idx=1&sn=478e51eb151fd398ff2bd8c2d6002d3e&chksm=97401d93a037948580602637236714bff48299a3422bede152a38b7f1f10fc1204bec84a0e98&scene=21#wechat_redirect) |
+| [【芯片设计】系统中的可维可测状态记录寄存器设计](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247491368&idx=1&sn=7ac7ac21c1855c421fee407184164ae0&scene=21#wechat_redirect) |
+| [【芯片设计】偶遇编码建议（一）为什么RTL中避免使用task](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247491687&idx=1&sn=ce82a22865b66dcab75ab538a3eaa755&scene=21#wechat_redirect)[‍](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247491687&idx=1&sn=ce82a22865b66dcab75ab538a3eaa755&scene=21#wechat_redirect) |
+| [【systemC的学习日常】安装systemC库并运行第一个demo](https://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247491898&idx=1&sn=f5fdd39f566e504eadd9b4bf3c7a85c4&scene=21#wechat_redirect) |
+
+**其他文章链接**
+
+|  |
+| --- |
+| [【芯片验证】sva\_assertion: 15道助力飞升的断言练习](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485304&idx=1&sn=bb68e3aa3897f12029a0376f558faf83&chksm=97400f95a0378683a7c9fa01f87ee8b4f97dfaa097b1176ac50f946459671bacf7baf985c0fc&scene=21#wechat_redirect) |
+| [【芯片验证】可能是RTL定向验证的巅峰之作](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484940&idx=1&sn=55ae277e60dccb60b20f67fd00b60a6c&chksm=97400ee1a03787f7955cac9e9268d7c5cd750fa74a0b634643811b6cbbe39f207b3c99101c34&scene=21#wechat_redirect) |
+| [【芯片验证】RTL仿真中X态行为的传播 —— 从xprop说起](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484876&idx=1&sn=10d5f9a44768a70f00367e5b4fcb6cdb&chksm=97400d21a0378437a5a48db6829b433ee0fadf5c5788dc5b949701d3628d55b8dc3b3c2b781a&scene=21#wechat_redirect) |
+| [【芯片验证】年轻人的第一个systemVerilog验证环境全工程与解析](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247487134&idx=1&sn=402f2f24e2f1897f59abe099f215807e&chksm=97400673a0378f653b8573d189cec2112b4390981cbe1178de92e80ac1427c73aee13d82e4d7&scene=21#wechat_redirect) |
+
+|  |
+| --- |
+| [【芯片设计】verilog中有符号数和无符号数的本质探究](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485007&idx=1&sn=4019dd90b9665d4237ca4a4218139a70&chksm=97400ea2a03787b4bfccf885b31dfa014df2059b0010b8c2bfc71c886ef901f8bd36247d3e0e&scene=21#wechat_redirect) |
+| [【芯片设计】论RTL中always语法的消失术](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484900&idx=1&sn=0786012d5eaad91ee097787bb847261b&chksm=97400d09a037841f6f80ce341f0a9cab3047b0936f4f0c9ad900a46c0412acd056d702aa2819&scene=21#wechat_redirect) |
+| [【芯片设计】代码即注释，注释即代码](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484906&idx=1&sn=cab1a7294096b5842ea5d2b27acf13fa&chksm=97400d07a03784113124a3dff39e22ff267dc32e96c43ff4b076b07c99153c2ceb0542c2d1ce&scene=21#wechat_redirect) |
+| [【芯片设计】700行代码的risc处理器你确实不能要求太多了](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247485185&idx=1&sn=6b9b44c455d27b24b5c12aba5798a381&chksm=97400feca03786fa08783059d4709b67cba02f733a5f42d993861536226a57459d9aa16c15d4&scene=21#wechat_redirect) |
+
+|  |
+| --- |
+| [入职芯片开发部门后，每天摸鱼之外的时间我们要做些什么呢](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484555&idx=1&sn=02dd18383113f3144f86b1a7603fadce&chksm=97400c66a037857067972999b4e13b88e5c4d6b3fb599f3bf05a24ed47758bfdf0dde10914c2&scene=21#wechat_redirect) |
+| [如何计算系统的outstanding 和 burst length？](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247484775&idx=1&sn=5e40362bf14bba8a101ddf663a867db4&chksm=97400d8aa037849c5b81412607578fcb2024e7e0136b20c55fa7716d9ca9eeb3daa2f1e83be1&scene=21#wechat_redirect) |
+| [芯片搬砖日常·逼死强迫症的关键词不对齐事件](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247486838&idx=1&sn=bab3ea9407974acd2568446c028844c2&chksm=9740059ba0378c8d56abe4fa0be0cb050df804455ea287ae6d4688b44dcaa0023ef003aec442&scene=21#wechat_redirect) |
+| [熟人社会里，一群没有社会价值的局外人](http://mp.weixin.qq.com/s?__biz=MzIxMjc1NDgxOA==&mid=2247486809&idx=1&sn=8cae86ad8adf265b33e6c93e17fe5485&chksm=974005b4a0378ca22d32ee2a3ba9551dcb0624e0253f0395d961327254f0333c11f5a0525203&scene=21#wechat_redirect) |
+
+---
+
+# 8. [SRAM Compiler中的MUX参数]
+
+> 来源：https://mp.weixin.qq.com/s/C_2Z3uUKJHE4IYxFwWDu0g
+> 作者：colonel
+> update 2026/12/26 09 : 55
+
+在 TSMC SRAM Compiler（或大多数业界 Memory Compiler）中，MUX 参数通常指的是 Column Multiplexing (列多路复用) Ratio。它是决定 SRAM 存储阵列物理结构（长宽比、Bank 划分、位线长度）和芯片宏面积的核心参数。
+
+以下是 MUX 参数的具体含义及其对面积的具体影响分析：
+
+## 8.1 MUX 参数的含义
+
+    SRAM 阵列的底层是由多个存储单元（Bitcell）组成的矩阵。在物理实现中，多根存储位线（Bitline）会共享同一个灵敏放大器（Sense Amplifier）和读写数据通道。
+
+- MUX参数大小：代表有多少根列（Bitline）共用一组读写电路和译码逻辑。例如，`MUX=4` 意味着每 4 列共用一个读写通道；`MUX=16` 意味着每 16 列共用一个通道。
+- 与地址容量的物理关系：阵列的 $$行数 = 字长 \div MU$$，$$列数 = 字宽 \times MU$$。例如，一个 32 位字宽的配置中，若 MUX 设置为 16，则实际上物理阵列每行包含 $$32 \times 16 = 51$$ 个存储单元。
+
+## 8.2 MUX 参数对 SRAM 面积的影响
+
+    MUX 数值对面积的影响不是单向的（并非越大越好或越小越好），而是通过改变存储阵列的长宽比和外围辅助电路占比来综合决定的：
+
+1. 对存储阵列（Memory Array）面积的影响
+
+- MUX 较小：行数多、列数少，阵列呈现狭长型。位线较短，虽然单比特访问速度快，但为了容纳大量字线和行译码器，整体面积效率较低。
+- MUX 较大：行数少、列数多，阵列呈现扁平型。此时位线电容增加，可能需要更长的位线走线来布局，同时会增加阵列内部的走线拥塞，间接限制了面积的优化。
+
+2. 对外围电路（Periphery）面积的影响
+
+- MUX 增大：意味着每组外围电路（如 Sense Amp、预充电路）服务的 Bitcell 增多。因此外围电路的数量减少，从而节省了外围电路的面积。
+- MUX 过小：外围电路密集，译码器和放大器过多，导致外围电路面积急剧膨胀。
+
+3. 总面积的综合结论
+
+- 在 MUX 较小时：增加 MUX 值可以显著减小外围电路数量，降低总体面积。
+- 在 MUX 较大时：继续增大 MUX 会导致存储阵列内部的寄生参数过大，为了保证时序和稳定性，编译器被迫插入更多的隔离带（Isolation）或增加驱动电路，可能导致面积不降反增，或者使得形状过于扁平，不利于 SoC 的整体布局布线。
+
+## 8.3 设计建议
+
+选择 MUX 参数时，通常需要在面积、功耗和读写速度之间做折中：
+
+- 面积折中：大多数工艺下，`MUX=4` 到 `MUX=16` 是面积效率相对平衡的区间。
+- 物理约束：过大的 MUX 会导致 SRAM 过于扁平，不仅占用大量面积，还可能导致电源引脚（PG Strap）无法良好覆盖，影响后端布局布线（APR）的性能。
+
+   
+
+![](SOC设计_AI_assets/image-0066.png)
+
+实际操作过程中，最保险的还是生成DATASHETT下在满足timing的条件下，进行比对查看。以上是根据经验来看。
+
+---
+
+# 9. Credit传输与Valid握手传输区别
+
+> 来源：https://mp.weixin.qq.com/s/BIBNiZWpInT-dtVxDxWZkA
+> 作者：芯想事珹
+> update 2026/12/26 10 : 44
+
+![](SOC设计_AI_assets/image-0067.gif)
+
+Credit传输与Valid握手传输区别
+
+在芯片设计、高速接口开发中，Credit传输和信号握手（如Valid-Ready）是两个高频出现的概念，很多工程师刚接触时都会混淆——它们看似都和“数据传输”相关，甚至经常同时出现，但本质上完全是两回事。
+
+简单来说，两者的核心定位截然不同，通俗来讲：信号握手管“这一次能不能发”，Credit传输管“总共还能发多少”。
+
+信号握手是“即时同步”，解决的是“发方什么时候发、收方什么时候收”的问题；Credit传输是“全局管控”，解决的是“发太快导致收方缓存溢出”的问题。两者协同工作，才能实现高速、可靠的数据传输。
+
+**1. 信号握手（以Valid-Ready为例）**
+
+信号握手最典型的就是Valid-Ready握手协议，它是一种时序同步机制，核心作用是确认“当前这一拍数据能不能正常传输”。
+
+它的逻辑很简单：发方给出Valid信号（表示“我有数据要发”），收方给出Ready信号（表示“我准备好了，能接收”），只有当两个信号同时为高时，数据才会在这一拍完成传输。
+
+这种机制的特点是“只管当下”，不关心收方后续还有多少缓存空间，只要当前收方能接收，就可以传输。像AXI总线、简单并行接口等，都广泛使用这种握手方式，实现单次数据的可靠同步。
+
+**2. Credit 传输**
+
+Credit传输（基于信用量的流量控制），本质是一种端到端的流量控制机制，核心作用是防止收方缓存被撑爆。
+
+它的工作流程很形象：收方先告诉发方自己还有多少缓存位置（这个数量就是Credit，相当于“流量配额”）；发方每发送一个数据，就消耗1个Credit，当Credit减到0时，发方就会停止发送，直到收方释放缓存、Credit增加后，再继续传输。
+
+这种机制适合高速串行接口，比如PCIe、SRIO、以太网等，这些场景下数据传输速度极快，一旦发方无节制发送，很容易导致收方缓存溢出、数据丢失，而Credit就相当于“限流阀”，保障传输的稳定性。
+
+**3. 关键关联：Credit依赖握手，协同实现高速可靠传输**
+
+虽然两者本质不同，但在实际应用中，它们几乎是“绑定出现”的。绝大多数高速接口的传输逻辑，都是“Valid-Ready握手+Credit流量控制”的组合。
+
+比如PCIe接口中，Valid-Ready握手负责逐拍确认数据传输的时机，确保每一个数据都能被同步接收；而Credit传输则负责全局管控，根据收方缓存情况，限制发方的总发送量，避免溢出。
+
+握手解决“单次传输的同步问题”，Credit解决“整体传输的流量问题”，二者结合，才能实现高速、无丢失、高可靠的数据传输。
+
+**4. 最后划重点**
+
+信号握手：时序同步，管“当下能不能传”，典型场景AXI、并行接口；
+
+Credit传输：流量控制，管“总共能传多少”，典型场景PCIe、以太网；
+
+二者不是同一概念，但高度相关，协同支撑高速接口的稳定运行。
+
+搞懂这两个概念，不管是芯片接口设计、协议调试，还是日常技术沟通，都能更清晰高效。
+
+**END**
+
+![](SOC设计_AI_assets/image-0068.jpg)

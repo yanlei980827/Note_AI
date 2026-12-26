@@ -31,6 +31,7 @@
 　　[4.5 后仿策略：构建可签核的测试全集](#45-后仿策略构建可签核的测试全集)  
 　　[4.6 执行流程：从 SDC 到最终交付](#46-执行流程从-sdc-到最终交付)  
 　　[4.7 交付的最终形态](#47-交付的最终形态)  
+[5. 后仿Violation排查指南](#5-后仿violation排查指南)  
 
 <!-- toc-end -->
 
@@ -514,3 +515,188 @@ create\_clock -add
 ---
 
 **互动：**你们团队目前的后仿 checklist，是否已经能追溯到具体的 SDC 命令与设计规格？欢迎分享实践经验。
+
+---
+
+# 5. 后仿Violation排查指南
+
+> 来源：https://mp.weixin.qq.com/s/PgAUTMPNye8x5Td-ks5wyg
+> 作者：芯想事珹
+> update 2026/12/26 10 : 46
+> **已截图**
+
+![](后仿_AI_assets/image-0005.gif)
+
+![](后仿_AI_assets/image-0006.png)
+
+**后仿Violation**
+
+**排查指南**
+
+**前言**
+
+RTL仿真过了，到后仿验证直接炸。日志几千行，扫一眼全是violation，根本不知道先看哪条。
+
+后仿真，又称时序仿真或门级仿真，是集成电路设计流程中布局布线完成后进行的验证技术，通过提取版图设计产生的寄生参数（如互连电阻、耦合电容等），结合器件参数构建等效电路模型，进行时序分析和信号完整性验证。
+
+**壹**
+
+**先看脚本，别急看波形**
+
+第一次上后仿盯着波形找了两小时，最后发现是SDF根本没反标进去，延迟全是零。所以现在习惯先把脚本过一遍，确认环境没问题再说其他的。
+
+**1. 编译阶段关键命令：**
+
+一份典型的后仿编译命令长这样：
+
+```
+vcs -q -debug_region=lib+cell -kdb -top tb -full64 -sv \
+    -timescale=1ns/1ps -l vcs.log \    -debug_access+all +neg_tchk -negdelay +pulse_e/0 +pulse_r/0 \    +sdf -skipcell=<sdf.sdf> -verbose \    +toptconfigfile=notimingchk.cfg +vcs+initreg+random \    +sdfverbose +error+10000 +lint=TFIPC-L \
+```
+
+几个漏了就会出奇怪问题的选项：
+
+```
+-debug_region=lib+cell
+```
+
+没这个，调试时标准单元内部信号都看不到。
+
+```
++neg_tchk / -negdelay
+```
+
+hold path延迟经常是负数，不加这两个会误报。
+
+```
+ +vcs+initreg+random
+```
+
+寄存器随机初始化，不然X态可能一直藏着。
+
+```
++error+10000
+```
+
+把warning变error，很多隐患只有warning级别。
+
+**2. 运行阶段与 SDF 反标：**
+
+```
+# 运行仿真
+./simv_post +neg_tchk +sdfverbose +define+SDF_MAX 2>&1 | tee post_sim.log
+```
+
+```
+// Testbench 中指定反标文件
+initial begin    $sdf_annotate("design.sdf", top.u_dut, , , "MAXIMUM");end
+```
+
+注意反标语句中的逗号。反标有没有生效，看日志里有没有各个 instance 的延迟加载信息。如果某个模块延迟一直是 0，那这个模块报的 violation 基本不用信。
+
+**贰**
+
+**Violation分三种，对着查**
+
+**1. Setup / Hold Time Violation：**
+
+数量最多，也最容易把人搞懵。日志大概长这样：
+
+```
+Error: (SDFRTS) Setup time violation on D input of reg_reg[7:0]
+       Relative time 1245.36 ns, data arrival 0.12 ns after requiredError: (SDFRTS) Hold time violation on D input of reg_reg[7:0]       Relative time 1245.36 ns, data arrival -0.05 ns before required
+```
+
+原因通常就几个：时钟树 skew 太大、组合路径综合约束给松了、跨时钟域没有做同步。CDC 问题这类在 RTL 仿真里完全看不出来，只有加了真实延迟才会暴露。
+
+查的时候先做这几件事：
+
+- 同一时刻RTL仿真和后仿的波形对比一下，信号不一致的地方就是入口
+- 确认这个instance的SDF反标有没有成功，延迟不是零
+- 用 Verdi 点开数据路径，看哪级延迟贡献最大
+
+**2. Minimum Pulse Width Violation：**
+
+时钟或复位的高/低电平持续时间不够，典型日志：
+
+```
+Warning: (SDFWID) Minimum pulse width violation on CLK input of FF_X1
+         Actual width: 0.48 ns, Required: 0.50 ns
+```
+
+十次有八次是门控时钟（Clock Gating）的使能信号和时钟沿撞上了，产生毛刺。波形放大看时钟沿附近，有时候那个 glitch 窄到差点看漏。
+
+**3. X 态传播 Violation：**
+
+前面两类没处理好，经常就会顺带出这个。
+
+```
+Warning: X propagation detected at time 1250.00 ns
+         Signal: data_bus[31:0] = 32'hXXXX_XXXX         Source: reg_file triggered by timing violation
+```
+
+X 态报在哪里不重要，重要的是它从哪里来的。沿着信号往上游找，找到第一个变成 X 的节点，那才是真正要处理的地方。
+
+**叁**
+
+**定位方法，按顺序来**
+
+**方法一：分模式跑（先做这个）**
+
+Setup（MAX 延迟）和 Hold（MIN 延迟）分成两次单独跑。混在一起很难判断是哪个方向的问题，分开之后范围一下就窄了很多。
+
+```
+# Setup 检查 —— 使用 MAX 延迟
+vcs -f netlist.fv -sdf max:top.u_dut:design_max.sdf +define+SDF_MAX ..../simv_post +define+SDF_MAX -tfile timing_setup.tfile# Hold 检查 —— 使用 MIN 延迟vcs -f netlist.fv -sdf min:top.u_dut:design_min.sdf +define+SDF_MIN ..../simv_post +define+SDF_MIN +notimingcheck
+```
+
+**方法二：X 态监测模块**
+
+Testbench 里加一个小模块，X 态一出现就 stop，保留现场再去 Verdi 里看：
+
+```
+modulex_monitor(input wire clk, input wire [31:0] data_bus, input wire valid);
+    always @(negedge clk) begin        if(valid && (^data_bus === 1'bx)) begin            $display("[X_DETECT] Time=%0t, X on data_bus", $time);            $display("  Path: %m");            #1 $stop;        end    endendmodule// 顶层例化x_monitor u_xmon(.clk(clk), .data_bus(dut.data_out), .valid(dut.valid));
+```
+
+Verdi也有自动扫X的功能，配合用：
+
+```
+verdi -ssf dump.fsdb -findX   # 自动列出设计中所有 X 态信号
+```
+
+**方法三：UCLI 单步（最后手段）**
+
+前两个方法都没定位到，用 UCLI 单步推。比较费时间，但基本上能把问题钉死。
+
+```
+./simv_post -ucli -do debug.tcl
+```
+
+```
+# debug.tcl
+run 10nsscope top.u_dutshowvarsstep
+```
+
+**肆**
+
+**遇到后仿 violation 的顺序**
+
+我自己的习惯是这个顺序，一般不会走弯路：
+
+- 先检查脚本：SDF 反标有没有进去，关键选项有没有漏，这步省不了
+- 分离 Setup/Hold 跑：先搞清楚是哪个方向的问题，配合+sdfverbose看覆盖范围
+- X 态追溯：x\_monitor抓现场，Verdi -findX找源头
+- UCLI 单步：上面都没定位的，这个能钉死
+
+没什么特别的，就是别一上来就盯波形，先把环境确认好，省很多时间。
+
+✦
+
+✧
+
+**END**
+
+✦
+
+![](后仿_AI_assets/image-0007.jpg)

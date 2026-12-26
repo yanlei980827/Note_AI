@@ -88,6 +88,13 @@
 　　　　[1.17.2 附录 B：通信节点对（Communicating Nodes）](#1172-附录-b通信节点对communicating-nodes)  
 　　　　[1.17.3 自检小问题](#1173-自检小问题)  
 　　　　[1.17.4 答案](#1174-答案)  
+[2. CHI总线概述1：Cache的基本介绍](#2-chi总线概述1cache的基本介绍)  
+　　　　[2.0.1 Cache 是什么](#201-cache-是什么)  
+　　　　[2.0.2 Cache 写命中策略](#202-cache-写命中策略)  
+　　　　[2.0.3 Cache 写未命中策略](#203-cache-写未命中策略)  
+　　　　[2.0.4 Cache Line 介绍](#204-cache-line-介绍)  
+　　　　[2.0.5 Cache 地址映射方法](#205-cache-地址映射方法)  
+　　　　[2.0.6 Cache 替换策略](#206-cache-替换策略)  
 
 <!-- toc-end -->
 
@@ -1236,3 +1243,825 @@ CHI 链路用统一的时钟（CLK），有复位（RESET）和初始化序列�
 2. 多了 **UCE（Unique Clean Empty，空行）** 和 **UDP（Unique Dirty Partial，部分脏行）**。UCE 支持「写之前先占坑拿独家权限、但先不取数据」的省带宽操作；UDP 支持「只改了部分字节的独家行」，驱逐时要和下一级缓存/内存合并成完整行。
 
 3. HN-F 是**一致性裁决中枢**：它是 PoC（保证所有代理看到同一份副本）和 PoS（同地址事务的串行化点），负责监听相关 RN-F、汇总监听响应、给请求方回单一响应，还可含目录/监听过滤器。DMT 让 SN 把数据**直接发给请求方**、DCT 让对等 RN-F 把数据**直接转发给请求方**（FwdNID/FwdTxnID 指定收件人），都绕开了 HN 中转、省一跳延迟和带宽；HN 靠请求方的 CompAck 才知道事务完成、释放资源。
+
+---
+
+# 2. CHI总线概述1：Cache的基本介绍
+
+> 来源：https://mp.weixin.qq.com/s/auJ_n1O0mqfhlX-LMmjChw
+> 作者：王昊宇
+> update 2026/12/26 10 : 53
+
+在学习 CHI 之前，必须先理解一个基础问题：**为什么系统中会出现一致性问题？**
+
+答案其实和 Cache 直接相关。
+
+现代 CPU 不会每次都直接访问 DDR。DDR 容量大，但访问延迟高；CPU 频率高，如果每条指令、每个数据都直接从 DDR 读取，性能会非常差。因此，CPU 内部会设计多级 Cache，用来缓存最近访问过的指令和数据。
+
+Cache 的存在极大提升了系统性能，但也带来了一个问题：**同一份数据，可能同时存在于多个地方。**
+
+例如：
+
+```
+DDR 中有一份数据
+CPU0 的 D-Cache 中可能也有一份
+CPU1 的 D-Cache 中可能也有一份
+系统级 Cache 中也可能有一份
+DMA / NPU / GPU 也可能访问这块内存
+```
+
+当多个模块同时访问同一片地址空间时，就需要考虑：
+
+```
+谁的数据是最新的？
+谁可以修改？
+谁需要失效？
+谁需要写回？
+```
+
+这些问题就是后面 CHI 一致性协议要解决的核心问题。
+
+所以在正式进入 CHI 之前，本章先介绍 Cache 的几个基础概念：
+
+```
+1. Cache 是什么
+2. Cache 写命中策略：Write Back 和 Write Through
+3. Cache 写未命中策略：Write Allocate 和 Write Non-Allocate
+4. Cache Line 是什么
+5. Cache 地址映射方法
+6. Cache 替换策略
+```
+
+### 2.0.1 Cache 是什么
+
+Cache 是位于 CPU 和主存之间的高速缓存。
+
+它的作用可以概括为一句话：
+
+```
+把 CPU 最近可能使用的数据放在离 CPU 更近、更快的位置。
+```
+
+一个典型的多级存储结构如下：
+
+```
+CPU Core
+   ↓
+L1 I-Cache / L1 D-Cache
+   ↓
+L2 Cache
+   ↓
+L3 Cache / LLC
+   ↓
+  DDR
+```
+
+越靠近 CPU，访问速度越快，但容量越小；越靠近 DDR，容量越大，但访问延迟越高。
+
+```
+L1 Cache：速度最快，容量较小，通常每个 Core 私有
+L2 Cache：容量比 L1 大，速度稍慢，可能私有也可能共享
+L3 / LLC：容量更大，通常多个 Core 共享
+DDR：容量最大，但访问延迟最高
+```
+
+### 2.0.2 Cache 写命中策略
+
+当 CPU 写一个地址时，如果这个地址已经在 Cache 中，就叫 **Write Hit，写命中**。
+
+写命中时，Cache 系统需要决定一个问题：
+
+```
+CPU 写 Cache 后，要不要立刻把数据写到下一级 Cache 或 DDR？
+```
+
+常见有两种策略：
+
+```
+Write Back
+Write Through
+```
+
+Write Through 的含义是：
+
+```
+CPU 写 Cache 的同时，也把数据写到下一级存储。
+```
+
+例如：
+
+```
+CPU 写 L1 Cache
+   ↓
+L1 Cache 更新
+   ↓
+同时把数据写到 L2 / L3 / DDR
+```
+
+它的特点是：**Cache 和下一级存储始终保持较新的一致状态。**
+
+```
+CPU Write
+   ↓
+L1 Cache Hit
+   ↓
+更新 L1 Cache
+   ↓
+继续写下一级 Cache / Memory
+```
+
+优点：
+
+```
+一致性处理相对简单
+下一级存储中的数据比较新
+发生替换时不需要额外写回 dirty line
+```
+
+缺点：
+
+```
+写流量很大
+每次写都要向下传递
+性能和带宽压力较大
+```
+
+例如 CPU 对一个变量连续写 100 次，如果使用 Write Through，可能会向下一级产生 100 次写操作。
+
+Write Back 的含义是：
+
+```
+CPU 写命中时，只更新 Cache，不立刻写下一级存储。
+```
+
+只有当这条 Cache Line 将来被替换出去时，如果它被修改过，才会写回下一级存储。
+
+因此 Write Back Cache 中通常需要一个 **Dirty bit**。
+
+```
+Dirty = 0：Cache Line 是干净的，和下一级数据一致
+Dirty = 1：Cache Line 被修改过，比下一级数据更新
+```
+
+写命中流程：
+
+```
+CPU Write
+   ↓
+L1 Cache Hit
+   ↓
+更新 L1 Cache
+   ↓
+设置 Dirty bit = 1
+   ↓
+暂时不写下一级
+```
+
+当这条 line 将来被替换时：
+
+```
+如果 Dirty = 0：
+    直接丢弃
+
+如果 Dirty = 1：
+    先写回下一级 Cache / Memory
+    再释放这个 Cache Line
+```
+
+Write Back 的优点：
+
+```
+减少写流量
+性能更好
+适合高频写操作
+```
+
+缺点：
+
+```
+一致性管理更复杂
+下一级存储中的数据可能不是最新的
+需要维护 dirty 状态
+被替换时可能产生 writeback
+```
+
+这也是 Cache Coherency 问题产生的重要原因之一。
+
+例如：
+
+```
+CPU 修改了某个数据
+数据只在 D-Cache 中更新
+DDR 中还是旧数据
+DMA 如果直接读 DDR，就可能读到旧值
+```
+
+所以在一致性系统中，其他节点访问这块数据时，可能需要通过 Snoop 找到拥有最新 dirty 数据的 Cache。
+
+### 2.0.3 Cache 写未命中策略
+
+“写未命中”即 **Write Miss**。
+
+也就是：
+
+```
+CPU 要写某个地址
+但这个地址对应的 Cache Line 当前不在 Cache 中
+```
+
+这时 Cache 系统需要决定：
+
+```
+要不要先把这条 Cache Line 读进 Cache，然后再写？
+```
+
+常见策略有两种：
+
+```
+Write Allocate
+Write Non-Allocate
+```
+
+Write Allocate 的含义是：
+
+```
+写 miss 时，先把对应的 Cache Line 从下一级存储读入 Cache，然后再修改 Cache 中的数据。
+```
+
+流程如下：
+
+```
+CPU Write
+   ↓
+Cache Miss
+   ↓
+从下一级读取整个 Cache Line
+   ↓
+填入 Cache
+   ↓
+修改其中对应的字节 / word
+   ↓
+如果是 Write Back Cache，则设置 Dirty bit
+```
+
+也就是说，即使 CPU 只是写其中 4 个字节，Cache 也通常会把整个 Cache Line 读进来。
+
+例如 Cache Line 是 64B：
+
+```
+CPU 只写 4B
+但系统可能先读入整个 64B Cache Line
+然后修改其中 4B
+```
+
+Write Allocate 的优点是：
+
+```
+如果后续还会继续访问这个地址附近的数据，可以命中 Cache
+适合具有局部性的写操作
+```
+
+缺点是：
+
+```
+如果这个地址只写一次，后面再也不用，就会浪费一次读 Cache Line 的开销
+```
+
+Write Allocate 通常和 Write Back 搭配使用：
+
+```
+Write Back + Write Allocate
+```
+
+这是现代 CPU D-Cache 中很常见的组合。
+
+Write Non-Allocate 的含义是：
+
+```
+写 miss 时，不把这条 Cache Line 分配进 Cache，而是直接把写请求发送到下一级存储。
+```
+
+流程如下：
+
+```
+CPU Write
+   ↓
+Cache Miss
+   ↓
+不分配 Cache Line
+   ↓
+直接写下一级 Cache / Memory
+```
+
+这种方式也叫：
+
+```
+No Write Allocate
+Write Around
+```
+
+它的优点是：
+
+```
+避免一次性写数据污染 Cache
+减少无用的 Cache Line 填充
+```
+
+缺点是：
+
+```
+如果后续又访问同一地址，仍然会 miss
+无法利用写后的局部性
+```
+
+Write Non-Allocate 常和 Write Through 搭配：
+
+```
+Write Through + Write Non-Allocate
+```
+
+因为既然写命中时都要写到下一级，那么写 miss 时也可以直接写下一级，不一定要把 line 拉进 Cache。
+
+### 2.0.4 Cache Line 介绍
+
+Cache Line 是 Cache 和内存之间数据搬运的基本单位。
+
+CPU 访问内存时，看起来可能只是读写一个字节、一个 word 或一个 double word，但 Cache 和下一级存储之间通常按一整条 Cache Line 传输。
+
+例如：
+
+```
+Cache Line Size = 64B
+```
+
+那么地址：
+
+```
+0x1000 ~ 0x103F
+```
+
+属于同一条 Cache Line。
+
+如果 CPU 访问地址 `0x1004`，Cache miss 后，系统通常不是只读取 `0x1004` 对应的 4B，而是把：
+
+```
+0x1000 ~ 0x103F
+```
+
+整个 64B 拉入 Cache。
+
+一条 Cache Line 不只有数据本身，还会有一些元信息。
+
+可以抽象成：
+
+```
+Cache Line
+├── Valid bit
+├── Dirty bit
+├── Tag
+├── State bits
+└── Data block
+```
+
+其中：
+
+```
+Valid bit：表示这条 Cache Line 是否有效
+Dirty bit：表示这条 Cache Line 是否被修改过
+Tag：用于判断这条 Cache Line 对应哪个内存地址
+State bits：在一致性系统中表示 line 的一致性状态
+Data block：真正缓存的数据
+```
+
+在普通 Cache 中，可能只需要 valid、dirty、tag。
+
+在支持一致性的 Cache 中，还需要维护更多状态，例如：
+
+```
+Invalid
+Shared Clean
+Unique Clean
+Unique Dirty
+Shared Dirty
+```
+
+### 2.0.5 Cache 地址映射方法
+
+Cache 比 DDR 小得多，所以一个内存地址进入 Cache 时，必须有一种规则决定：
+
+```
+这个地址的数据应该放到 Cache 的哪个位置？
+```
+
+这就是 Cache 的地址映射方法。
+
+常见有三种：
+
+```
+1. 直接映射 Direct Mapped Cache
+2. 全相联映射 Fully Associative Cache
+3. 组相联映射 Set Associative Cache
+```
+
+现代 CPU 最常用的是 **组相联映射**。
+
+Cache 访问时，地址通常被拆成三部分：
+
+```
+|        Tag        |      Index      |      Offset      |
+```
+
+它们的作用是：
+
+| 字段 | 作用 |
+| --- | --- |
+| Offset | 选择 Cache Line 内部的字节 |
+| Index | 选择 Cache 中的某个 set |
+| Tag | 判断这个 set 里的数据是不是目标地址 |
+
+假设：
+
+```
+Cache Line Size = 64B
+```
+
+那么：
+
+```
+Offset = log2(64) = 6 bit
+```
+
+也就是说，地址低 6 bit 用来选择一条 Cache Line 内部的具体字节。
+
+#### 2.0.5.1 直接映射 Cache
+
+直接映射的规则是：
+
+```
+一个内存 block 只能放到 Cache 中唯一一个位置。
+```
+
+假设 Cache 有 8 条 Cache Line：
+
+```
+Cache Line 0
+Cache Line 1
+Cache Line 2
+Cache Line 3
+Cache Line 4
+Cache Line 5
+Cache Line 6
+Cache Line 7
+```
+
+与内存 block 的映射关系为：
+
+```
+Block 0  -> Cache Line 0
+Block 1  -> Cache Line 1
+Block 2  -> Cache Line 2
+...
+Block 7  -> Cache Line 7
+Block 8  -> Cache Line 0
+Block 9  -> Cache Line 1
+```
+
+可以看到：
+
+```
+Block 0 和 Block 8 都只能放在 Cache Line 0
+```
+
+如果程序反复访问 Block 0 和 Block 8，它们就会互相替换，导致频繁 miss。
+
+直接映射的特点是：
+
+```
+硬件简单
+访问速度快
+Tag 比较器少
+但是冲突 miss 严重
+```
+
+#### 2.0.5.2 全相联 Cache
+
+全相联的规则是：
+
+```
+一个内存 block 可以放到 Cache 中任意一个位置。
+```
+
+也就是说，它没有固定 index。
+
+访问时，需要把目标地址的 tag 和 Cache 中所有 line 的 tag 同时比较。
+
+地址结构可以理解为：
+
+```
+|        Tag        |      Offset      |
+```
+
+因为没有 index，所以硬件需要做大规模并行比较。
+
+全相联的特点是：
+
+```
+冲突 miss 最少
+空间利用率最高
+但是硬件代价最大
+功耗和延迟也更高
+```
+
+所以全相联通常不适合做很大的数据 Cache。
+
+它更常见于：
+
+```
+TLB
+小型 buffer
+Victim Cache
+CAM 类结构
+```
+
+#### 2.0.5.3 组相联 Cache
+
+组相联是直接映射和全相联之间的折中。
+
+它的规则是：
+
+```
+Cache 被分成多个 set
+每个 set 中有多个 way
+一个内存 block 先根据 index 映射到某个 set
+然后可以放在这个 set 中的任意一个 way
+```
+
+例如一个 4-way set associative Cache：
+
+```
+Set 0:
+  Way 0
+  Way 1
+  Way 2
+  Way 3
+
+Set 1:
+  Way 0
+  Way 1
+  Way 2
+  Way 3
+
+Set 2:
+  Way 0
+  Way 1
+  Way 2
+  Way 3
+```
+
+某个地址根据 index 映射到 Set 1，那么它只能放在：
+
+```
+Set 1 Way 0
+Set 1 Way 1
+Set 1 Way 2
+Set 1 Way 3
+```
+
+不能放到 Set 0 或 Set 2。
+
+组相联 Cache 的访问流程是：
+
+```
+CPU 访问地址
+   ↓
+用 Index 找到目标 Set
+   ↓
+同时读取该 Set 内所有 Way 的 Tag
+   ↓
+并行比较 Tag
+   ↓
+某个 Way 命中，则 Cache Hit
+   ↓
+全部不命中，则 Cache Miss
+```
+
+#### 2.0.5.4 组相联 Cache 示例
+
+假设一个 Cache 参数如下：
+
+```
+Cache Size = 32KB
+Cache Line Size = 64B
+Associativity = 4-way
+```
+
+首先计算 Cache Line 总数：
+
+```
+32KB / 64B = 512 条 Cache Line
+```
+
+因为是 4-way，所以每个 set 有 4 条 line：
+
+```
+Set 数量 = 512 / 4 = 128 个 set
+```
+
+因此：
+
+```
+Offset = log2(64)  = 6 bit
+Index  = log2(128) = 7 bit
+```
+
+如果地址宽度是 32 bit，那么：
+
+```
+Tag = 32 - 7 - 6 = 19 bit
+```
+
+所以地址拆分为：
+
+```
+| Tag 19 bit | Index 7 bit | Offset 6 bit |
+```
+
+整个 Cache 可以表示为：
+
+```
+128 sets × 4 ways × 64B = 32KB
+```
+
+### 2.0.6 Cache 替换策略
+
+当发生 Cache miss 时，如果目标 set 里还有无效 way，那么可以直接把新的 Cache Line 放进去。
+
+但如果目标 set 已经满了，就必须选择其中一个 way 踢出去。
+
+这个被踢出去的 Cache Line 叫：
+
+```
+Victim Line
+```
+
+选择 victim line 的规则就是 Cache 替换策略。
+
+#### 2.0.6.1 替换的基本流程
+
+以组相联 Cache 为例：
+
+```
+CPU 访问地址
+   ↓
+Cache Miss
+   ↓
+根据 Index 找到目标 Set
+   ↓
+检查 Set 内是否有 invalid way
+   ↓
+如果有，直接填入 invalid way
+   ↓
+如果没有，根据替换策略选择 victim way
+   ↓
+如果 victim line 是 clean，直接丢弃
+   ↓
+如果 victim line 是 dirty，先 writeback
+   ↓
+新 Cache Line 填入 victim way
+```
+
+注意一个关键点：
+
+```
+替换只发生在当前 set 内。
+```
+
+即使别的 set 还有空 way，也不能把当前地址放过去。
+
+#### 2.0.6.2 替换方法1：Random，随机替换
+
+随机替换就是随机选择一个 way 作为 victim。
+
+优点：
+
+```
+硬件简单
+实现成本低
+不会出现复杂状态维护
+```
+
+缺点：
+
+```
+可能踢掉马上要再次使用的数据
+性能不可控
+```
+
+随机替换虽然听起来简单，但在某些场景下效果并不差，尤其是硬件成本要求较低时。
+
+#### 2.0.6.3 替换方法2：先进先出
+
+```
+最早进入这个 set 的 Cache Line 最先被替换。
+```
+
+它不关心这条 line 最近有没有被访问，只看进入 Cache 的时间。
+
+优点：
+
+```
+实现简单
+只需要维护进入顺序
+```
+
+缺点：
+
+```
+可能把频繁访问的数据踢出去
+不能很好反映数据的使用热度
+```
+
+#### 2.0.6.4 替换方法3：LRU，最近最少使用
+
+LRU 全称是：
+
+```
+Least Recently Used
+```
+
+含义是：
+
+```
+优先替换最久没有被访问的 Cache Line。
+```
+
+它基于一个假设：
+
+```
+如果一条 Cache Line 很久没被访问，那么它未来短时间内也可能不会被访问。
+```
+
+LRU 的效果通常较好，但真正精确 LRU 的硬件开销比较大。
+
+例如一个 8-way set，如果要精确记录 8 个 way 的访问新旧顺序，需要维护比较复杂的状态。
+
+所以在现代 CPU 中，真正完全精确的 LRU 并不总是使用，尤其是在高相联度 Cache 中。
+
+#### 2.0.6.5 替换方法4：Pseudo-LRU，伪 LRU
+
+Pseudo-LRU 是 LRU 的近似实现。
+
+它不精确记录所有 way 的完整访问顺序，而是用较少的状态位近似判断哪个 way 更久没被使用。
+
+常见方式是 Tree-PLRU。
+
+以 4-way 为例，可以抽象成：
+
+```
+          bit0
+        /      \
+     bit1      bit2
+    /   \      /   \
+ Way0 Way1  Way2 Way3
+```
+
+每次访问某个 way 时，更新路径上的 bit，表示这一侧刚被访问过。下次替换时，就沿着 bit 指向的方向选择一个相对较久未使用的 way。
+
+Pseudo-LRU 的特点是：
+
+```
+硬件成本比精确 LRU 低
+效果通常比随机替换好
+是工程上常见的折中方案
+```
+
+#### 2.0.6.6 替换方法5：重引用间隔预测
+
+现代较大的 Cache，尤其是 LLC，可能会使用更复杂的替换思想，例如 RRIP。
+
+RRIP 全称是：
+
+```
+Re-Reference Interval Prediction
+```
+
+它关注的问题不是简单的“谁最久没用”，而是预测：
+
+```
+这条 Cache Line 未来多久之后会再次被访问？
+```
+
+每条 Cache Line 可以维护一个小的预测值，例如 RRPV：
+
+```
+RRPV 小：认为很快会再次访问，不容易被替换
+RRPV 大：认为短期内不太会再次访问，优先被替换
+```
+
+这种策略可以缓解一种问题：
+
+```
+大量只访问一次的数据进入 Cache，污染原本有复用价值的数据。
+```
+
+所以 RRIP 类策略在大容量 Cache 中比较有意义。

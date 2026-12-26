@@ -69,6 +69,7 @@
 　　[6.9 为什么现代UVM不用program](#69-为什么现代uvm不用program)  
 　　[6.10 总结](#610-总结)  
 　　[6.11 参考文献](#611-参考文献)  
+[7. \[sv规范\] seq和transaction出现重名变量时randomize() with约束怎么写](#7-sv规范-seq和transaction出现重名变量时randomize-with约束怎么写)  
 
 <!-- toc-end -->
 
@@ -1441,3 +1442,51 @@ program 的 initial 在 t=10 跑完（第 14 行），于是整场仿真�
 ## 6.11 参考文献
 
 IEEE Std 1800-2017, IEEE Standard for SystemVerilog—Unified Hardware Design, Specification, and Verification Language. §24 Program block（§24.3 语法与约束、§24.3.1 调度语义、§24.3.2 无 clocking block 的端口交互、§24.4 Eliminating testbench races、§24.5 Blocking tasks）；§14 Clocking blocks。
+
+---
+
+# 7. [sv规范] seq和transaction出现重名变量时randomize() with约束怎么写
+
+> 来源：https://mp.weixin.qq.com/s/kfab21ZvoYsTMDtZxYX9NA
+> 作者：sopho
+> update 2026/12/26 10 : 46
+
+在 SystemVerilog 的 UVM 验证环境中，当你使用 item.randomize() with { ... } 这种语法时，约束块中标识符的解析遵循作用域搜索优先级。
+
+1. this 指向
+
+在 randomize() with { ... } 语句中，this 显式指向当前调用 randomize 的对象（即 Transaction/Item），而不是包含它的 Sequence。
+
+- this: 指向被随机化的对象实例（Transaction）。
+
+- local::this: 指向包含这段代码的当前对象实例（Sequence）。
+
+2. 作用域解析规则
+
+当你在 with 约束中写一个变量名（不带 this. 前缀）时，解析顺序如下：
+
+1. 被随机化对象的属性（Transaction 中的变量）。
+
+2. 当前局部作用域的变量（Sequence 中的 body() 方法体变量或 Sequence 类变量）。
+
+如果你在两个类中定义了同名变量，就会产生歧义。这时就需要用到 local:: 限定符。
+
+3. 代码示例对比
+
+假设你有以下两个类：
+
+```
+class my_trans extends uvm_sequence_item;
+    rand int data;    int addr; // 注意：trans 里也有 addrendclass
+class my_seq extends uvm_sequence;    int addr = 32'h1000; // sequence 里的 addr    task body();        my_trans tr = my_trans::type_id::create("tr");            // 约束写法解析：        tr.randomize() with {            data == addr;        // 这里的 addr 优先匹配 tr.addr                           // 如果 tr 里没定义 addr，才会匹配 seq.addr                  data == this.addr;   // 这里的 this 明确指向 tr，所以匹配 tr.addr                  data == local::addr; // 这里的 local:: 明确指向 seq，所以匹配 seq.addr (0x1000)        };    endtaskendclass
+```
+
+总结
+
+- 不加前缀：先找 Transaction，找不到再找 Sequence。
+- 使用 this.：强制指向 Transaction（即 tr）。
+- 使用 local::：强制指向 Sequence（即调用 randomize() 的上下文）。
+
+建议： 为了代码的可读性和避免因类重构（比如以后给 Transaction 增加了一个同名变量）导致的 Bug，在 with 约束中引用 Sequence 变量时，始终建议使用 local::。
+
+![](SV_AI_assets/image-0029.jpg)

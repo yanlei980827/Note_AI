@@ -19,6 +19,7 @@
 　　[3.3 冗余分配：先保必死，再算性价比](#33-冗余分配先保必死再算性价比)  
 　　[3.4 eFuse：把修复地址从临时配置变成永久记录](#34-efuse把修复地址从临时配置变成永久记录)  
 　　[3.5 上电回读：修复结果怎么落地](#35-上电回读修复结果怎么落地)  
+[4. 芯片DFT：memory repair](#4-芯片dftmemory-repair)  
 
 <!-- toc-end -->
 
@@ -308,3 +309,66 @@ BISR 控制器的状态机一般分为几个阶段：初始化 → 运行 BIST �
 有些流程还会先跑**软修复**：把修复配置先写入可擦写的寄存器验证功能，确认没问题后再烧 eFuse，避免一次性写错导致报废。高级一点的系统会给 eFuse 区域本身也加冗余或 ECC，防止读写窗口退化后修复向量读错。
 
 本文图片由AI辅助生成
+
+---
+
+# 4. 芯片DFT：memory repair
+
+> 来源：https://mp.weixin.qq.com/s/WTFS2Jhl9ckjiPsNPKd_hw
+> 作者：芯片守护者DFTer
+> update 2026/12/26 09 : 53
+
+💡 为什么需要Memory修复？
+
+“芯片里Memory坏1个bit就报废整颗芯片？太可惜了！具有修复功能的memory 来解燃眉之急。比如列修复（Column Repair），当然也有行修复…
+
+![](DFT_AI_assets/image-0018.jpg)
+
+🔧 修复过程
+
+Step 1：上电复位，BISR链初始化
+
+给芯片上电复位，BISR控制器把修复链全灌0
+
+Step 2：MBIST/BIRA检测启动
+
+每个Memory跑测试，BIRA控制器自动算修复信息，并保存在本地寄存器
+
+Step 3：修复信息传输
+
+本地BIRA数据→ 传给BISR链
+
+Step 4：判断芯片状态
+
+移出BISR数据，判断是“能修”还是“没救了”💔
+
+![](DFT_AI_assets/image-0019.jpg)
+
+Step 5：烧写Fuse存档
+
+把修复数据压缩烧进Fuse
+
+![](DFT_AI_assets/image-0020.jpg)
+
+Step 6：上电加载修复
+
+芯片重启时，BISR自动加载，Memory获得修复信息
+
+Step 7：二次验证
+
+再跑MBIST，确认修复成功
+
+![](DFT_AI_assets/image-0021.jpg)
+
+🚀 DFT人的核心任务
+
+✅ 设计修复电路：BISR+BIRA控制器集成到芯片中
+
+✅ 优化修复流程：压缩数据、Fuse的烧写
+
+已开通知识星球，欢迎加入👇，在这里，你可以
+✅把具体问题抛出来，一起拆解根源、寻找路径；
+✅获取项目实战中的“即用型”经验与技巧；
+✅跳出单打独斗，进入一个愿意倾听、解答、协作的技术社群；
+
+![](DFT_AI_assets/image-0022.jpg)

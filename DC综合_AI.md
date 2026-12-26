@@ -146,6 +146,16 @@
 
 ---
 
+# 专栏汇总
+
+## 后端 | 数字IC中后端
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzY5NDM5NzUxMw==&action=getalbum&album_id=4720893067803869184&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FUCnK9VvsdmO21EQThxiitA&mid=2247486381&idx=1&nolastread=1#wechat_redirect
+
+## 硅基城市 | stonepillar
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=Mzk1Nzc4NDQ0Mg==&action=getalbum&album_id=4680607103797428226&subscene=169&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3Fchksm%3Dc3d84c28f4afc53e308c7a4a890a0547a922de7103c820b58bac07d4e848e84a5dee83f4643e%26exptype%3Dunsubscribed_card_recommend_article_u2i_mainprocess_coarse_sort_tlfeeds%26ranksessionid%3D1797911508_1%26req_id%3D1797911508793248%26mid%3D2247484477%26sn%3Dd8b97d841ca04801ce111adab42dace5%26idx%3D1%26__biz%3DMzk1Nzc4NDQ0Mg%253D%253D%26scene%3D169%26subscene%3D200%26sessionid%3D1797914334%26flutter_pos%3D22%26clicktime%3D1797914554%26enterid%3D1797914554%26finder_biz_enter_id%3D5%26jumppath%3D20020_1797914514135%252CWebViewStubProxyUI_1797914515006%252C20020_1797914515159%252C50094_1797914550572%26jumppathdepth%3D4%26ascene%3D56%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8575903-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1797914554935%26devicetype%3Dandroid-34%26version%3D28005135%26nettype%3D3gnet%26abtest_cookie%3DAAACAA%253D%253D%26lang%3Dzh_CN%26session_us%3Dgh_cb74e33cb924%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQyM%252BvKY7oQFEWL6sl%252BzWojRLxAQIE97dBBAEAAAAAAIDEMF2eON4AAAAOpnltbLcz9gKNyK89dVj0K9kNcJeJwzkpGeIH6hQcWhkTxQm5vxmFFCkDUqC07wlnKgZLB8wKM97Usc99fb71RgUiQVUDZ8HsIqn29%252FlxQWN9e7Q%252FtovStFoIhNA8dsQS4sk33nxQWY9pnso3z7%252BXQkRRsGh3m%252Fieq4AjrrQy8dSkAcng%252BNPekiAVpMM0FB2SI0vW5y0DXxwo87Xy%252Bjhi%252FH6xGqpVS1%252F6IEqE5W2%252BvH0CA0ixZatM%252FmniKPDejcmj0uiz82%252FhuMZy%252F9GvR0%252BJExcWuVr5LAz5WwI%253D%26pass_ticket%3DU85AJuvs4qoPGI0otMKbU6M2WLMHfekvjPXJNDg4pq7GO3mgYZnyrPSiAb%252FHFTjgbMgII018Qlj%252FpYauQTBFjw%253D%253D%26wx_header%3D3&nolastread=1#wechat_redirect
+
+
+
 # 1. RTL到Netlist，DC综合的标准流程
 
 > 来源：https://mp.weixin.qq.com/s/ouExIJiEY4IQ5qqwDI5JsQ

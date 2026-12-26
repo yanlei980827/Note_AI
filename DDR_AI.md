@@ -26,6 +26,12 @@
 　　[2.4 为什么换板、换颗粒可能出问题](#24-为什么换板换颗粒可能出问题)  
 　　[2.5 验证不能只看能不能读写](#25-验证不能只看能不能读写)  
 [3. LPDDR5/5X SDRAM 8.1核心解析：有效突发长度与命令时序约束（8.1-8.2）（Command Constraint and AC Timing）](#3-lpddr55x-sdram-81核心解析有效突发长度与命令时序约束81-82command-constraint-and-ac-timing)  
+[4. 【读手册】由浅入深，理解DDR Prefetch](#4-读手册由浅入深理解ddr-prefetch)  
+　　[4.1 Memory Cell 组织形式](#41-memory-cell-组织形式)  
+　　[4.2 Bank Size](#42-bank-size)  
+　　[4.3 Row, Column and Width](#43-row-column-and-width)  
+　　[4.4 什么是 Prefetch？](#44-什么是-prefetch)  
+　　[4.5 Prefetch 的实现](#45-prefetch-的实现)  
 
 <!-- toc-end -->
 
@@ -983,3 +989,107 @@ NOTE 2 Read to Write Timing (tRTW) varies depending on an enhanced NT-ODT contro
  
 
 增强 NT-ODT 控制为控制器提供了更灵活的时序调度能力，允许在读写切换时优化 ODT 切换时序，从而缩短 tRTW 延迟，提高总线利用率。
+
+---
+
+# 4. 【读手册】由浅入深，理解DDR Prefetch
+
+> 来源：https://mp.weixin.qq.com/s/QbrxYsPqWXzy7P6MoMosOA
+> 作者：闷仙
+> update 2026/12/26 10 : 44
+
+> 博主最近在学习 DDR 相关的知识，后续会更新一些学习总结到这个 DDR 这个合集，欢迎大家阅读，另外，PCIe 的内容肯定会持续更新的，总之，点点关注就对啦😊~
+
+下图是某一款 DDR4 的手册上的 Function Block Diagram，那么，这里面的 131072 x 128 x 64 是什么意思呢？
+
+![center](DDR_AI_assets/image-0023.gif)
+
+“这不是 Memory Cell 的数量么？”
+
+这确实是 Memory Cell 的数量，但是，为什么是 131072 x 128 x 64，不是 131072 x 1024 x 8，不是别的其他形式呢？
+
+我们一步一步分析一下。
+
+## 4.1 Memory Cell 组织形式
+
+## 4.2 Bank Size
+
+![center](DDR_AI_assets/image-0024.png)这个颗粒的总容量是 2 Gig x 8，其中 x 8 表示位宽是 8 (可以想象成出水口的宽度)，即一次传输可以获得 8 bit，2Gig 表示要读或者写完全部 memory 需要 2Gig 次传输，因此，这个颗粒总的大小就是 16 Gig 个比特（不是字节）。
+
+这 16 Gig bit 分成了 4 个 Bank group，每个 Bank group 又包括 4 个 Bank （这些概念大家如果不熟没关系，后面博主会写文章介绍的，这里我们只需要关注容量大小即可）。
+
+那么，很明显，每个 Bank 的 size 是
+
+我们上面看到的 131072 x 1024 x 8，就是一个 Bank 的 memory array 的 size：
+
+## 4.3 Row, Column and Width
+
+注意到，这个 DDR4 颗粒的 Row（行）数是
+
+Column(列)数是
+
+![center](DDR_AI_assets/image-0025.png)
+
+而位宽我们前面说过了，是 8bit：
+
+![center](DDR_AI_assets/image-0026.png)
+
+这个组织形式是三维的，类似于：
+
+![center](DDR_AI_assets/image-0027.png)按照这个组织形式，DDR 的容量，或者说是 Memory Cell 的数量应该是：
+
+那为什么手册里的形式是
+
+呢？
+
+这就是因为Prefetch的存在。
+
+## 4.4 什么是 Prefetch？
+
+在 DDR 内部，操作都是基于单沿的，只有在上升沿才会触发操作；而外部的 I/O 模块是双沿操作，上升沿和下降沿都可以传输数据，因此，即使内部和外部的频率一致（DDR 时代），DDR 内部也需要 prefetch 的操作，一次要获取到两次传输所需要的数据，所以 DDR 的 prefetch 是 2n。
+
+到了 DDR2，外部 I/O 的频率翻倍，但是内部频率没有变，因此 prefetch 除了要填补单沿对双沿的劣势之外，还需要弥补频率差所造成数据空洞，所以 DDR2 的 prefetch 是 4n。
+
+到了 DDR3，就需要 8n 的 prefetch。
+
+而 DDR4 沿用了 DDR3 的 8n prefetch，但是引入了 bank group （后面的文章会讲）的概念来弥补数据空洞。
+
+有同学可能有疑问，那为什么不能同步提高 DDR 内部的工作频率呢？这个主要是因为 DDR 内部的操作受限于电容、运放等元器件的特性，很难工作在很高的频率上，就算 clock 频率拉上去了，由于这些元器件响应没有那么快，造成很多时钟周期在空转（干等），反而会增加功耗。
+
+## 4.5 Prefetch 的实现
+
+Prefetch 是通过增加内部 Memory Array 的位宽，而减少 column 的数量来实现的。
+
+以本文提到的 DDR4 颗粒为例，外部 I/O 的位宽是 8，那么内部 Memory Array 的位宽就变成 8x8=64, 这样一次就能去到 64 bit，而 column 的数量由原来的 1024 变成 1024 / 8 = 128.
+
+这也就是
+
+变成的原因。
+
+表现在组织形式上，如下：
+
+![center](DDR_AI_assets/image-0028.png)
+
+问题又来了，内部的 column 变成了 128，只需要 7bit 的地址就够了，但是列地址是 10bit 呀，怎么办？
+
+很简单，我们只需要把列地址中的低 3 位抽出来，用高 7 位作为内部的列寻址即可，而低 3 位连接到 I/O 模块，用来决定读取或者存入具体哪一个 bit，比如说，读取列地址 0-7 的时候，其实读取的是内部同一个 64 bit，只是在往外输出数据的时候，再决定具体输出这 64 bit 中的哪 8bit。
+
+![center](DDR_AI_assets/image-0029.png)
+
+**OK，这就是这篇文章的主要内容，喜欢的请点赞关注😊，其实博主的其他文章写的也挺用心的，方便的时候也可以看一下~**
+
+> 往期主要内容：
+>
+> [由浅入深，理解DDR Write Leveling](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483892&idx=1&sn=f5b24b3f87123667b9ef6d4cbff5f6a9&scene=21#wechat_redirect)
+>
+> [由浅入深，理解DDR ZQ Calibration](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483950&idx=1&sn=e5aa17c6733fa838e834f2e17fc48f95&scene=21#wechat_redirect)
+>
+> [深入理解 PCIe Polarity Inversion (极性反转)](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483871&idx=1&sn=a11c5a58a9e740144d0243af07568ba2&scene=21#wechat_redirect)
+>
+> [（尽量）形象生动地讲解PCIe Flow Control（有福利）](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483833&idx=1&sn=71c8c2abad830c8efbb8ecca0c12f46e&scene=21#wechat_redirect)
+>
+> [PCIe流控系列：认识Credit的载具（InitFC和UpdateFC）](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483845&idx=1&sn=9d3094e452e55cc230eb5b60dd6f5318&scene=21#wechat_redirect)
+>
+> [【干货】 PCIe Hot Reset流程及自动触发脚本分享](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483800&idx=1&sn=0129ee10340a8afc0a4ecb1801e6af11&scene=21#wechat_redirect)
+>
+> [【干货】再聊PCIe Reset，以及脚本分享](https://mp.weixin.qq.com/s?__biz=Mzg4Mzg3NTMxMA==&mid=2247483817&idx=1&sn=b1105ec89a7ce172e68caeb710aeaeb5&scene=21#wechat_redirect)

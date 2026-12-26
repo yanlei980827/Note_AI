@@ -184,10 +184,26 @@
 　　[19.6 filelist、波形和仿真怎么跑](#196-filelist波形和仿真怎么跑)  
 　　[19.7 什么时候用哪一种](#197-什么时候用哪一种)  
 　　[19.8 总结](#198-总结)  
+[20. Verdi Protocol Debug mode 协议调试模式，从开关到链路一次用透](#20-verdi-protocol-debug-mode-协议调试模式从开关到链路一次用透)  
+　　[20.1 写在最前](#201-写在最前)  
+　　[20.2 为什么需要 Protocol Debug Mode](#202-为什么需要-protocol-debug-mode)  
+　　[20.3 开工前先把开关打对](#203-开工前先把开关打对)  
+　　[20.4 打开协议调试模式](#204-打开协议调试模式)  
+　　[20.5 在环境配置文件中找到开启VIP输出：master和slave的配置都要设enable\_xml\_gen=1。](#205-在环境配置文件中找到开启vip输出master和slave的配置都要设enable_xml_gen1)  
+　　[20.6 事务视图怎么读](#206-事务视图怎么读)  
+　　[20.7 联动 debug：从异常事务到 RTL](#207-联动-debug从异常事务到-rtl)  
+　　[20.8 翻车现场速查表](#208-翻车现场速查表)  
+　　[20.9 写在最后](#209-写在最后)  
 
 <!-- toc-end -->
 
 ---
+
+# 专栏 
+## 使用 Verdi 的小技巧 | icsoc
+> https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzAwMzQ5MTU5OQ==&action=getalbum&album_id=2308310280138899462&subscene=1&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMzAwMzQ5MTU5OQ%3D%3D%26mid%3D2649747911%26idx%3D1%26sn%3D1446223c9488ceed2d8cf5857d4dd3d6%26chksm%3D832103a7b4568ab15cb90bd7c69b63e467c3f4b7c8995b3668ba7ea1810018612f5b29fe9bcc%26cur_album_id%3D2308310280138899462%26scene%3D1%26subscene%3D10000%26sessionid%3D1780798063%26clicktime%3D1780800238%26enterid%3D1780800238%26ascene%3D56%26fasttmpl_type%3D0%26fasttmpl_fullversion%3D8289220-zh_CN-zip%26fasttmpl_flag%3D0%26realreporttime%3D1780800238718%26devicetype%3Dandroid-34%26version%3D280048a2%26nettype%3DWIFI%26abtest_cookie%3DAAACAA%253D%253D%26lang%3Dzh_CN%26countrycode%3DCN%26exportkey%3Dn_ChQIAhIQbgmxIEqvlYLsDjeALhxOwBLiAQIE97dBBAEAAAAAAJpxCvd4YLAAAAAOpnltbLcz9gKNyK89dVj0XN7JXiT3MsDgfvF4v6vtlOXESF5UGK0bd3uCtcXwfL55b9zMFrXfiAn1H10O5qlCKk8ErVu5QYFxaY8ncqBXcx%252B3%252Byh7oLiN28CmYG27UkvzmqFCYJuOZCFpOAQukWIBCBH7JQGzg74jQclVI2o3YFIoRbajsfov2BhnlY%252BP4sL1kcTDCp6nv9EHWM7GNzVwxF4e4mMLVJtknY6tXM8Yp2b9KF460s6MKHMEy7kr%252BfifNxR%252BpT8Q4OrYjpQ%253D%26pass_ticket%3DONfRcj4gWs3kBRKWoaZWVb9aUcgR5U0n4X3l8c%252FIwVq2eB0UUXK6kLxL6xqHzHU4%26wx_header%3D3&nolastread=1#wechat_redirect
+
+
 
 # 1. VCS用户手册中关于X-Propagation功能的介绍与限制
 
@@ -3828,3 +3844,122 @@ vlogan -full64 -sverilog -ntb_opts uvm-1.2 -f filelist.fvcs    -full64 -ntb_o
 ## 19.8 总结
 
 今天介绍了VCS仿真的两种方法的原理和区别，希望帮助大家对SoC验证环境能多一些理解，了解一次仿真跑完的过程，如果有机会也可以自己搭一下vcs仿真的环境，祝大家天天开心，推荐一首歌吧今天，薛之谦的《聊表心意》，非常的好听呀，一个人也要好好生活。
+
+---
+
+# 20. Verdi Protocol Debug mode 协议调试模式，从开关到链路一次用透
+
+> 来源：https://mp.weixin.qq.com/s/ZiWfW9RJvEb5fyBq6ZNlqg
+> 作者：芯中的视界
+> update 2026/12/26 09 : 39
+
+![](VCS_VERDI_AI_assets/image-0208.jpg)
+
+[Verdi 多波形比对，从肉眼 diff 到一键扫全场 -- Dock to详细方法](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483745&idx=1&sn=99021c1b0ce900c5c11b842833a011d8&scene=21#wechat_redirect)
+
+[用 Verdi 调试宏定义，真的不要太好用](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483784&idx=1&sn=0c2c3307eae8ed78a00245ffc5104b42&scene=21#wechat_redirect)
+
+[谁动了我的信号：波形上看不出的 force，Verdi 一眼看穿](https://mp.weixin.qq.com/s?__biz=MzY4NzQ4MTY3NQ==&mid=2247483710&idx=1&sn=893744fe961f70395c8b5df444c54f51&scene=21#wechat_redirect)
+
+> 一笔 AXI 写事务，五根通道、十几拍握手。在信号级波形里，你得把 AWVALID、WVALID、BVALID 的沿一个个数出来，再人肉对齐 ID——这笔是第几笔？响应回来了没有？数到第三笔眼睛就花了。Verdi 的协议调试模式（Protocol Debug Mode）干的事就一件：把这堆波形还原成"一笔一笔的事务"，让你直接看 transaction，而不是看信号。
+
+## 20.1 写在最前
+
+这篇就把这条路从头到尾走一遍：开关怎么打、模式怎么进、事务视图怎么读、表格怎么过滤统计、最后怎么从一笔异常事务一路下钻到 RTL。
+
+## 20.2 为什么需要 Protocol Debug Mode
+
+先看信号级 debug 的日常。以 AXI 为例：一笔 burst 16 的写事务，AW 通道一拍、W 通道十六拍、B 通道一拍，中间还插着别的 ID 的乱序事务。想确认"这笔写完了没有、响应是不是 SLVERR"，你得在波形上把五根通道的沿全对齐一遍。Synopsys 官博的原话是：传统 debug 靠"波形 + log + 文档"松散拼凑，串行协议里人肉解码 packet 几乎不可行 [1]。
+
+Protocol Debug Mode 换了个抽象层：FSDB 里存的不只是信号跳变，还有一笔笔带属性的事务（transaction）。地址、burst 类型、ID、响应，全是事务的字段；transfer、transaction、packet 分层组织，点父事务，子事务全部高亮 [1]。
+
+![](VCS_VERDI_AI_assets/image-0209.jpg)
+
+## 20.3 开工前先把开关打对
+
+这是最容易翻车的一步：事务不会自己爬进 FSDB。协议调试模式依赖 Synopsys VC VIP（SVT 系列）在仿真时把事务录下来，开关少一个，打开模式就是一片空白。官方文档在 $VERDI\_HOME/doc 下的 VCApps\_Protocol\_Analyzer.pdf 和 UVMDebugUserGuide.pdf。
+
+以 PCIe 环境为例，整套开关分两层：
+
+```
+# 编译选项
++define+SVT_PCIE_INCLUDE_AC_PA   # 包含 PCIe 的 PA（Protocol Analyzer）内容+define+SVT_FSDB_ENABLE          # VIP 内部信号与事务 dump FSDB-lca -kdb -debug_access          # -kdb 生成 KDB，别漏# 仿真选项+svt_enable_pa=FSDB              # 使能 Protocol Analyzer，事务写进 FSDB
+```
+
+两个开关各管一段：SVT\_FSDB\_ENABLE 管"录"，svt\_enable\_pa 管"整理成协议事务"。使能之后仿真结束会多出 \*xml 文件，VIP 的 transaction 也自动进了 FSDB。AMBA 系（AXI/AHB/ACE/CHI）同理由对应 VIP 提供事务流——Synopsys 的 AMBA 全家桶（CHI、ACE、AXI、AHB、APB）都原生集成了 Protocol Analyzer [2]。
+
+想先跑通再集成？用 dw\_vip\_setup 拉一个 VIP 自带 example（比如 amba\_svt/tb\_axi\_svt\_uvm\_basic\_sys），十分钟验证环境没问题再接 DUT——注意 example 自带的编译脚本默认没带 -kdb，要自己补。
+
+![](VCS_VERDI_AI_assets/image-0210.jpg)
+
+## 20.4 打开协议调试模式
+
+## 20.5 在环境配置文件中找到开启VIP输出：master和slave的配置都要设enable\_xml\_gen=1。
+
+```
+verdi -dbdir simv.daidir -ssf sim.fsdb &
+# 进 Verdi 后：Window → Protocol Debug Mode
+```
+
+![](VCS_VERDI_AI_assets/image-0211.png)
+
+窗口左边是协议层级树。以 AXI 为例，树里能看到例化的AXI VIP数量、Transactions 等节点，把想看的节点右键拖到右边的时间轨上，这一层的活动就按时间铺开了。
+
+![](VCS_VERDI_AI_assets/image-0212.png)
+
+窗口里还有个 Protocols Tab，直接挂协议文档，查字段含义不用切出去翻 spec（默认在 Verdi 内打开，也可以配成外部浏览器）。
+
+![](VCS_VERDI_AI_assets/image-0213.png)
+
+![](VCS_VERDI_AI_assets/image-0214.jpg)
+
+## 20.6 事务视图怎么读
+
+时间轨上的事务不是平铺的一锅粥，是分层的。Synopsys 官博讲得很清楚：transfer、transaction、packet 三层父子关系，点中父事务，它旗下所有关联的子事务、packet 一起高亮——交织在一起的流量瞬间被"按家谱"拆开 [1]。
+
+读视图时盯三个东西：
+
+1. 属性列：每笔事务挂着协议感知的属性——地址、数据、ID、burst、响应，点开事务详情全在 [2]。
+
+   ![](VCS_VERDI_AI_assets/image-0215.png)
+2. 错误标注：errors 和 warnings 直接标在对应事务上，SLVERR、协议违规一眼定位，不用自己比对时序 [1]。
+3. 时间联动：事务视图和 nWave 共用一条时间轴，点事务，波形光标跟过去；选波形上的事务块，视图里对应行高亮 [1]。
+
+重叠事务（overlapping transactions）也能在视图里直接看到并发关系——多 master 打同一片地址时，谁先谁后、谁挤了谁，视图上一目了然 [2]。
+
+## 20.7 联动 debug：从异常事务到 RTL
+
+最后把整条链路串起来，这才是协议调试模式的完全体：
+
+1. 在事务视图里过滤出响应异常的事务（比如 SLVERR、ERROR 标注的）；
+2. 点中它——开了 Sync Signal Selection（两个窗口上那个同步图标，两边都要点亮）之后，nWave 自动跳到对应时间区间并选中相关事务块；反向在波形里选事务，表格里对应行也会高亮；
+3. 在波形上确认信号级细节，再顺着信号 Driver / Load 一路下钻到 RTL。
+
+![](VCS_VERDI_AI_assets/image-0216.png)
+
+Sync Signal Selection
+
+事务级定位"哪一笔"，信号级确认"哪个沿"，RTL 级回答"为什么"。三层各管一段，切换成本几乎为零。
+
+![](VCS_VERDI_AI_assets/image-0217.jpg)
+
+## 20.8 翻车现场速查表
+
+| 翻车现象 | 大概率原因 | 怎么救 |
+| --- | --- | --- |
+| Protocol Debug Mode 打开一片空白 | 仿真没加 +svt\_enable\_pa=FSDB，FSDB 里根本没有协议事务 | 补开关重跑仿真，确认生成了 \*xml |
+| 有信号没事务，VIP 内部啥也没录 | 漏了 +define+SVT\_FSDB\_ENABLE | 加宏重新编译——改宏必须重编，第 20 篇的老话 |
+| Verdi 起不来，或设计视图关联不上 | 编译没带 -kdb，VIP example 默认就没带 | 编译选项补 -kdb -lca -debug\_access |
+| 事务缺胳膊少腿，拼不出完整一笔 | dump 范围没盖住 VIP 所在层次，部分通道没录上 | 检查 fsdbDumpvars 的范围参数，把 VIP 实例整层包进去 |
+| 属性对不上、解析报协议错 | VIP 配置的协议版本和 DUT 实际不一致（AXI3/AXI4 混用之类） | 核对 VIP configuration 与对应版本 user guide |
+| 表格里点了半天，波形纹丝不动 | Sync Signal Selection 只点了一边，或两边都没点 [1] | Transaction Analyzer 和 nWave 两边的同步图标都点亮 |
+
+## 20.9 写在最后
+
+Protocol Debug Mode 的核心就一句话：让 VIP 在仿真时把账记好，debug 时你翻账而不是数拍。开关（SVT\_FSDB\_ENABLE + svt\_enable\_pa=FSDB + -kdb）是门票，Window → Protocol Debug Mode 是大门，分层事务视图、Transaction Analyzer 过滤统计、Sync 联动下钻是里面的三进院子。门都不难进，难的是第一次知道门在哪。
+
+参考：
+
+[1] Boost Debug Productivity of Serial Protocols https://www.synopsys.com/blogs/chip-design/boost-debug-productivity-serial-protocols.html
+
+[2] Reusable and Scalable Verification Solutions for Designing AI/ML SoCs

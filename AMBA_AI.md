@@ -46,6 +46,14 @@
 　　[4.2 设置每笔读响应](#42-设置每笔读响应)  
 　　[4.3 用数组指定分块方式](#43-用数组指定分块方式)  
 　　[4.4 配好以后检查这几件事](#44-配好以后检查这几件事)  
+[5. 数字IC八股：AXI 的死锁场景](#5-数字ic八股axi-的死锁场景)  
+　　　　[5.0.1 场景1：VALID 依赖 READY](#501-场景1valid-依赖-ready)  
+　　　　[5.0.2 场景2：AW 和 W 通道依赖错误](#502-场景2aw-和-w-通道依赖错误)  
+　　　　[5.0.3 场景3：写响应 B 通道导致的死锁](#503-场景3写响应-b-通道导致的死锁)  
+　　　　[5.0.4 场景4：RREADY 不拉高](#504-场景4rready-不拉高)  
+　　　　[5.0.5 场景5：读写通道之间的相互等待](#505-场景5读写通道之间的相互等待)  
+　　　　[5.0.6 场景6： Outstanding 事务过多导致的死锁](#506-场景6-outstanding-事务过多导致的死锁)  
+　　　　[5.0.7 场景7：AXI ICN 中的死锁](#507-场景7axi-icn-中的死锁)  
 
 <!-- toc-end -->
 
@@ -940,3 +948,176 @@ Synopsys AXI VIP 交织配置示例
 端口参数与波形参考
 
 版本细节以当前安装的 Synopsys SVT AXI VIP HTML Class Reference 为准。
+
+---
+
+# 5. 数字IC八股：AXI 的死锁场景
+
+> 来源：https://mp.weixin.qq.com/s/ZcECFelJa-es9_44rIGYbg
+> 作者：王昊宇
+> update 2026/12/26 10 : 43
+
+AXI 的死锁（DeadLock）可以理解为：多个 AXI 主设备、从设备或互连模块之间因为握手、缓冲、仲裁、通道依赖关系设计不当，导致大家都在等别人先动作，最终没有任何通道能够继续传输。
+
+AXI 本身通过五个独立通道、valid-ready 握手机制、独立读写事务来提高并行度，但如果设计时没有处理好通道依赖关系和反压传播，就可能产生死锁。
+
+### 5.0.1 场景1：VALID 依赖 READY
+
+错误场景：
+
+Master: 只有看到 AWREADY = 1，才拉高 AWVALID
+
+Slave: 只有看到 AWVALID = 1，才拉高 AWREADY
+
+于是：
+
+AWVALID = 0
+AWREADY = 0
+
+双方互相等待，永远握不上手。
+
+所以 AXI 要求：VALID 一旦有有效信息就应该拉高，并保持到握手完成，不能等待 READY。
+
+正确行为是：
+
+```
+Master 有地址要发 → 拉高 AWVALID
+Slave 有能力接收 → 拉高 AWREADY
+AWVALID && AWREADY → 地址传输完成
+```
+
+### 5.0.2 场景2：AW 和 W 通道依赖错误
+
+AXI 写事务包含：
+
+```
+AW：写地址
+W ：写数据
+B ：写响应
+```
+
+AXI 允许 AW 和 W 独立传输，也就是说：
+
+```
+AW 可以先到
+W 可以先到
+AW 和 W 也可以同时到
+```
+
+有些 slave 设计成：只有收到 AW 地址后，才愿意接收 W 数据。
+
+同时 master 设计成：只有 WREADY 为 1，才发送 AW 地址。
+
+就可能形成死锁：
+
+Slave 等 AW，才拉 WREADY
+Master 等 WREADY，才发 AWVALID
+
+最终：
+
+AWVALID = 0
+WREADY  = 0
+
+系统卡死。
+
+### 5.0.3 场景3：写响应 B 通道导致的死锁
+
+AXI 写事务最后需要 slave 返回 BRESP。
+
+正确流程是：
+
+```
+AW 握手完成
+W 握手完成，并且 WLAST 到达
+Slave 返回 BVALID
+Master 拉 BREADY 接收响应
+```
+
+但如果 master 不及时拉 BREADY，slave 的 B 通道响应可能堆满。
+
+如果 slave 内部 B response buffer 满了，它可能停止接收新的 AW/W。此时如果 master 又在等新的写事务完成才能释放 BREADY，就可能死锁。
+
+典型现象：
+
+slave response buffer 满
+slave 不再接收 AW/W
+master 不释放 BREADY
+
+所以一般建议：Master 如果没有特殊原因，BREADY 应该尽量常拉高。
+
+### 5.0.4 场景4：RREADY 不拉高
+
+读事务包含：
+
+```
+AR：读地址
+R ：读数据
+```
+
+正常流程：
+
+```
+Master 发 AR
+Slave 返回 R
+Master 用 RREADY 接收数据
+```
+
+如果 master 长时间不拉 RREADY，slave 的 R 通道被堵住。
+
+如果 slave 的读数据 buffer 满了，它可能不再接收新的 AR 请求。
+
+此时 master 如果又在等待后续读请求发出去之后才释放 RREADY，也可能形成死锁。
+
+典型现象：
+
+```
+slave read data buffer 满
+slave 不再接收 AR
+master 等其他条件才拉 RREADY
+```
+
+所以：Master 对 R 通道也应该具备持续接收能力，或者至少保证不会因为自身策略永久阻塞 RREADY。
+
+### 5.0.5 场景5：读写通道之间的相互等待
+
+AXI 的读事务和写事务是相互独立的，但是在某些 bridge、cache、NoC、互连中，内部资源可能是共享的。
+
+比如：读请求需要等待写请求完成，写请求又需要等待读响应释放资源。
+
+如果设计不当，会形成环形等待：
+
+```
+Read path 等 Write path
+Write path 等 Read response
+Read response 又因为 buffer 满无法返回
+```
+
+本质不是 AXI 协议本身有问题，而是内部资源分配和通道依赖关系设计不当。
+
+### 5.0.6 场景6： Outstanding 事务过多导致的死锁
+
+AXI 支持 outstanding transaction，也就是 master 可以连续发多个请求，不必等前一个完成。
+
+但是如果系统里的 buffer、ID 表、reorder buffer、response queue 设计不合理，就可能出现：
+
+```
+Master 发出太多 outstanding 请求
+Slave / Interconnect 内部资源被占满
+Response 因为下游堵塞回不来
+新请求又无法继续处理
+```
+
+尤其要注意：同一个 ID 内，响应顺序有限制，不同 ID 可以乱序返回。
+
+如果 reorder buffer 设计不当，比如必须等某个早期事务返回才能释放后续事务，但早期事务的返回路径被后续事务占满，也可能死锁。
+
+### 5.0.7 场景7：AXI ICN 中的死锁
+
+在 AXI crossbar / interconnect 里，死锁更容易出现，因为有多个 master 和多个 slave。
+
+例如：
+
+Master0 请求 Slave0
+Master1 请求 Slave1
+
+但内部共享 buffer 或仲裁器设计不当，导致某个输出端口堵塞后，反压扩散到所有输入端口，最终所有 master 都无法前进。

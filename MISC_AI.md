@@ -39,6 +39,26 @@
 　　[3.2 一项负载怎样真正筛到问题](#32-一项负载怎样真正筛到问题)  
 　　[3.3 失败要能复核，也要能归因](#33-失败要能复核也要能归因)  
 　　[3.4 什么测试值得留在产线](#34-什么测试值得留在产线)  
+[4. Linux常用命令：进目录、看日志、停仿真、切波形](#4-linux常用命令进目录看日志停仿真切波形)  
+　　[4.1 目录](#41-目录)  
+　　[4.2 看文件](#42-看文件)  
+　　[4.3 搜索](#43-搜索)  
+　　[4.4 复制、移动、删除](#44-复制移动删除)  
+　　[4.5 重定向和管道](#45-重定向和管道)  
+　　[4.6 终端快捷键](#46-终端快捷键)  
+　　[4.7 跑 case 时怎么停](#47-跑-case-时怎么停)  
+　　[4.8 切割波形](#48-切割波形)  
+　　[4.9 环境变量和权限](#49-环境变量和权限)  
+　　[4.10 速查](#410-速查)  
+　　[4.11 总结](#411-总结)  
+[5. 让 Vim 的 gf 更聪明](#5-让-vim-的-gf-更聪明)  
+　　[5.1 一键跳转带 `${VAR}` 的源码路径](#51-一键跳转带-var-的源码路径)  
+　　[5.2 解决方法](#52-解决方法)  
+　　[5.3 原理说明](#53-原理说明)  
+　　[5.4 效果对比](#54-效果对比)  
+　　[5.5 适用场景](#55-适用场景)  
+　　[5.6 更推荐的写法：只在相关文件类型中启用](#56-更推荐的写法只在相关文件类型中启用)  
+　　[5.7 总结](#57-总结)  
 
 <!-- toc-end -->
 
@@ -925,3 +945,441 @@ SLT一旦报错，不能只留下一个“Fail”。测试记录至少应能追�
 候选负载进入量产流程前，可以在试生产阶段把ATE与SLT结果关联起来，分析哪些失败只在SLT出现、哪些只是重复报出已知问题，再结合失效分析调整负载和判定规则。同一负载一味延长运行时间，新增发现可能逐渐变少；时间不能直接当作覆盖率。
 
 扫描测试有针对故障模型的覆盖指标，SLT的长软件负载却很难用同一个百分比衡量。一项SLT负载要不要留在产线，得算一笔账：它能否提供前序测试没有得到的失效证据，误筛合格器件的风险有多大，报错能否复核，增加的测试时间和设备成本能否接受。
+
+---
+
+# 4. Linux常用命令：进目录、看日志、停仿真、切波形
+
+> 来源：https://mp.weixin.qq.com/s/lQZeLbvJaIeN5KfbLF0JaA
+> 作者：fifo的work小记
+> update 2026/12/26 09 : 45
+
+今天总结一下做SoC验证过程中Linux系统里常用的命令，都是干货，可以供大家后续查阅使用。
+
+## 4.1 目录
+
+| 命令 | 作用 |
+| --- | --- |
+| pwd | 打印当前目录的完整路径 |
+| ls | 列出当前目录里的文件 |
+| ls -l | 带权限、大小、时间的长列表 |
+| ls -lh | 在 -l 的基础上，把大小换成 K、M、G |
+| ls -lt | 按修改时间从新到旧排，最新的 log 在最上面 |
+| ls -ltr | 从旧到新排，最新的落在最下面，挨着提示符 |
+| cd 目录 | 进入该目录。cd .. 回到上一级，cd - 回到刚才的目录 |
+
+路径有两种写法。以 / 开头的是绝对路径，从根目录算起。不以 / 开头的是相对路径，从当前目录算起。~ 表示自己的家目录。
+
+![](MISC_AI_assets/image-0020.png)
+
+图1 在仿真目录里用 pwd 和 ls -lth 查看当前位置和文件。-lth 就是 -lt 加上 -h，fsdb 和 log 的大小比较好读。
+
+相对路径、.. 和软链接叠在一起时，用 realpath 得到去掉这些之后的绝对路径。工具安装目录经常是软链接，which 给出的路径和磁盘上的真实目录可能不一样。
+
+```
+realpath sim.log
+realpath .
+```
+
+和路径有关的短命令还有这几个。realpath 把软链接展开；readlink -f 在不少老环境上做同一件事。
+
+| 命令 | 作用 |
+| --- | --- |
+| basename 路径 | 只留最后一段文件名 |
+| dirname 路径 | 只留文件所在的目录 |
+| ln -s 目标 链接名 | 建一个软链接，不复制文件本身 |
+| readlink -f 文件 | 展开软链接，得到绝对路径 |
+
+## 4.2 看文件
+
+短文件用 cat 直接打出来。长 log 用 less，可以上下翻，也可以搜索。
+
+| 在 less 里 | 作用 |
+| --- | --- |
+| 空格 | 向下一页 |
+| b | 向上一页 |
+| /关键字 | 向下搜索，n 找下一个，N 找上一个 |
+| g / G | 跳到文件开头 / 末尾 |
+| Shift+F | 跟上文件末尾的新输出。Ctrl+C 停止跟随，回到翻页和搜索 |
+| q | 退出 |
+
+| 命令 | 作用 |
+| --- | --- |
+| head -n 20 file | 只看文件开头 20 行 |
+| tail -n 50 file | 只看文件末尾 50 行，仿真结果通常在最后 |
+| tail -f file | 文件还在往里写时，持续看新增的行。Ctrl+C 停止 |
+| wc -l file | 数文件有多少行 |
+
+仿真还在跑、log 还在往里写时，tail -f run.log 就能盯着末尾。也可以 less +F run.log，一打开就进入跟随；Ctrl+C 之后还留在 less 里，可以往回翻，用 / 搜刚才闪过去的那一行，再按 Shift+F 继续跟。只想盯着刷、不需要搜，用 tail -f 就够。
+
+笔者一般会先 tail -n 50 run.log，看结尾是 PASS 还是已经出现 UVM\_ERROR、UVM\_FATAL，再决定要不要整份翻。
+
+![](MISC_AI_assets/image-0021.png)
+
+图2 用 less 查看 run.log。这里已经用 /UVM\_ERROR 搜过，命中的字会标出来。按 Shift+F 可以改成跟随新输出。
+
+## 4.3 搜索
+
+```
+grep -n "UVM_ERROR" sim.log
+grep -n -i "error" sim.loggrep -n "UVM_ERROR" run1.log run2.log
+```
+
+-n 带上行号，方便回到编辑器里定位。-i 忽略大小写。一次可以给多个文件。
+
+只看报错那一行往往不够，还要看它前后几行。-A 是 After（后面几行），-B 是 Before（前面几行），-C 是前后都要。--color 把命中的字标出来。UVM\_ERROR 和 UVM\_FATAL 要一起找时，用 -E：
+
+```
+grep -n -C 2 --color=auto -E "UVM_ERROR|UVM_FATAL" sim.log
+```
+
+统计出现了几次，把结果交给 wc -l，或直接用 grep -c。不过文末 Report Summary 里的 UVM\_ERROR : 1 也会被算进去，次数可能比真正的报错行要多。看摘要往往更直接。
+
+![](MISC_AI_assets/image-0022.png)
+
+图3 在 log 里同时搜 UVM\_ERROR 和 UVM\_FATAL，带上行号和前后各两行。
+
+要在整棵目录里按文件名找：
+
+```
+find . -name "*.log"
+find . -name "simv"
+```
+
+. 表示从当前目录往下找。名字里的 \* 匹配任意一段字符。找最近一天改过的 log，加上 -mtime -1。
+
+在目录里的 log 中搜内容，不必先一个个打开：
+
+```
+grep -r -n --include='*.log' "UVM_ERROR" .
+find . -name "*.log" -mtime -1 | xargs grep -n "UVM_ERROR"
+```
+
+![](MISC_AI_assets/image-0023.png)
+
+find 负责找文件，grep 负责在文件内容里找字。两件事不要混。
+
+图4 先用 find 找出 log，再交给 grep 查 UVM\_ERROR。最后一条是在目录里递归统计命中行数。
+
+## 4.4 复制、移动、删除
+
+|  |  |
+| --- | --- |
+| 命令 | 作用 |
+| mkdir -p a/b | 建立目录。-p 表示中间缺的目录一起建 |
+| touch a.txt | 文件不存在就建一个空文件；已存在则只把修改时间改成现在 |
+| cp a b | 把文件 a 复制成 b |
+| cp -r dir1 dir2 | 复制整个目录 |
+| mv a b | 改名，或把文件移到另一个目录 |
+| rm file | 删除文件 |
+| rm -r dir | 删除目录及其里面的内容 |
+
+rm 没有回收站。路径写错会直接删掉。删除前先用 ls 看一眼要删的名字，尤其是名字里带 \* 的时候。
+
+log 要打包带走时，gzip -k sim.log 会留下原文件，再生成 sim.log.gz。没有 -k 的老环境可以用 gzip -c sim.log > sim.log.gz。多个文件可以用 tar czf logs.tgz compile.log run.log。从 Windows 拷过来的脚本，换行有时是 CRLF，跑起来报错很奇怪，先 dos2unix run.sh 转一下。
+
+## 4.5 重定向和管道
+
+命令默认把结果打在屏幕上。> 改成写进文件，>> 追加到文件末尾，不会清掉原内容。
+
+```
+ls -lt > filelist.txt
+grep -n "UVM_ERROR" sim.log > errors.txt
+```
+
+管道 | 把前一个命令的输出交给后一个命令。先列出进程，再只留含 simv 的行：
+
+```
+ps -ef | grep simv
+```
+
+命令失败时的报错走另一路，叫标准错误。要和正常输出写进同一个文件：
+
+```
+./simv > run.log 2>&1
+```
+
+既要写进文件，又想在屏幕上盯着看，用 tee。> 会先把文件清空；tee 默认也是覆盖写，要追加用 tee -a：
+
+```
+./simv +UVM_TESTNAME=axi_write_test 2>&1 | tee run.log
+```
+
+两条命令要前一条成功才跑后一条，用 && 连起来。
+
+```
+cd sim && ./simv > run.log 2>&1
+```
+
+## 4.6 终端快捷键
+
+这些是 bash 自己的键，不是 Verdi 的键。
+
+| 按键 | 作用 |
+| --- | --- |
+| Tab | 补全命令和路径。补不出时按两次，列出有哪些候选 |
+| Ctrl+C | 给前台进程发中断，要求它停。仿真有机会把 log 收尾 |
+| Ctrl+Z | 把前台进程暂停，不结束。之后用 fg 或 bg 接回去 |
+| Ctrl+\ | 给前台进程发退出并尝试写 core。平时停仿真不用这个 |
+| Ctrl+D | 在空行上表示输入结束。停进程用 Ctrl+C，不要用它代替 |
+| Ctrl+L | 清屏，不影响正在跑的命令 |
+| Ctrl+A / Ctrl+E | 光标移到本行开头 / 结尾 |
+| Ctrl+U | 删掉光标前面的整行 |
+| Ctrl+R | 在历史命令里往回搜。再按一次找更早的一条 |
+| !! | 重复上一条命令 |
+
+history 列出用过的命令。!编号 再执行其中一条。
+
+## 4.7 跑 case 时怎么停
+
+先分清这台终端里的前台，和已经放到后台、或者在另一台终端里的进程。
+
+前台的 case，直接 Ctrl+C。这是中断信号，仿真进程可以自己退出，波形和 log 比较容易写完。
+
+已经用 & 放到后台的，先 jobs 看编号，再按编号停。%1 就是 jobs 里的 1 号。
+
+```
+jobs
+kill %1
+```
+
+进程不在这台终端里时，按命令行找到进程号。-a 把完整命令打出来，避免只看一个短名字看错人。
+
+```
+pgrep -af simv
+ps -ef | grep simvkill 进程号
+```
+
+ps -ef 里，第二列是进程号。确认用户和命令行都是自己的这次仿真，再 kill。不带信号名时，kill 发的是终止信号，进程还能做收尾。等几秒再查一次。还在，才用 kill -9。-9 不能被进程接住，fsdb 可能停在半截。
+
+```
+kill -9 进程号
+pgrep -af simv
+```
+
+![](MISC_AI_assets/image-0024.png)
+
+图5 用 pgrep -af 按完整命令行确认进程。编号就是后面 kill 要用的进程号；同名的 grep、pgrep 自己那一行不要杀。
+
+按名字停用 pkill。先用同样的关键字跑 pgrep，看到的每一行都会被 pkill 停掉。关键字写成这次 case 独有的一段，不要写成 sim、vcs 这种会命中别人任务的词。
+
+```
+pgrep -af my_case_name
+pkill -f my_case_name
+```
+
+```
+nohup ./simv > run.log 2>&1 &
+```
+
+脚本里再去启动 simv 时，Ctrl+C 有时只停了脚本，simv 还在。停完再用 pgrep -af simv 看一眼。
+
+关终端或断开远程登录时，这台终端启动的进程会收到挂断信号，case 会跟着停。要留它继续跑，启动时加 nohup，并把输出写进文件。nohup 只保证关终端不停，不保证以后 kill 不停。
+
+给一次运行加时间上限，用 timeout。到点它会先发终止信号。
+
+```
+timeout 2h ./simv > run.log 2>&1
+```
+
+case 看起来卡住时，先 top 或 free -h 看是不是 CPU、内存顶满了，再用 df -h 看磁盘是不是写满。磁盘满了，log 和 fsdb 都会停在半截。
+
+## 4.8 切割波形
+
+整份 fsdb 太大，或者只需要某一段时间、某一层模块时，用 fsdbextract 切出一份小的，不必重跑。时间要带单位。-s 是层次，-level 0 表示这一层和它下面的全部。-o 是新文件，不要写成和源文件同一个名字。
+
+```
+fsdbextract source.fsdb -bt 10us -et 20us -s /top/u_dut -level 0 -o part.fsdb
+```
+
+只要看几根信号在一段时间内的跳变、暂时不开 Verdi，用 fsdbreport 打成文本。-of h 是十六进制。
+
+```
+fsdbreport source.fsdb -bt 1000ns -et 1100ns -s /top/u_dut/state -of h -o state.txt
+```
+
+切之前先看磁盘。du 看这一个文件有多大，df 看目标目录还剩多少空间。
+
+```
+du -sh source.fsdb
+df -h .
+```
+
+![](MISC_AI_assets/image-0025.png)
+
+图6 切波形前先看源文件和磁盘空间，切完再用 du 对比新旧文件。-o 不要写成源文件的名字。图中的时间窗口只是示例，实际按 log 里的失败时间来定，单位以本机仿真 timescale 为准。
+
+较新的 Verdi 里，同一类操作也可以走 waveutils，工具名是 extract。选项和 fsdbextract 不完全一样，常见写法是 --tool=extract，层次用 -scope 而不是 -s。具体以本机 waveutils --help 为准。
+
+两份 fsdb 要在 Verdi 里一起看时，用 File 里的 Virtual File：同名信号要合成一条用 stitch，层次不同、只是放在一起看用 split。
+
+大 fsdb 拷到本机或另一台机器，用 rsync -avP source.fsdb user@host:路径/ 或 scp。rsync 可以断点续传，中途断了再跑一次即可。
+
+## 4.9 环境变量和权限
+
+环境变量是给后续命令用的字符串，例如工具安装路径、license 路径。当前终端里用 export 设置。关掉终端就没了。要每次登录都有，再写进 shell 的启动文件。
+
+```
+echo $PATH
+export PATH=/opt/tool/bin:$PATHwhich verdisource ~/.bashrc
+```
+
+echo 打印变量的值。which 告诉你实际会执行哪一个程序，路径不对时先看它。source 让当前终端立刻读入启动文件，不用重新登录。
+
+脚本写完不能跑，多半是没有执行权限：
+
+```
+chmod +x run.sh
+./run.sh
+```
+
+./ 表示当前目录。只写 run.sh，系统会去 PATH 里找，找不到当前目录里的脚本。
+
+## 4.10 速查
+
+| 要做的事 | 命令 |
+| --- | --- |
+| 我在哪，这里有什么 | pwd ， ls -lt 或 ls -lth |
+| 真实绝对路径 | realpath 文件 |
+| 只要文件名或所在目录 | basename ， dirname |
+| 进入目录 | cd 目录 |
+| 看长 log，跟上新输出 | less 文件 ， tail -f 文件 ， less +F 文件 |
+| 在 log 里搜字 | grep -n "关键字" 文件 |
+| 同时搜 ERROR 和 FATAL | grep -n -E "UVM\_ERROR|UVM\_FATAL" 文件 |
+| 按名字找文件 | find . -name "\*.log" |
+| 在目录里的 log 中搜 | grep -r --include='\*.log' "关键字" . |
+| 建空文件，建软链接 | touch 文件 ， ln -s 目标 链接名 |
+| 复制、改名、删除 | cp ， mv ， rm |
+| 一边跑一边记 log | 命令 2>&1 | tee run.log |
+| 前台停掉 | Ctrl+C |
+| 后台或另一台终端里的仿真 | pgrep -af 关键字 ，然后 kill 进程号 |
+| 还不退出 | kill -9 进程号 |
+| 关终端后还要继续跑 | nohup 命令 > 文件 2>&1 & 或 tmux / screen |
+| 给仿真加时间上限 | timeout 2h 命令 |
+| 按时间切 fsdb | fsdbextract，带 -bt -et -s -level 0 -o |
+| 看波形文件多大 | du -sh 文件 ， df -h . |
+| 命令找不到 | which 命令名 ， echo $PATH |
+| Windows 过来的脚本 | dos2unix 脚本 |
+
+## 4.11 总结
+
+今天简单更新一下Linux系统里terminal命令，万事开头难，打好基础，我们再由浅入深，深度了解SoC验证的流程及方法，谢谢阅读！
+
+---
+
+# 5. 让 Vim 的 gf 更聪明
+
+> 来源：https://mp.weixin.qq.com/s/U9zqVD7HAFFvIDLvecD5ZQ
+> 作者：摸鱼执行者
+> update 2026/12/26 10 : 42
+
+## 5.1 一键跳转带 `${VAR}` 的源码路径
+
+在芯片验证环境里，我们经常会在 `filelist`、`Makefile` 或脚本配置中看到这类路径：
+
+```
+${DESIGN_HOME}/${RTL_DIR}/top.sv
+${TEST_HOME}/${COMMON_DIR}/dut_wrapper.sv
+```
+
+这些路径本身没有问题。`${VAR}` 是常见的环境变量写法，在验证环境中非常自然。
+
+但问题出现在 Vim 的 `gf` 跳转上。
+
+当你把光标放在：
+
+```
+${DESIGN_HOME}/${RTL_DIR}/top.sv
+```
+
+然后按下 `gf`，希望 Vim 直接跳到对应源码文件时，Vim 可能会提示找不到文件，或者只识别到路径的一部分。
+
+原因是：Vim 默认并不会把 `{` 和 `}` 当成文件名的一部分。 因此它在解析 `${DESIGN_HOME}` 这类路径时，可能会在花括号附近截断，导致 `gf` 无法识别完整路径。
+
+## 5.2 解决方法
+
+在你的 `.vimrc` 中加入一行配置：
+
+```
+set isfname+={,}
+```
+
+这行配置会把 `{` 和 `}` 加入 Vim 的“文件名字符集”中。
+
+这样一来，Vim 在执行 `gf` 时，就能把下面这种路径作为一个整体识别：
+
+```
+${DESIGN_HOME}/${RTL_DIR}/top.sv
+```
+
+## 5.3 原理说明
+
+Vim 的 `isfname` 选项用于定义：哪些字符可以被视为文件名的一部分。
+
+默认情况下，`$` 通常可以被识别，但 `{` 和 `}` 不一定会被识别。 所以 `${VAR}` 这种写法在 shell、Makefile、filelist 中是合法路径表达，但在 Vim 的 `gf` 解析逻辑里，可能会被拆断。
+
+通过：
+
+```
+set isfname+={,}
+```
+
+我们把 `{` 和 `}` 补进文件名字符集合中，`gf` 就能正确读取完整路径。
+
+## 5.4 效果对比
+
+配置前，`gf` 可能无法正确识别：
+
+```
+${DESIGN_HOME}/${RTL_DIR}/top.sv
+```
+
+配置后，Vim 可以把完整路径作为跳转目标：
+
+```
+${DESIGN_HOME}/${RTL_DIR}/top.sv
+```
+
+然后直接打开对应源码文件。
+
+## 5.5 适用场景
+
+这条配置尤其适合芯片验证环境，例如：
+
+```
+${PROJ_HOME}/rtl/top.sv
+${DESIGN_HOME}/${IP_NAME}/src/core.sv
+${TEST_HOME}/${COMMON_DIR}/dut_wrapper.sv
+```
+
+常见使用位置包括：
+
+- `filelist.f`
+- `Makefile`
+- `run.f`
+- `vcs` / `verdi` / `xrun` 相关脚本
+- 自定义编译脚本或仿真脚本
+
+## 5.6 更推荐的写法：只在相关文件类型中启用
+
+如果你不希望全局修改 Vim 的文件名识别规则，也可以只针对验证环境常见文件启用：
+
+```
+autocmd BufRead,BufNewFile *.f,*.flist,Makefile,makefile setlocal isfname+={,}
+```
+
+这样只有在打开 `filelist` 或 `Makefile` 这类文件时，Vim 才会增强 `gf` 的路径识别能力。
+
+## 5.7 总结
+
+`gf` 是 Vim 中非常实用的源码跳转命令，但在芯片验证场景下，路径经常包含 `${VAR}` 形式的环境变量，默认规则并不总是够用。
+
+只需要补一行配置：
+
+```
+set isfname+={,}
+```
+
+就能让 Vim 更好地识别验证环境中的源码路径。
+
+这是一个很小的改动，但对日常浏览 `filelist`、追源码、查路径非常有帮助。
